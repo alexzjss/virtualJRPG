@@ -59,7 +59,7 @@ export function contorno(malha: THREE.Mesh, espessura = 0.02, cor = TINTA): THRE
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
-      `#include <begin_vertex>\n\ttransformed += normalize(objectNormal) * ${espessura.toFixed(4)};`,
+      `#include <begin_vertex>\n\ttransformed += normalize(normal) * ${espessura.toFixed(4)};`,
     );
   };
   const casca = new THREE.Mesh(malha.geometry, material);

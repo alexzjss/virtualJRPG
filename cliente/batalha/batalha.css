@@ -1,0 +1,64 @@
+/* Sobreposição da cena de batalha (cut-in, cutscene, transições, linhas de velocidade). Fica abaixo da UI (z-index 10). */
+.bt-sobre { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif; }
+.bt-sobre canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.bt-flash { position: absolute; inset: 0; animation: bt-flash var(--ms, 160ms) steps(3, end) forwards; }
+@keyframes bt-flash { from { opacity: 0.6; } to { opacity: 0; } }
+
+/* barras de tinta (cut-in e cutscene) */
+.bt-barra { position: absolute; left: -2%; width: 104%; height: 13vh; background: #10161c; transition: transform 0.16s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.bt-barra.cima { top: 0; transform: translateY(-105%); clip-path: polygon(0 0, 100% 0, 100% 78%, 86% 100%, 61% 82%, 34% 96%, 12% 80%, 0 92%); }
+.bt-barra.baixo { bottom: 0; transform: translateY(105%); clip-path: polygon(0 14%, 17% 0, 41% 20%, 66% 2%, 88% 18%, 100% 6%, 100% 100%, 0 100%); }
+.bt-sobre.barras .bt-barra { transform: none; }
+
+/* cut-in anime: faixa diagonal com retrato, kanji e nome */
+.bt-cutin { position: absolute; left: -6%; width: 112%; top: 27%; height: 46%; transform: skewY(-7deg); background: var(--cor); overflow: hidden;
+  border-top: 7px solid #10161c; border-bottom: 7px solid #10161c; animation: bt-cutin 0.78s linear forwards; }
+.bt-cutin::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(100deg, #0000 0 26px, #10161c33 26px 30px), linear-gradient(90deg, #10161c88, #0000 45%, #ffffff55); }
+@keyframes bt-cutin {
+  0% { clip-path: inset(50% 0 50% 0); }
+  10% { clip-path: inset(0 0 0 0); }
+  86% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 0 0 100%); }
+}
+.bt-cutin .retrato { position: absolute; bottom: -8%; left: 9%; height: 150%; transform: skewY(7deg); animation: bt-desliza 0.78s cubic-bezier(0.1, 0.9, 0.2, 1) forwards; filter: drop-shadow(-10px 6px 0 #10161c); }
+.bt-cutin.inimigos .retrato { left: auto; right: 9%; animation-name: bt-desliza-inv; }
+.bt-cutin .retrato img, .bt-cutin .retrato svg { height: 100%; display: block; }
+@keyframes bt-desliza { from { translate: -34vw 0; } 22% { translate: 0 0; } to { translate: 3vw 0; } }
+@keyframes bt-desliza-inv { from { translate: 34vw 0; } 22% { translate: 0 0; } to { translate: -3vw 0; } }
+.bt-cutin .kanji { position: absolute; right: 12%; top: 50%; transform: translateY(-50%) skewY(7deg); font-size: min(34vh, 26vw); font-weight: 900; line-height: 1; color: #fff;
+  -webkit-text-stroke: 6px #10161c; paint-order: stroke fill; text-shadow: 10px 10px 0 #10161c; animation: bt-carimbo 0.78s steps(6, end) forwards; white-space: nowrap; }
+.bt-cutin.inimigos .kanji { right: auto; left: 12%; }
+@keyframes bt-carimbo { from { scale: 2.4; opacity: 0; } 20% { scale: 1; opacity: 1; } to { scale: 1.06; opacity: 1; } }
+.bt-cutin .nome { position: absolute; left: 44%; bottom: 12%; transform: skewY(7deg); font-size: min(5.2vh, 4vw); font-weight: 900; color: #10161c; background: #fff; padding: 0 0.6em; letter-spacing: 0.06em; }
+.bt-cutin.inimigos .nome { left: auto; right: 44%; }
+
+/* título da técnica na cutscene de ápice */
+.bt-titulo { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%) rotate(-4deg); text-align: center; animation: bt-titulo 1.5s linear forwards; }
+.bt-titulo .k { display: block; font-size: min(30vh, 24vw); font-weight: 900; line-height: 0.9; color: var(--cor); -webkit-text-stroke: 7px #10161c; paint-order: stroke fill; text-shadow: 12px 12px 0 #10161c; }
+.bt-titulo .n { display: inline-block; margin-top: 0.3em; font-size: min(7vh, 6vw); font-weight: 900; color: #fff; background: #10161c; padding: 0.05em 0.8em; letter-spacing: 0.12em; border-bottom: 6px solid var(--cor); }
+@keyframes bt-titulo { 0% { scale: 3; opacity: 0; } 9% { scale: 1; opacity: 1; } 85% { scale: 1.04; opacity: 1; } 100% { scale: 1.04; opacity: 0; } }
+
+.bt-dica { position: absolute; right: 22px; bottom: 15vh; font: 700 13px system-ui, sans-serif; color: #fff; background: #10161ccc; padding: 4px 10px; letter-spacing: 0.05em; }
+
+.bt-rotulo { position: absolute; transform: translate(-50%, -50%); font: 900 17px system-ui, sans-serif; color: var(--cor, #fff); -webkit-text-stroke: 4px #10161c; paint-order: stroke fill;
+  letter-spacing: 0.04em; white-space: nowrap; animation: bt-rotulo 1s cubic-bezier(0.2, 1.3, 0.4, 1) forwards; }
+@keyframes bt-rotulo { from { translate: 0 10px; scale: 1.6; opacity: 0; } 14% { translate: 0 0; scale: 1; opacity: 1; } 80% { translate: 0 -22px; opacity: 1; } to { translate: 0 -30px; opacity: 0; } }
+
+/* telegrafo do inimigo: brilho em estrela */
+.bt-brilho { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; background: #fff; clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+  animation: bt-brilho 0.42s steps(5, end) forwards; }
+@keyframes bt-brilho { from { scale: 0.2; rotate: 0deg; } 40% { scale: 1.3; rotate: 40deg; } to { scale: 0; rotate: 90deg; } }
+
+/* transição de entrada: tinta que estilhaça */
+.bt-caco { position: absolute; inset: -2%; background: #10161c; animation: bt-caco 0.7s cubic-bezier(0.6, 0, 0.9, 0.4) 0.28s forwards; }
+@keyframes bt-caco { to { translate: var(--dx) var(--dy); rotate: var(--rot); } }
+.bt-risco { position: absolute; left: -10%; width: 120%; top: 50%; height: 10px; background: #fff; rotate: -12deg; animation: bt-risco 0.3s steps(4, end) forwards; }
+@keyframes bt-risco { from { scale: 0 1; } 60% { scale: 1 1; } to { scale: 1 0; } }
+.bt-nomes { position: absolute; left: 6%; bottom: 20%; animation: bt-nomes 2.3s linear forwards; }
+.bt-nomes div { font-size: min(6.5vh, 6vw); font-weight: 900; color: #fff; -webkit-text-stroke: 6px #10161c; paint-order: stroke fill; letter-spacing: 0.08em; line-height: 1.15; }
+.bt-nomes div:first-child { font: 900 14px system-ui, sans-serif; letter-spacing: 0.4em; color: #ff5a4a; -webkit-text-stroke: 3px #10161c; }
+@keyframes bt-nomes { 0%, 22% { translate: -40px 0; opacity: 0; } 30% { translate: 0 0; opacity: 1; } 88% { translate: 12px 0; opacity: 1; } 100% { translate: 40px 0; opacity: 0; } }
+
+.bt-cortina { position: absolute; inset: 0; background: #10161c; opacity: 0; transition: opacity 1.2s steps(6, end); }
+.bt-cortina.on { opacity: 0.55; }

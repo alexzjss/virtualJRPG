@@ -64,8 +64,8 @@ export interface UI {
   numero(d: { x: number; y: number; texto: string; tipo: 'dano' | 'critico' | 'fraqueza' | 'cura' | 'errou' | 'aparado' | 'esquivou' | 'quebra' | 'timing' }): void;
   /** faixa com o nome da técnica */
   faixa(nome: string, elemento: string): void;
-  /** anel de timing: aro fechando sobre o ponto; null esconde */
-  anelTiming(d: { x: number; y: number; duracaoMs: number; tipo: 'ataque' | 'defesa' } | null): void;
+  /** anel de timing: aro fechando sobre o ponto; `ancora` (se vier) é relida a cada quadro e vence x/y; null esconde */
+  anelTiming(d: { x: number; y: number; ancora?: () => { x: number; y: number }; duracaoMs: number; tipo: 'ataque' | 'defesa' } | null): void;
   /** mandala do grafo de habilidades; null fecha */
   grafo(d: { grafo: Grafo; ficha: Ficha; grupo: Ficha[]; aoAprender: (no: string) => void; aoFechar: () => void } | null): void;
   /** painel do mestre; null fecha */

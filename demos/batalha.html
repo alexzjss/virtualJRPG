@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>batalha · virtualJRPG v2</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #10161c; color: #e8e2d0; font-family: system-ui, sans-serif; }
+      #cena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #painel { position: fixed; left: 10px; top: 58px; z-index: 20; background: #10161ce6; border: 1px solid #2a3a44; padding: 8px 10px; font-size: 12px; max-width: min(60vw, 620px); max-height: 70vh; overflow: auto; }
+      #painel.fechado > :not(.topo) { display: none; }
+      #painel .topo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      #painel b { letter-spacing: 0.08em; }
+      #painel a { color: #7fe3ff; }
+      #painel button, #painel select { font: inherit; color: #e8e2d0; background: #22303a; border: 1px solid #3a4c58; padding: 2px 7px; cursor: pointer; }
+      #painel button:hover { background: #2e4250; }
+      #painel label { display: inline-flex; gap: 4px; align-items: center; margin-right: 8px; white-space: nowrap; }
+      #painel .linha { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      #painel table { border-collapse: collapse; margin-top: 6px; }
+      #painel th { font-weight: 600; text-align: left; padding: 0 6px 0 0; white-space: nowrap; }
+      #painel thead th { font-size: 10px; text-align: center; padding: 0 0 2px; max-width: 24px; overflow: hidden; }
+      #painel td { padding: 1px; }
+      #painel td button { width: 22px; height: 18px; padding: 0; border: 1px solid #10161c; display: block; }
+      #painel td button:hover { outline: 2px solid #fff; }
+      #painel .ajuda { opacity: 0.75; margin-top: 6px; line-height: 1.5; }
+      #erro { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 30; background: #10161c; padding: 2rem; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <canvas id="cena"></canvas>
+    <div id="ui"></div>
+    <div id="painel"></div>
+    <div id="erro"></div>
+    <script type="module" src="./batalha.ts"></script>
+  </body>
+</html>

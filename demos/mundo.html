@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>mundo · virtualJRPG v2</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #14181d; color: #e8e2d0; font-family: system-ui, sans-serif; }
+      canvas#tela { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #ui { position: fixed; inset: 0; pointer-events: none; }
+      #painel {
+        position: fixed; top: 10px; right: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.5;
+        background: rgba(20, 26, 40, 0.82); border: 2px solid #1c3038; border-radius: 8px; max-width: 250px;
+      }
+      #painel .linha { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+      #painel button {
+        font: inherit; color: #e8e2d0; background: #2a3550; border: 1px solid #46557c; border-radius: 5px; padding: 2px 7px; cursor: pointer;
+      }
+      #painel button.ativo { background: #f5c518; color: #1c3038; border-color: #f5c518; }
+      #painel small { color: #9aa7c0; display: block; margin-top: 6px; }
+      #fps { font-variant-numeric: tabular-nums; }
+      #encontro {
+        position: fixed; left: 50%; top: 18%; transform: translateX(-50%); padding: 10px 18px; font-size: 16px; font-weight: 700;
+        background: #1c3038; color: #ffd23a; border: 2px solid #ffd23a; border-radius: 8px; display: none; text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="tela"></canvas>
+    <div id="ui"></div>
+    <div id="encontro"></div>
+    <div id="painel">
+      <div><b>mundo</b> · <span id="fps">-- fps</span> · <span id="modo"></span></div>
+      <div class="linha" id="horas">hora:</div>
+      <div class="linha" id="zonas">zona:</div>
+      <div class="linha" id="camera">câmera:</div>
+      <small>WASD/setas andar · Shift correr · E interagir · Espaço/clique golpear · roda zoom · arrastar botão direito gira · V estilo</small>
+      <small><a href="./index.html" style="color:#7fe3ff">← demos</a></small>
+    </div>
+    <script type="module" src="./mundo.ts"></script>
+  </body>
+</html>

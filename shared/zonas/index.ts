@@ -1,56 +1,23 @@
-// Zonas do mundo — esqueleto. O agente de mundo escreve as zonas à mão e o gerador de verdade.
+// Zonas do mundo: duas feitas à mão (vila e floresta) e o gerador de masmorra. Puro: sem three nem DOM (o servidor importa).
 // Grade: cada string é uma linha (eixo z), cada caractere uma célula de 1 m (eixo x). Ver ZonaDef em tipos.ts.
 import type { ZonaDef } from '../tipos';
+import { vila } from './vila';
+import { floresta } from './floresta';
+import { gerarMasmorra } from './masmorra';
 
-const vila: ZonaDef = {
-  id: 'vila',
-  nome: 'Vila de Kaen',
-  tema: 'vila',
-  grade: [
-    '################',
-    '#..............#',
-    '#..,......,....#',
-    '#..............#',
-    '#.....,,.......#',
-    '#..,........,..#',
-    '#..............#',
-    '#....,.....,...#',
-    '#..............#',
-    '#..,.......,,..#',
-    '#..............#',
-    '################',
-  ],
-  entrada: { x: 2, z: 10 },
-  objetos: [{ id: 'placa-vila', tipo: 'placa', x: 4, z: 10, texto: 'Vila de Kaen — ponto de partida.' }],
-  inimigos: [],
-  hora: 'dia',
-};
+export { gerarMasmorra, VOLTA_FLORESTA } from './masmorra';
+export { ID_MASMORRA } from './floresta';
+export {
+  celula, celulaAndavel, andavel, alturaChao, validarZona, resolverColisao, linhaDeVisao, alcancaveis, conectado,
+  pegada, ehSolido, raioObjeto, distanciaObjeto, tamanhoZona, criarRng, acaso2, esquecerZona,
+} from './util';
+export type { Pegada } from './util';
 
-export const ZONAS: Record<string, ZonaDef> = { vila };
+export const ZONAS: Record<string, ZonaDef> = { vila, floresta };
 
-/** Gerador procedural provisório: uma salinha cercada. */
-export function gerarMasmorra(semente: number): ZonaDef {
-  return {
-    id: `masmorra-${semente}`,
-    nome: `Masmorra ${semente}`,
-    tema: 'masmorra',
-    grade: [
-      '##########',
-      '#........#',
-      '#........#',
-      '#........#',
-      '#........#',
-      '##########',
-    ],
-    entrada: { x: 1, z: 1 },
-    objetos: [],
-    inimigos: [],
-    semente,
-  };
-}
-
+/** Zona pelo id: as fixas de `ZONAS`, ou uma masmorra gerada ('gerar:masmorra:<semente>' ou 'masmorra-<semente>'). */
 export function zonaPorId(id: string): ZonaDef | undefined {
-  const gerada = id.match(/^gerar:masmorra:(-?\d+)$/);
+  const gerada = id.match(/^(?:gerar:masmorra:|masmorra-)(-?\d+)$/);
   if (gerada) return gerarMasmorra(Number(gerada[1]));
-  return ZONAS[id];
+  return Object.prototype.hasOwnProperty.call(ZONAS, id) ? ZONAS[id] : undefined;
 }

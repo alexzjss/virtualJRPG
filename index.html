@@ -5,13 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>virtualJRPG v2</title>
     <style>
-      body { margin: 0; background: #14181d; color: #e8e2d0; font-family: system-ui, sans-serif; }
-      main { max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
-      a { color: #7fe3ff; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1114; }
+      #tela { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+      #ui { position: fixed; inset: 0; pointer-events: none; }
+      #inicio { position: fixed; inset: 0; z-index: 50; }
     </style>
   </head>
   <body>
-    <main id="app"></main>
+    <canvas id="tela"></canvas>
+    <div id="ui"></div>
+    <div id="inicio"></div>
     <script type="module" src="/cliente/app.ts"></script>
   </body>
 </html>

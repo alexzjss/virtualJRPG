@@ -1,70 +1,78 @@
-// criarRig provisório: cápsula + cabeça em materialCel, para as cenas já montarem.
-// O agente 3D anime substitui pelos três rigs de verdade (billboard / procedural / vrm).
+// Ponto de entrada dos personagens: os três rigs atrás de `criarRig`.
+//   billboard  → billboard.ts  (HD-2D com os PNGs de frente/costas)
+//   procedural → procedural.ts (boneco cel-shaded gerado por código; 4 formas de corpo)
+//   vrm        → vrm.ts        (modelo anime real .vrm; padrão em /modelos/padrao.vrm)
+// Nunca rejeita: se o estilo pedido não puder ser montado para o visual, cai para procedural e, por fim, para um boneco mínimo.
 import * as THREE from 'three';
-import { contorno, materialCel } from '../nucleo/cel';
-import type { AnimNome, CriarRig, Rig } from '../nucleo/contratos';
+import { materialCel } from '../nucleo/cel';
+import type { CriarRig, Rig } from '../nucleo/contratos';
+import type { EstiloRig, VisualPersonagem } from '../../shared/tipos';
+import { Animador, contornoTinta, criarSombra, descartarArvore, olharRaiz } from './comum';
 
-const EM_LACO: ReadonlySet<AnimNome> = new Set(['parado', 'andar', 'correr', 'guarda', 'caido']);
+export { DURACAO as DURACAO_ANIM } from './comum';
 
-export const criarRig: CriarRig = async (visual, estilo) => {
+/** Último recurso: cápsula + cabeça, sem nada que possa falhar. */
+function criarMinimo(visual: VisualPersonagem): Rig {
   const escala = visual.escala ?? 1;
   const altura = 1.7 * escala;
   const raiz = new THREE.Group();
   raiz.name = `rig:${visual.nome}`;
-
-  const corpo = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.26 * escala, altura * 0.5, 4, 12),
-    materialCel(visual.cor),
-  );
-  corpo.position.y = altura * 0.5;
-  contorno(corpo);
-  raiz.add(corpo);
-
-  const cabeca = new THREE.Mesh(
-    new THREE.SphereGeometry(0.2 * escala, 16, 12),
-    materialCel(visual.pele ?? '#f2d3b3'),
-  );
+  const corpo = new THREE.Mesh(new THREE.CapsuleGeometry(0.24 * escala, altura * 0.48, 4, 12), materialCel(visual.cor));
+  corpo.position.y = altura * 0.48;
+  contornoTinta(corpo, 0.02);
+  const cabeca = new THREE.Mesh(new THREE.SphereGeometry(0.19 * escala, 16, 12), materialCel(visual.pele ?? '#f2d3b3'));
   cabeca.position.y = altura * 0.88;
-  contorno(cabeca);
-  raiz.add(cabeca);
-
-  let anim: AnimNome = 'parado';
+  contornoTinta(cabeca, 0.02);
+  raiz.add(corpo, cabeca, criarSombra(0.3 * escala));
+  const anim = new Animador();
+  let t = 0;
   return {
     raiz,
     altura,
-    estilo,
-    tocar(a) {
-      anim = a;
-      // em laço resolve na hora; as demais fingem ~400 ms de animação
-      return EM_LACO.has(a) ? Promise.resolve() : new Promise<void>((r) => setTimeout(r, 400));
-    },
-    olharPara(x, z) {
-      raiz.rotation.y = Math.atan2(x - raiz.position.x, z - raiz.position.z);
-    },
+    estilo: 'procedural',
+    tocar: (a, opts) => anim.tocar(a, opts),
+    olharPara: (x, z) => olharRaiz(raiz, x, z),
     ancora(a, alvo = new THREE.Vector3()) {
-      const h = { pe: 0, peito: 0.55, cabeca: 0.9, mao: 0.45, arma: 0.5 }[a] * altura;
-      const lado = a === 'mao' || a === 'arma' ? 0.32 * escala : 0;
-      alvo.set(lado, h, 0);
-      return raiz.localToWorld(alvo);
+      const h = { pe: 0, peito: 0.6, cabeca: 0.88, mao: 0.5, arma: 0.55 }[a] * altura;
+      return raiz.localToWorld(alvo.set(a === 'mao' || a === 'arma' ? -0.3 * escala : 0, h, a === 'arma' ? 0.3 * escala : 0));
     },
     tingir(cor, forca = 1) {
-      for (const malha of [corpo, cabeca]) {
-        const mat = malha.material as THREE.MeshToonMaterial;
+      for (const m of [corpo, cabeca]) {
+        const mat = m.material as THREE.MeshToonMaterial;
         mat.emissive.set(cor ?? '#000000');
-        if (cor) mat.emissiveIntensity = forca;
+        mat.emissiveIntensity = cor ? forca : 1;
       }
     },
-    atualizar() {
-      // balanço sutil ao andar/correr, só para a cena não ficar morta
-      const andando = anim === 'andar' || anim === 'correr';
-      corpo.rotation.z = andando ? Math.sin(performance.now() / 130) * 0.08 : 0;
+    atualizar(dt) {
+      t += dt;
+      anim.avancar(dt);
+      const andando = anim.anim === 'andar' || anim.anim === 'correr';
+      corpo.rotation.z = andando ? Math.sin(t * 8) * 0.08 : 0;
+      corpo.rotation.x = anim.anim === 'caido' ? -1.4 : anim.anim === 'ataque' ? Math.sin(anim.fase * Math.PI) * 0.4 : 0;
     },
     descartar() {
+      anim.encerrar();
       raiz.removeFromParent();
-      corpo.geometry.dispose();
-      cabeca.geometry.dispose();
-      (corpo.material as THREE.Material).dispose();
-      (cabeca.material as THREE.Material).dispose();
+      descartarArvore(raiz);
     },
-  } satisfies Rig;
+  };
+}
+
+async function tentar(visual: VisualPersonagem, estilo: EstiloRig): Promise<Rig> {
+  // import dinâmico: three-vrm e o GLTFLoader só entram no pacote de quem usa o estilo
+  if (estilo === 'billboard') return (await import('./billboard')).criarBillboard(visual);
+  if (estilo === 'vrm') return (await import('./vrm')).criarVrm(visual);
+  return (await import('./procedural')).criarProcedural(visual);
+}
+
+export const criarRig: CriarRig = async (visual, estilo) => {
+  const ordem: EstiloRig[] = estilo === 'procedural' ? ['procedural'] : [estilo, 'procedural'];
+  for (const e of ordem) {
+    try {
+      return await tentar(visual, e);
+    } catch (erro) {
+      console.warn(`[personagens] ${visual.nome}: estilo "${e}" indisponível (${erro instanceof Error ? erro.message : String(erro)})`);
+    }
+  }
+  return criarMinimo(visual);
 };

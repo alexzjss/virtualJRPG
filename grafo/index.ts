@@ -1,4 +1,4 @@
-// Ponto de entrada do grafo de habilidades: junta os 12 setores e monta a mandala.
+// Ponto de entrada do grafo de habilidades: junta os 12 setores, monta a mandala e reexporta validação e slugs.
 import type { NoGrafo } from '../shared/tipos';
 import { montarGrafo } from './montar';
 import { MARCIAL } from './setores/marcial';
@@ -30,3 +30,7 @@ export const NOS: NoGrafo[] = [
 ];
 
 export const grafo = montarGrafo(NOS);
+
+export { montarGrafo } from './montar';
+export { validarGrafo, avisos } from './validar';
+export { slug, idAtual } from './slug';

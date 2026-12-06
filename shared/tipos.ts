@@ -223,6 +223,8 @@ export interface Combatente {
   /** tempo até o próximo turno (menor age primeiro) */
   espera: number;
   vivo: boolean;
+  /** estado interno do motor de regras (JSON puro; a cena e a UI não leem) */
+  x?: Record<string, unknown>;
   visual: VisualPersonagem;
 }
 
@@ -237,6 +239,8 @@ export interface EstadoBatalha {
   dominio?: DominioAtivo;
   fim?: 'vitoria' | 'derrota' | 'fuga';
   cenario: string;                // tema visual da arena (vem da zona)
+  /** estado interno do motor de regras (JSON puro) */
+  x?: Record<string, unknown>;
 }
 
 export type TipoComando = 'atacar' | 'tecnica' | 'defender' | 'passar' | 'fugir';
@@ -262,7 +266,9 @@ export interface Telegrafo {
   elemento: Elemento;
   anim: AnimSpec;
   /** golpes na ordem em que acontecem */
-  golpes: { alvo: string; i: number }[];
+  /** i = ordem do golpe neste alvo (0..); simultaneo = cai no mesmo instante do golpe anterior (área);
+   *  aparavel/esquivavel = false quando a defesa não vale (mental não se apara; certeiro/enraizado não se esquiva) */
+  golpes: { alvo: string; i: number; simultaneo?: boolean; aparavel?: boolean; esquivavel?: boolean }[];
   /** quem pode responder: o ator (timing de ataque) e os alvos controlados por jogador/mestre (defesa) */
   esperaDe: string[];
   prazoMs: number;
@@ -348,6 +354,8 @@ export interface ObjetoZona {
   x: number; z: number; rot?: number; escala?: number;
   /** interação */
   texto?: string;             // placa/npc
+  nome?: string;              // npc: nome mostrado no diálogo
+  visual?: VisualPersonagem;  // npc: aparência
   destino?: { zona: string; x: number; z: number }; // portal
   solido?: boolean;
 }
