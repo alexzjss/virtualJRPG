@@ -1,0 +1,244 @@
+/* UI mínima do esqueleto — o agente de UI substitui pelo visual de tinta. */
+.vj-ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  color: #e8e2d0;
+  z-index: 10;
+}
+.vj-ui button,
+.vj-ui .vj-no {
+  pointer-events: auto;
+}
+.escondido {
+  display: none !important;
+}
+
+.vj-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.vj-zona {
+  font-weight: 700;
+  font-size: 18px;
+}
+.vj-dica {
+  opacity: 0.8;
+}
+
+.vj-batalha {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 240px;
+  background: #141a20cc;
+  border: 1px solid #2a3a44;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vj-fila {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.vj-combatente.caido {
+  opacity: 0.4;
+}
+.vj-barra {
+  height: 6px;
+  background: #263038;
+}
+.vj-barra .vj-fill {
+  height: 100%;
+  background: #3ddc97;
+}
+.vj-barra.quebra .vj-fill {
+  background: #f5c518;
+}
+.vj-nums {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.vj-modal {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 90vw);
+  max-height: 80vh;
+  overflow: auto;
+  background: #141a20f0;
+  border: 1px solid #2a3a44;
+  padding: 12px;
+}
+.vj-titulo {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.vj-nos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+.vj-no {
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.vj-no:hover {
+  background: #2a3a44;
+}
+
+.vj-leque {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+}
+.vj-leque button {
+  background: #1c3038;
+  color: #e8e2d0;
+  border: 1px solid #3a4c56;
+  padding: 6px 10px;
+  cursor: pointer;
+  text-align: left;
+}
+.vj-leque button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.vj-dialogo {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 90vw);
+  background: #141a20ee;
+  border: 1px solid #2a3a44;
+  padding: 12px 16px;
+}
+.vj-quem {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.vj-topo {
+  position: absolute;
+  top: 10%;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+}
+.vj-faixa {
+  background: #141a20ee;
+  border-top: 2px solid #f5c518;
+  border-bottom: 2px solid #f5c518;
+  padding: 6px 28px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.vj-dado {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 28px;
+  font-weight: 700;
+  background: #141a20ee;
+  padding: 10px 22px;
+  border: 1px solid #2a3a44;
+}
+.vj-dado.critico {
+  color: #f5c518;
+}
+.vj-dado.desastre,
+.vj-dado.falha {
+  color: #d1123f;
+}
+
+.vj-numero {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 20px;
+  font-weight: 700;
+  animation: vj-sobe 0.9s ease-out forwards;
+}
+.vj-numero.dano {
+  color: #e8e2d0;
+}
+.vj-numero.critico,
+.vj-numero.fraqueza {
+  color: #f5c518;
+}
+.vj-numero.cura {
+  color: #3ddc97;
+}
+.vj-numero.errou,
+.vj-numero.aparado,
+.vj-numero.esquivou {
+  color: #7fe3ff;
+}
+@keyframes vj-sobe {
+  to {
+    transform: translate(-50%, -140%);
+    opacity: 0;
+  }
+}
+
+.vj-anel {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px;
+  border: 3px solid #7fe3ff;
+  border-radius: 50%;
+  animation: vj-fecha linear forwards;
+}
+.vj-anel.defesa {
+  border-color: #f5c518;
+}
+@keyframes vj-fecha {
+  from {
+    transform: scale(2);
+    opacity: 0.4;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.vj-aviso {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1c3038ee;
+  padding: 6px 16px;
+}
+
+.vj-resultado {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 34px;
+  font-weight: 800;
+  background: #141a20ee;
+  padding: 16px 40px;
+  border: 1px solid #2a3a44;
+}

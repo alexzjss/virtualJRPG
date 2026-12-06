@@ -1,7 +1,8 @@
 node_modules
-data
+data/
 demo
 dist
 build
 
-data-dev
+data-dev/
+.claude/

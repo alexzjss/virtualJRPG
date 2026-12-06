@@ -1,0 +1,366 @@
+// CONTRATO CENTRAL do virtualJRPG v2. Tipos puros, sem dependências. Só o líder do projeto altera este arquivo.
+// Quem precisar de um campo novo: reporta no relatório final, não edita aqui.
+
+// ---------- base ----------
+export type Atributo = 'FOR' | 'CON' | 'DES' | 'AGI' | 'INT' | 'SAB' | 'CAR' | 'SOR';
+export const ATRIBUTOS: Atributo[] = ['FOR', 'CON', 'DES', 'AGI', 'INT', 'SAB', 'CAR', 'SOR'];
+
+export type Vinculo = 'kagutsuchi' | 'susanoo' | 'atlas' | 'indra' | 'fuhaku' | 'amaterasu' | 'tsukuyomi' | 'shukketsu' | 'hiruko';
+export const VINCULOS: Vinculo[] = ['kagutsuchi', 'susanoo', 'atlas', 'indra', 'fuhaku', 'amaterasu', 'tsukuyomi', 'shukketsu', 'hiruko'];
+/** Setores da mandala. marcial/aura/oculto são abertos a todos; cada Vínculo só a quem o possui (trancado). */
+export type Setor = 'marcial' | 'aura' | 'oculto' | Vinculo;
+export const SETORES: Setor[] = ['marcial', 'aura', 'oculto', ...VINCULOS];
+/** Elemento do dano/efeito. fis = físico; frio = só por infusão (não tem setor). */
+export type Elemento = 'fis' | 'aura' | 'oculto' | 'frio' | Vinculo;
+
+export type Recurso = 'hp' | 'aura' | 'san' | 'limite';
+
+// ---------- condições ----------
+export type Condicao =
+  // danos por turno
+  | 'queimadura' | 'sangramento' | 'veneno'
+  // controle
+  | 'paralisia' | 'atordoado' | 'enraizado' | 'congelado' | 'derrubado' | 'medo' | 'silencio' | 'cego' | 'sono'
+  // marcas e penalidades
+  | 'molhado' | 'maldicao' | 'marcado' | 'exposto' | 'fraco' | 'lento' | 'exausto' | 'aflicao'
+  // bônus
+  | 'atkUp' | 'defUp' | 'agiUp' | 'foco' | 'evasao' | 'furtivo' | 'regen' | 'provocar' | 'refletir'
+  // acumulável (estágios): Doença de Hiruko
+  | 'doenca';
+
+export type AlvoFx = 'alvo' | 'self' | 'aliados' | 'inimigos';
+
+// ---------- efeitos de técnica ----------
+export type Efeito =
+  | { t: 'cond'; cond: Condicao; turnos: number; chance?: number; em?: AlvoFx }
+  | { t: 'acumular'; cond: 'doenca'; n: number; em?: AlvoFx }
+  | { t: 'empurrar'; v: number }                       // atrasa o alvo na fila (% de um turno)
+  | { t: 'acelerar'; v: number; em?: AlvoFx }          // adianta na fila
+  | { t: 'selo'; turnos: number; poder: number }       // detona sozinho depois de N turnos do alvo
+  | { t: 'detonar'; oque: Condicao | 'selo'; poder: number } // consome a condição/selo e causa dano extra
+  | { t: 'drenar'; rec: 'hp' | 'aura' | 'san'; pct: number }
+  | { t: 'ganhar'; rec: Recurso; v: number; em?: AlvoFx }
+  | { t: 'perder'; rec: Recurso; v: number }
+  | { t: 'escudo'; v: number; em?: AlvoFx }
+  | { t: 'purificar'; em?: AlvoFx }
+  | { t: 'dissipar' }                                  // remove bônus do alvo
+  | { t: 'reviver'; pct: number }
+  | { t: 'perfurar'; pct: number }                     // ignora % da defesa
+  | { t: 'certeiro' }                                  // não pode errar nem ser esquivado (pode ser aparado)
+  | { t: 'executar'; hpPct: number; mult: number }
+  | { t: 'contra'; cond: Condicao; mult: number }      // ×mult se o alvo tem a condição
+  | { t: 'ricochete'; n: number; mult: number }
+  | { t: 'eco'; pct: number }                          // repete o golpe com pct% no próximo turno do usuário
+  | { t: 'furia'; mult: number }                       // escala com o HP que falta ao usuário
+  | { t: 'quebra'; v: number }                         // dano extra na barra de Quebra
+  | { t: 'guardar'; turnos: number }                   // o usuário recebe os golpes no lugar do alvo
+  | { t: 'turnoExtra' }
+  | { t: 'invocar'; id: string };
+
+export interface Mods {
+  atk?: number; def?: number; agi?: number; acerto?: number; crit?: number;
+  danoAura?: number; cura?: number; quebra?: number; limiteGanho?: number;
+  hpMax?: number; auraMax?: number; sanMax?: number;
+  attrs?: Partial<Record<Atributo, number>>;
+}
+
+export type Gatilho = 'inicio' | 'turno' | 'hpBaixo' | 'abate' | 'critico' | 'fraqueza' | 'ferido' | 'golpeFatal'
+  | 'aparoPerfeito' | 'esquivaPerfeita' | 'aliadoCai' | 'quebrar';
+
+// ---------- animação (lido pela cena de batalha) ----------
+export type FamiliaAnim = 'corte' | 'soco' | 'chute' | 'agarrao' | 'investida' | 'projetil' | 'rajada' | 'raio' | 'onda'
+  | 'area' | 'selo' | 'buff' | 'forma' | 'cura' | 'ritual' | 'dominio' | 'invocacao' | 'tiro';
+export type CameraAnim = 'ombro' | 'lateral' | 'orbita' | 'aproximacao' | 'aerea' | 'corte-seco' | 'travelling';
+export interface AnimSpec {
+  familia: FamiliaAnim;
+  camera?: CameraAnim;
+  /** corte com retrato + kanji antes do golpe (técnicas fortes) */
+  cutin?: boolean;
+  /** cutscene completa e pulável (ápices, domínios, formas finais) */
+  cutscene?: boolean;
+  /** 1 a 2 kanji mostrados no cut-in, ex.: '雷' */
+  kanji?: string;
+}
+
+// ---------- nó do grafo ----------
+export type TipoNo = 'ataque' | 'mental' | 'cura' | 'suporte' | 'forma' | 'passiva' | 'dominio';
+/** Como o nó se relaciona com os pais (`requer`). */
+export type Relacao =
+  | 'raiz'       // entrada do setor/ramo (sem pais, ou só o nó-raiz do setor)
+  | 'evolucao'   // mesma técnica em grau maior (Faísca → Faísca Dupla)
+  | 'derivada'   // técnica nova nascida de outra, com função diferente
+  | 'infusao'    // técnica + outro elemento/sistema (campo `infusao`)
+  | 'fusao'      // exige nós de dois ramos diferentes do mesmo personagem
+  | 'dupla'      // técnica em dupla: exige um aliado com o nó `dupla.parceiro`
+  | 'maestria';  // passiva que amplia um nó ou um ramo
+
+export type AlvoNo = 'inimigo' | 'inimigos' | 'aliado' | 'aliados' | 'self' | 'campo';
+
+export interface NoGrafo {
+  /** slug único em kebab-case sem acento, prefixado pelo setor: 'indra-faisca' */
+  id: string;
+  nome: string;
+  setor: Setor;
+  /** nome do ramo dentro do setor (ex.: 'Descarga', 'Movimento', 'Selos') */
+  ramo: string;
+  tipo: TipoNo;
+  /** 1 a 2 frases, tom shounen sombrio, em português */
+  desc: string;
+  /** grau 1 (básico) a 6 (ápice/domínio) */
+  grau: 1 | 2 | 3 | 4 | 5 | 6;
+  xp: number;
+  rel: Relacao;
+  /** ids dos pais: TODOS necessários. Vazio só em raiz. */
+  requer: string[];
+  /** alternativa: basta UM destes (além de `requer`) */
+  requerUm?: string[];
+  /** rel 'infusao': elemento ou sistema infundido */
+  infusao?: Elemento;
+  /** rel 'dupla': o parceiro precisa ter este nó (de outro setor) */
+  dupla?: { parceiro: string };
+  /** técnica que algum personagem da campanha já possui (docs/conceitos/kit-atual.json) */
+  atual?: true;
+  attrReq?: Partial<Record<Atributo, number>>;
+  /** exige o Despertar do patrono, concedido pelo mestre */
+  despertar?: true;
+
+  // ----- combate (ausente em passivas puras) -----
+  elemento: Elemento;
+  attr?: Atributo;
+  alvo?: AlvoNo;
+  poder?: number;
+  golpes?: number;
+  /** custo de tempo na fila CTB (100 = normal; menor = age de novo mais cedo) */
+  ct?: number;
+  custo?: { aura?: number; san?: number; hpPct?: number };
+  /** ápice: só com a barra de Limite cheia; consome toda */
+  limite?: true;
+  /** só utilizável com esta forma ativa (id do nó de forma) */
+  naForma?: string;
+  /** turnos de concentração antes de soltar */
+  carga?: number;
+  efeitos?: Efeito[];
+  forma?: { turnos: number; mods: Mods; dreno?: { rec: 'hp' | 'aura' | 'san'; v: number }; fim?: Efeito[] };
+  dominio?: { turnos: number; aliados?: Mods; inimigos?: Mods; pulso?: Efeito[] };
+  passiva?: {
+    mods?: Mods;
+    /** restringe os mods: um elemento, 'forma' (só transformado), 'arma:corte' etc. */
+    escopo?: string;
+    gatilho?: { em: Gatilho; efeitos: Efeito[]; chance?: number };
+    /** maestria: melhora outro nó */
+    amplia?: { no: string; poder?: number; aura?: number; golpes?: number; efeitos?: Efeito[] };
+  };
+  anim?: AnimSpec;
+}
+
+/** Posição calculada do nó na mandala (unidades arbitrárias, centro em 0,0). */
+export interface PosNo { id: string; x: number; y: number; ang: number; raio: number }
+export interface Grafo { nos: NoGrafo[]; porId: Record<string, NoGrafo>; pos: Record<string, PosNo>; filhos: Record<string, string[]> }
+
+// ---------- personagens ----------
+export type FormaCorpo = 'humanoide' | 'besta' | 'espectro' | 'colosso';
+export type EstiloRig = 'billboard' | 'procedural' | 'vrm';
+export interface VisualPersonagem {
+  nome: string;
+  cor: string;              // cor-tema (#hex)
+  forma: FormaCorpo;
+  escala?: number;          // 1 = humano adulto (1,7 m)
+  sprites?: { frente: string; costas: string; retrato?: string }; // URLs em /public
+  vrm?: string;             // URL de modelo .vrm/.glb
+  /** dicas para o boneco procedural */
+  cabelo?: string; roupa?: string; pele?: string;
+  arma?: 'katana' | 'revolver' | 'manoplas' | 'nenhuma' | 'garras' | 'cajado';
+}
+export type CategoriaArma = 'corte' | 'impacto' | 'perfuracao' | 'distancia' | 'desarmado';
+
+export interface Ficha {
+  id: string;
+  nome: string;
+  dono?: string;            // login do jogador
+  vinculos: Vinculo[];
+  despertares: Vinculo[];
+  attrs: Record<Atributo, number>;
+  xp: number;               // XP livre para gastar
+  xpGasto: number;
+  nos: string[];            // ids aprendidos
+  arma: { nome: string; cat: CategoriaArma; poder: number };
+  visual: VisualPersonagem;
+  hp: number; aura: number; san: number;
+}
+
+// ---------- batalha ----------
+export type Lado = 'herois' | 'inimigos';
+export type Controle = 'jogador' | 'ia' | 'mestre';
+export type Patente = 'lacaio' | 'comum' | 'elite' | 'chefe';
+export type Qualidade = 'perfeito' | 'bom' | 'falha';
+export type TipoDefesa = 'aparar' | 'esquivar' | 'nenhuma';
+
+export interface CondAtiva { cond: Condicao; turnos: number; n?: number; origem?: string }
+
+export interface Combatente {
+  id: string;
+  nome: string;
+  lado: Lado;
+  controle: Controle;
+  dono?: string;
+  patente?: Patente;
+  attrs: Record<Atributo, number>;
+  hp: number; hpMax: number;
+  aura: number; auraMax: number;
+  san: number; sanMax: number;
+  limite: number;                 // 0..100
+  /** só inimigos: barra de Quebra. Em 0 fica Quebrado. */
+  quebra?: number; quebraMax?: number;
+  quebrado: number;               // turnos restantes Quebrado (0 = não)
+  escudo: number;
+  fraquezas: Elemento[];
+  resistencias: Elemento[];
+  nos: string[];                  // ids de técnicas que conhece
+  arma: { nome: string; cat: CategoriaArma; poder: number };
+  conds: CondAtiva[];
+  forma?: { no: string; turnos: number };
+  selos: { poder: number; turnos: number; elemento: Elemento; origem: string }[];
+  /** tempo até o próximo turno (menor age primeiro) */
+  espera: number;
+  vivo: boolean;
+  visual: VisualPersonagem;
+}
+
+export interface DominioAtivo { no: string; dono: string; turnos: number }
+
+export interface EstadoBatalha {
+  id: string;
+  rodada: number;
+  combatentes: Combatente[];
+  /** id de quem age agora (null = batalha acabou) */
+  daVez: string | null;
+  dominio?: DominioAtivo;
+  fim?: 'vitoria' | 'derrota' | 'fuga';
+  cenario: string;                // tema visual da arena (vem da zona)
+}
+
+export type TipoComando = 'atacar' | 'tecnica' | 'defender' | 'passar' | 'fugir';
+export interface Comando { ator: string; tipo: TipoComando; no?: string; alvos?: string[] }
+
+/** O que o leque mostra para o ator da vez. */
+export interface OpcaoComando {
+  tipo: TipoComando;
+  no?: string;
+  nome: string;
+  usavel: boolean;
+  motivo?: string;                // por que não dá para usar
+  custo?: { aura?: number; san?: number; hpPct?: number };
+  alvo: AlvoNo;
+  alvosValidos: string[];
+}
+
+/** Anúncio da ação ANTES de resolver: todos os clientes encenam; participantes respondem com timing. */
+export interface Telegrafo {
+  seq: number;
+  comando: Comando;
+  nome: string;                   // nome mostrado na faixa
+  elemento: Elemento;
+  anim: AnimSpec;
+  /** golpes na ordem em que acontecem */
+  golpes: { alvo: string; i: number }[];
+  /** quem pode responder: o ator (timing de ataque) e os alvos controlados por jogador/mestre (defesa) */
+  esperaDe: string[];
+  prazoMs: number;
+}
+/** Resposta de timing de um participante. Ausente = tudo 'falha' / defesa 'nenhuma'. */
+export interface RespostaTiming {
+  seq: number;
+  combatente: string;
+  /** do ator: uma qualidade por golpe */
+  ataque?: Qualidade[];
+  /** do alvo: por golpe que o atinge, na ordem */
+  defesa?: { tipo: TipoDefesa; q: Qualidade }[];
+}
+
+export type ResultadoRolagem = 'critico' | 'acerto' | 'falha' | 'desastre';
+
+/** Eventos emitidos pelo motor ao resolver uma ação, na ordem em que a cena deve mostrá-los. */
+export type EventoBatalha =
+  | { t: 'inicio'; estado: EstadoBatalha }
+  | { t: 'turno'; id: string; rodada: number }
+  | { t: 'acao'; ator: string; tipo: TipoComando; no?: string; nome: string; alvos: string[] }
+  | { t: 'rolagem'; ator: string; alvo: string; d100: number; chance: number; res: ResultadoRolagem; golpe: number }
+  | { t: 'dano'; ator: string; alvo: string; v: number; elemento: Elemento; golpe: number; critico?: boolean; fraqueza?: boolean;
+      resistido?: boolean; emEscudo?: number; timing?: Qualidade; defesa?: { tipo: TipoDefesa; q: Qualidade }; mental?: boolean }
+  | { t: 'errou'; ator: string; alvo: string; golpe: number; defesa?: { tipo: TipoDefesa; q: Qualidade } }
+  | { t: 'cura'; ator: string; alvo: string; v: number; rec: 'hp' | 'aura' | 'san' }
+  | { t: 'recurso'; id: string; rec: Recurso; delta: number }
+  | { t: 'cond'; alvo: string; cond: Condicao; turnos: number; aplicada: boolean }   // aplicada=false: resistiu
+  | { t: 'condFim'; alvo: string; cond: Condicao }
+  | { t: 'tique'; alvo: string; cond: Condicao; v: number }                           // dano/cura por turno
+  | { t: 'selo'; alvo: string; detonou: boolean; v?: number }
+  | { t: 'quebraDano'; alvo: string; v: number; resta: number }
+  | { t: 'quebrou'; alvo: string }
+  | { t: 'recuperou'; alvo: string }
+  | { t: 'contraAtaque'; ator: string; alvo: string; v: number }
+  | { t: 'forma'; id: string; no: string; ativa: boolean }
+  | { t: 'dominio'; dono: string; no: string; ativo: boolean }
+  | { t: 'limitePronto'; id: string }
+  | { t: 'aflicao'; id: string }
+  | { t: 'queda'; id: string }
+  | { t: 'reviveu'; id: string; hp: number }
+  | { t: 'fila'; ordem: string[] }
+  | { t: 'fim'; resultado: 'vitoria' | 'derrota' | 'fuga'; xp: number };
+
+export type Rng = () => number; // [0,1)
+
+export interface DefInimigo {
+  id: string; nome: string; patente: Patente; elemento: Elemento;
+  attrs: Record<Atributo, number>; hpMax: number; auraMax: number; quebraMax: number;
+  fraquezas: Elemento[]; resistencias: Elemento[];
+  nos: string[];                  // ids do grafo OU de técnicas próprias do bestiário
+  arma: { nome: string; cat: CategoriaArma; poder: number };
+  visual: VisualPersonagem; xp: number;
+}
+
+export interface ConfigBatalha { id: string; herois: Ficha[]; inimigos: DefInimigo[]; cenario: string; vantagem?: Lado }
+
+/** API do motor de regras (regras/index.ts exporta `motor: MotorRegras`). Puro e determinístico dado o Rng. */
+export interface MotorRegras {
+  criarBatalha(cfg: ConfigBatalha, rng: Rng): { estado: EstadoBatalha; eventos: EventoBatalha[] };
+  previsaoFila(e: EstadoBatalha, n: number): string[];
+  opcoes(e: EstadoBatalha, ator: string): OpcaoComando[];
+  /** valida o comando e descreve a ação a encenar (não altera o estado). Lança Error se inválido. */
+  telegrafar(e: EstadoBatalha, cmd: Comando): Omit<Telegrafo, 'seq' | 'prazoMs'>;
+  /** resolve a ação com as respostas de timing, ALTERA o estado, avança a fila e devolve os eventos. */
+  resolver(e: EstadoBatalha, cmd: Comando, respostas: RespostaTiming[], rng: Rng): EventoBatalha[];
+  decidirIA(e: EstadoBatalha, ator: string, rng: Rng): Comando;
+  /** técnica por id: nó do grafo ou técnica própria do bestiário */
+  tecnica(id: string): NoGrafo | undefined;
+  inimigo(id: string): DefInimigo | undefined;
+  inimigos(): DefInimigo[];
+  /** valores máximos derivados da ficha (para HUD fora de combate) */
+  derivar(f: Ficha): { hpMax: number; auraMax: number; sanMax: number };
+  /** pode aprender? devolve motivo se não */
+  podeAprender(f: Ficha, no: string, grupo: Ficha[]): { ok: boolean; motivo?: string; custo: number };
+}
+
+// ---------- mundo ----------
+export type TemaZona = 'vila' | 'floresta' | 'masmorra' | 'caverna' | 'santuario' | 'ruinas';
+export interface ObjetoZona {
+  id: string;
+  tipo: 'arvore' | 'pedra' | 'casa' | 'tocha' | 'bau' | 'placa' | 'npc' | 'portal' | 'pilar' | 'cristal' | 'cerca' | 'fogueira' | 'estatua';
+  x: number; z: number; rot?: number; escala?: number;
+  /** interação */
+  texto?: string;             // placa/npc
+  destino?: { zona: string; x: number; z: number }; // portal
+  solido?: boolean;
+}
+export interface InimigoMundo { id: string; def: string; x: number; z: number; patrulha?: { x: number; z: number }[]; grupo?: string[]; derrotado?: boolean }
+export interface ZonaDef {
+  id: string; nome: string; tema: TemaZona;
+  /** grade: cada string é uma linha (eixo z), cada caractere uma célula de 1 m (eixo x).
+   *  '.' chão  ',' grama alta  '#' parede/rocha  '~' água  '=' ponte/caminho  '^' degrau alto (+1 m)  ' ' vazio */
+  grade: string[];
+  entrada: { x: number; z: number };
+  objetos: ObjetoZona[];
+  inimigos: InimigoMundo[];
+  hora?: 'dia' | 'tarde' | 'noite';
+  semente?: number;
+}
+export interface PosJogador { id: string; x: number; z: number; dir: number; andando: boolean }

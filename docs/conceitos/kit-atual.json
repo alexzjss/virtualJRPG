@@ -1,0 +1,1539 @@
+{
+ "Shinkai": {
+  "vinc": [
+   "indra"
+  ],
+  "attrs": {
+   "FOR": 55,
+   "CON": 40,
+   "DES": 40,
+   "AGI": 55,
+   "INT": 40,
+   "SAB": 55,
+   "CAR": 40,
+   "SOR": 40
+  },
+  "xp": 45,
+  "skills": [
+   {
+    "name": "Faísca",
+    "kind": "dmg",
+    "attr": "INT",
+    "el": "indra",
+    "power": 8,
+    "cost": 3,
+    "res": "aura",
+    "xp": 10,
+    "ct": 70,
+    "pas": "hpMax",
+    "d": "Um estalo elétrico que salta da mão para o inimigo.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "para",
+      "ch": 15
+     }
+    ]
+   },
+   {
+    "name": "Ketsujutsu",
+    "kind": "form",
+    "attr": "INT",
+    "el": "indra",
+    "power": 0,
+    "cost": 4,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Imbuir a energia de Indra numa arma condutora: ela ganha precisão e libera técnicas derivadas."
+   },
+   {
+    "name": "Manto da Tempestade",
+    "kind": "form",
+    "attr": "INT",
+    "el": "indra",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "O corpo envolto em Indra, energizado e difícil de acertar."
+   },
+   {
+    "name": "Lâmina de Indra",
+    "kind": "dmg",
+    "attr": "INT",
+    "el": "indra",
+    "power": 8,
+    "cost": 4,
+    "res": "aura",
+    "st": "para",
+    "xp": 30,
+    "ct": 70,
+    "pas": "hpMax",
+    "d": "Uma lâmina de eletricidade estável, extensível e transferível por todo o corpo."
+   },
+   {
+    "name": "Cintilação",
+    "kind": "form",
+    "attr": "INT",
+    "el": "indra",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 60,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Indra por dentro dos músculos: um reflexo ultraveloz.",
+    "rq": {
+     "INT": 51
+    }
+   },
+   {
+    "name": "Absorver Carga",
+    "kind": "util",
+    "attr": "INT",
+    "el": "indra",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 40,
+    "ct": 40,
+    "pas": "hpMax",
+    "d": "Puxa para dentro a carga elétrica que toca o corpo e a guarda para o próximo golpe de Indra.",
+    "fx": [
+     {
+      "t": "gain",
+      "r": "aura",
+      "p": 6
+     },
+     {
+      "t": "st",
+      "n": 1,
+      "k": "atkUp",
+      "ch": 100,
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Energizar",
+    "kind": "form",
+    "attr": "INT",
+    "el": "indra",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 50,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Vincula o corpo a Indra: mais rápido e mais certeiro por um instante.",
+    "rq": {
+     "INT": 50
+    }
+   },
+   {
+    "name": "Passo Trovejante",
+    "kind": "util",
+    "attr": "AGI",
+    "el": "indra",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 30,
+    "ct": 50,
+    "pas": "hpMax",
+    "d": "Uma Aura elétrica em volta do corpo: o personagem desliza e deixa corrente na área ao redor.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "para",
+      "ch": 30,
+      "to": "foes"
+     }
+    ]
+   },
+   {
+    "name": "Esquiva de Indra",
+    "kind": "util",
+    "attr": "AGI",
+    "el": "indra",
+    "power": 0,
+    "cost": 1,
+    "res": "aura",
+    "xp": 20,
+    "ct": 40,
+    "pas": "hpMax",
+    "d": "Uma esquiva rápida, empurrada por uma descarga.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "evade",
+      "ch": 100,
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Golpe Pesado",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "fis",
+    "power": 7,
+    "cost": 3,
+    "res": "aura",
+    "st": "stun",
+    "xp": 10,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um golpe com todo o peso do corpo, capaz de deixar o inimigo zonzo."
+   },
+   {
+    "name": "Mundo do Tsukuyomi",
+    "kind": "util",
+    "attr": "INT",
+    "el": "tsukuyomi",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 20,
+    "ct": 150,
+    "pas": "hpMax",
+    "d": "Pela verdade do contrato de Azazel, o plano do Reino das Trevas se abre: o sobrenatural deixa rastro e luta em pé de igualdade.",
+    "dom": {
+     "dur": 3,
+     "ally": {
+      "hit": 3
+     },
+     "foe": {
+      "hit": -5
+     },
+     "tick": "fear"
+    }
+   },
+   {
+    "name": "Selo de Indra",
+    "kind": "dmg",
+    "attr": "INT",
+    "el": "indra",
+    "power": 8,
+    "cost": 3,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um selo de Indra no corpo do alvo, que descarrega depois.",
+    "fx": [
+     {
+      "t": "seal",
+      "n": 2,
+      "p": 14
+     }
+    ]
+   },
+   {
+    "name": "Canto do Relâmpago",
+    "kind": "dmg",
+    "attr": "INT",
+    "el": "indra",
+    "power": 7,
+    "cost": 3,
+    "res": "aura",
+    "xp": 20,
+    "ct": 70,
+    "pas": "hpMax",
+    "d": "O raio na mão grita como um bando de pássaros.",
+    "fx": [
+     {
+      "t": "pierce",
+      "p": 50
+     }
+    ]
+   },
+   {
+    "name": "Lança de Trovão",
+    "kind": "dmg",
+    "attr": "INT",
+    "el": "indra",
+    "power": 9,
+    "cost": 4,
+    "res": "aura",
+    "xp": 30,
+    "ct": 75,
+    "pas": "hpMax",
+    "d": "Um raio arremessado como lança.",
+    "fx": [
+     {
+      "t": "sure"
+     }
+    ]
+   },
+   {
+    "name": "Faísca Dupla",
+    "kind": "dmg",
+    "attr": "INT",
+    "el": "indra",
+    "power": 5,
+    "cost": 4,
+    "res": "aura",
+    "xp": 20,
+    "ct": 75,
+    "pas": "hpMax",
+    "d": "Duas faíscas seguidas, a segunda entra pela trilha da primeira.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "para",
+      "ch": 25
+     }
+    ],
+    "hits": 2
+   },
+   {
+    "name": "Ten: Envolver",
+    "kind": "passive",
+    "attr": "FOR",
+    "el": "aura",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 10,
+    "ct": 100,
+    "pas": "trig",
+    "d": "A aura deixa de vazar e envolve o corpo como uma segunda pele.",
+    "fx": [
+     {
+      "t": "shield",
+      "p": 5
+     }
+    ],
+    "on": "start"
+   },
+   {
+    "name": "Zetsu: Ocultar",
+    "kind": "util",
+    "attr": "SAB",
+    "el": "aura",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 15,
+    "ct": 70,
+    "pas": "hpMax",
+    "d": "Fechar todos os poros de aura: o caçador some dos sentidos e recupera fôlego.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 2,
+      "k": "stealth",
+      "ch": 100,
+      "to": "self"
+     },
+     {
+      "t": "gain",
+      "r": "aura",
+      "p": 4
+     }
+    ]
+   },
+   {
+    "name": "Ritual: Perceber o Outro Lado",
+    "kind": "util",
+    "attr": "SAB",
+    "el": "oculto",
+    "power": 0,
+    "cost": 2,
+    "res": "aura",
+    "xp": 10,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um círculo de giz e os olhos fechados: o que está escondido aparece.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 3,
+      "k": "focus",
+      "ch": 100,
+      "to": "self"
+     }
+    ],
+    "circ": 1,
+    "pay": {
+     "san": 1
+    }
+   },
+   {
+    "name": "Ritual: Desfazer",
+    "kind": "util",
+    "attr": "INT",
+    "el": "oculto",
+    "power": 0,
+    "cost": 5,
+    "res": "aura",
+    "xp": 15,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Desenhar de trás para frente o símbolo que prendia o aliado.",
+    "fx": [
+     {
+      "t": "cleanse"
+     }
+    ],
+    "circ": 2,
+    "pay": {
+     "san": 3
+    }
+   }
+  ]
+ },
+ "Mikhail": {
+  "vinc": [
+   "fuhaku"
+  ],
+  "attrs": {
+   "FOR": 40,
+   "CON": 40,
+   "DES": 55,
+   "AGI": 40,
+   "INT": 55,
+   "SAB": 55,
+   "CAR": 40,
+   "SOR": 40
+  },
+  "xp": 5,
+  "skills": [
+   {
+    "name": "Lâmina de Vento",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 8,
+    "cost": 3,
+    "res": "aura",
+    "xp": 10,
+    "ct": 70,
+    "pas": "hpMax",
+    "d": "Uma lâmina invisível, fina como papel, que corta sem aviso.",
+    "fx": [
+     {
+      "t": "push",
+      "v": 10
+     }
+    ]
+   },
+   {
+    "name": "Wakaze",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 20,
+    "cost": 7,
+    "res": "aura",
+    "xp": 60,
+    "ct": 110,
+    "pas": "hpMax",
+    "d": "Uma esfera de vento puro, cheia de energia cinética, que explode ao acertar.",
+    "fx": [
+     {
+      "t": "push",
+      "v": 31
+     }
+    ],
+    "rq": {
+     "DES": 51
+    }
+   },
+   {
+    "name": "Selo de Fuhaku",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 15,
+    "cost": 6,
+    "res": "aura",
+    "xp": 50,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um selo de vento comprimido no alvo, que estoura depois.",
+    "fx": [
+     {
+      "t": "seal",
+      "n": 2,
+      "p": 18
+     }
+    ]
+   },
+   {
+    "name": "Corrente de Vento",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 12,
+    "cost": 5,
+    "res": "aura",
+    "xp": 40,
+    "ct": 75,
+    "pas": "hpMax",
+    "d": "Fuhaku entre as mãos, lançado como uma corrente veloz e de impacto.",
+    "fx": [
+     {
+      "t": "push",
+      "v": 30
+     }
+    ]
+   },
+   {
+    "name": "Passo do Vento",
+    "kind": "form",
+    "attr": "AGI",
+    "el": "fuhaku",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Os pés quase não tocam o chão; o vento empurra pelas costas."
+   },
+   {
+    "name": "Salto de Ventania",
+    "kind": "util",
+    "attr": "AGI",
+    "el": "fuhaku",
+    "power": 0,
+    "cost": 2,
+    "res": "aura",
+    "xp": 30,
+    "ct": 45,
+    "pas": "hpMax",
+    "d": "Um salto no ar com Fuhaku, para o dobro da altura; combina com uma reação.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "evade",
+      "ch": 100,
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Cólera",
+    "kind": "form",
+    "attr": "FOR",
+    "el": "fis",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 15,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Libera todo o potencial físico: o dano dobra, e o corpo paga metade do HP a cada rodada."
+   },
+   {
+    "name": "Kai",
+    "kind": "form",
+    "attr": "SAB",
+    "el": "fis",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 15,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Libera todo o potencial espiritual: o dano de Aura dobra, mas custa toda a Aura e acaba em 3 rodadas."
+   },
+   {
+    "name": "Passo do Cão-de-Caça",
+    "kind": "util",
+    "attr": "AGI",
+    "el": "tsukuyomi",
+    "power": 0,
+    "cost": 2,
+    "res": "aura",
+    "xp": 30,
+    "ct": 45,
+    "pas": "hpMax",
+    "d": "Uma esquiva veloz que deixa um rastro de sombra para trás.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "evade",
+      "ch": 100,
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Força de Aura",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "aura",
+    "power": 10,
+    "cost": 4,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "A Aura reforça o corpo: a pancada sai com muito mais força.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "atkUp",
+      "ch": 100,
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Pulso de Fuhaku",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 7,
+    "cost": 3,
+    "res": "aura",
+    "xp": 20,
+    "ct": 55,
+    "pas": "hpMax",
+    "d": "Um pulso curto de Fuhaku, capaz de ferir e mover objetos.",
+    "fx": [
+     {
+      "t": "push",
+      "v": 15
+     }
+    ]
+   },
+   {
+    "name": "Mundo do Tsukuyomi",
+    "kind": "util",
+    "attr": "INT",
+    "el": "tsukuyomi",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 20,
+    "ct": 150,
+    "pas": "hpMax",
+    "d": "Pela verdade do contrato de Azazel, o plano do Reino das Trevas se abre: o sobrenatural deixa rastro e luta em pé de igualdade.",
+    "dom": {
+     "dur": 3,
+     "ally": {
+      "hit": 3
+     },
+     "foe": {
+      "hit": -5
+     },
+     "tick": "fear"
+    }
+   },
+   {
+    "name": "Empurrão",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 9,
+    "cost": 4,
+    "res": "aura",
+    "xp": 30,
+    "ct": 65,
+    "pas": "hpMax",
+    "d": "Um empurrão de vento direto à frente, que arrasta o alvo.",
+    "fx": [
+     {
+      "t": "push",
+      "v": 43
+     }
+    ]
+   },
+   {
+    "name": "Atirar Vento",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 8,
+    "cost": 3,
+    "res": "aura",
+    "xp": 20,
+    "ct": 65,
+    "pas": "hpMax",
+    "d": "Uma Aura de Fuhaku em torno de um objeto: ele é lançado com muito mais força e velocidade.",
+    "fx": [
+     {
+      "t": "push",
+      "v": 12
+     }
+    ]
+   },
+   {
+    "name": "Tentáculo de Vento",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 3,
+    "cost": 4,
+    "res": "aura",
+    "xp": 20,
+    "ct": 80,
+    "pas": "hpMax",
+    "d": "Uma corrente maleável e extensível, até 4 metros, até 3 vezes seguidas.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "root",
+      "ch": 20
+     }
+    ],
+    "hits": 3
+   },
+   {
+    "name": "Asa-Branca",
+    "kind": "util",
+    "attr": "AGI",
+    "el": "fuhaku",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 40,
+    "ct": 60,
+    "pas": "hpMax",
+    "d": "O personagem se encobre de vento e plana, mais rápido quanto mais o vento acelera.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "evade",
+      "ch": 100,
+      "to": "self"
+     },
+     {
+      "t": "st",
+      "n": 2,
+      "k": "agiUp",
+      "ch": 100,
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Dente-de-leão",
+    "kind": "util",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 20,
+    "ct": 150,
+    "pas": "hpMax",
+    "d": "Um campo de 10 metros de vento rotacional: os testes de Fuhaku ganham força e os dos outros Vínculos perdem.",
+    "dom": {
+     "dur": 3,
+     "ally": {
+      "agi": 6,
+      "hit": 3
+     },
+     "foe": {
+      "hit": -3
+     },
+     "tick": ""
+    }
+   },
+   {
+    "name": "Ten: Envolver",
+    "kind": "passive",
+    "attr": "FOR",
+    "el": "aura",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 10,
+    "ct": 100,
+    "pas": "trig",
+    "d": "A aura deixa de vazar e envolve o corpo como uma segunda pele.",
+    "fx": [
+     {
+      "t": "shield",
+      "p": 5
+     }
+    ],
+    "on": "start"
+   },
+   {
+    "name": "Zetsu: Ocultar",
+    "kind": "util",
+    "attr": "SAB",
+    "el": "aura",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 15,
+    "ct": 70,
+    "pas": "hpMax",
+    "d": "Fechar todos os poros de aura: o caçador some dos sentidos e recupera fôlego.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 2,
+      "k": "stealth",
+      "ch": 100,
+      "to": "self"
+     },
+     {
+      "t": "gain",
+      "r": "aura",
+      "p": 4
+     }
+    ]
+   },
+   {
+    "name": "Corte Fino",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 10,
+    "cost": 4,
+    "res": "aura",
+    "st": "bleed",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um corte limpo e superficial que só começa a doer depois."
+   },
+   {
+    "name": "Alvo na Mira",
+    "kind": "passive",
+    "attr": "FOR",
+    "el": "fis",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 10,
+    "ct": 100,
+    "pas": "mod",
+    "d": "A distância ensina a respirar e esperar.",
+    "mod": {
+     "hit": 4
+    },
+    "sc": "wc:dist"
+   },
+   {
+    "name": "Fio Afiado",
+    "kind": "passive",
+    "attr": "FOR",
+    "el": "fis",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 10,
+    "ct": 100,
+    "pas": "mod",
+    "d": "Tudo o que corta passa a cortar melhor: o fio é cuidado como um segredo.",
+    "mod": {
+     "atk": 4
+    },
+    "sc": "wc:corte"
+   },
+   {
+    "name": "Sopro Cortante",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 15,
+    "cost": 6,
+    "res": "aura",
+    "xp": 40,
+    "ct": 75,
+    "pas": "hpMax",
+    "d": "Uma rajada fina e veloz que corta a pele antes de ser sentida."
+   },
+   {
+    "name": "Corte de Fuhaku",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 11,
+    "cost": 5,
+    "res": "aura",
+    "st": "bleed",
+    "xp": 30,
+    "ct": 85,
+    "pas": "hpMax",
+    "d": "O talho do deus do vento: fundo, limpo e veloz."
+   },
+   {
+    "name": "Lâmina de Vento Dupla",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 5,
+    "cost": 4,
+    "res": "aura",
+    "xp": 20,
+    "ct": 80,
+    "pas": "hpMax",
+    "d": "Duas lâminas de vento cruzando o ar juntas.",
+    "hits": 2
+   },
+   {
+    "name": "Marca do Vento",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 9,
+    "cost": 3,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um corte em espiral marca a presa.",
+    "fx": [
+     {
+      "t": "brand",
+      "n": 2
+     }
+    ]
+   },
+   {
+    "name": "Vento Que Volta",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 10,
+    "cost": 4,
+    "res": "aura",
+    "xp": 30,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "O vento que passou volta pelo mesmo caminho.",
+    "fx": [
+     {
+      "t": "echo",
+      "p": 40
+     }
+    ]
+   },
+   {
+    "name": "Canhão de Aura Gélido",
+    "kind": "dmg",
+    "attr": "SAB",
+    "el": "aura",
+    "power": 17,
+    "cost": 11,
+    "res": "aura",
+    "xp": 45,
+    "area": true,
+    "ct": 135,
+    "pas": "hpMax",
+    "d": "O canhão ganha um sopro criogênico: o impacto vem junto de uma onda de frio que se espalha.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "frozen",
+      "ch": 30
+     },
+     {
+      "t": "st",
+      "n": 2,
+      "k": "atkDn",
+      "ch": 100
+     }
+    ],
+    "rq": {
+     "SAB": 52
+    }
+   },
+   {
+    "name": "Canhão de Aura",
+    "kind": "dmg",
+    "attr": "SAB",
+    "el": "aura",
+    "power": 21,
+    "cost": 7,
+    "res": "aura",
+    "xp": 40,
+    "ct": 110,
+    "pas": "hpMax",
+    "d": "A Aura se concentra entre as mãos numa esfera e sai como um canhão de energia."
+   },
+   {
+    "name": "Ritual: Perceber o Outro Lado",
+    "kind": "util",
+    "attr": "SAB",
+    "el": "oculto",
+    "power": 0,
+    "cost": 2,
+    "res": "aura",
+    "xp": 10,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um círculo de giz e os olhos fechados: o que está escondido aparece.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 3,
+      "k": "focus",
+      "ch": 100,
+      "to": "self"
+     }
+    ],
+    "circ": 1,
+    "pay": {
+     "san": 1
+    }
+   },
+   {
+    "name": "Ritual: Gota de Icor",
+    "kind": "dmg",
+    "attr": "INT",
+    "el": "oculto",
+    "power": 8,
+    "cost": 3,
+    "res": "aura",
+    "xp": 15,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Uma gota de icor no chão chia e corrói.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 2,
+      "k": "curse",
+      "ch": 100
+     }
+    ],
+    "circ": 1,
+    "pay": {
+     "san": 1
+    }
+   },
+   {
+    "name": "Aperfeiçoamento de Corte de Fuhaku",
+    "kind": "passive",
+    "attr": "DES",
+    "el": "fuhaku",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 35,
+    "ct": 100,
+    "pas": "amp",
+    "d": "Aumenta o poder de Corte de Fuhaku em 2."
+   }
+  ]
+ },
+ "Thomas": {
+  "vinc": [],
+  "attrs": {
+   "FOR": 55,
+   "CON": 55,
+   "DES": 40,
+   "AGI": 40,
+   "INT": 40,
+   "SAB": 55,
+   "CAR": 40,
+   "SOR": 40
+  },
+  "xp": 70,
+  "skills": [
+   {
+    "name": "Ten: Envolver",
+    "kind": "passive",
+    "attr": "FOR",
+    "el": "aura",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 10,
+    "ct": 100,
+    "pas": "trig",
+    "d": "A aura deixa de vazar e envolve o corpo como uma segunda pele.",
+    "fx": [
+     {
+      "t": "shield",
+      "p": 5
+     }
+    ],
+    "on": "start"
+   },
+   {
+    "name": "Golpe Pesado",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "fis",
+    "power": 7,
+    "cost": 3,
+    "res": "aura",
+    "st": "stun",
+    "xp": 10,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um golpe com todo o peso do corpo, capaz de deixar o inimigo zonzo."
+   },
+   {
+    "name": "Chute Doentio",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "hiruko",
+    "power": 17,
+    "cost": 7,
+    "res": "aura",
+    "st": "poison",
+    "xp": 60,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um chute agressivo de uma vez só, potencializado por uma energia estranha. Cada uso avança um estágio da Doença.",
+    "fx": [
+     {
+      "t": "stack",
+      "n": 5,
+      "k": "doenca",
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Evolução Forçada",
+    "kind": "heal",
+    "attr": "CON",
+    "el": "hiruko",
+    "power": 7,
+    "cost": 3,
+    "res": "aura",
+    "st": "agiUp",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "O corpo muda no meio da luta e fica mais ágil e resistente."
+   },
+   {
+    "name": "Intuição",
+    "kind": "util",
+    "attr": "SAB",
+    "el": "fis",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 20,
+    "ct": 70,
+    "pas": "hpMax",
+    "d": "O Personagem busca dentro da consciência e enxerga o que o inimigo esconde.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 2,
+      "k": "focus",
+      "ch": 100,
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Shukoudan",
+    "kind": "dmg",
+    "attr": "SAB",
+    "el": "aura",
+    "power": 8,
+    "cost": 3,
+    "res": "aura",
+    "xp": 15,
+    "ct": 65,
+    "pas": "hpMax",
+    "d": "Um disparo de energia pura em direção a um alvo."
+   },
+   {
+    "name": "Soco da Dualidade",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "fis",
+    "power": 9,
+    "cost": 3,
+    "res": "aura",
+    "xp": 15,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Dois Personagens reúnem a Aura do ambiente e socam juntos: duas mãos em uma só corrente de impacto."
+   },
+   {
+    "name": "Lâmina da Irmandade",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "fis",
+    "power": 20,
+    "cost": 7,
+    "res": "aura",
+    "xp": 40,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Dois Personagens armados atacam em sincronia contra um único alvo.",
+    "rq": {
+     "DES": 51
+    }
+   },
+   {
+    "name": "Clareza",
+    "kind": "form",
+    "attr": "INT",
+    "el": "fis",
+    "power": 0,
+    "cost": 4,
+    "res": "aura",
+    "xp": 25,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um estado de combate em que a percepção chega ao extremo: postura, respiração, tensão e peso do adversário viram leitura."
+   },
+   {
+    "name": "Esquiva Doentia",
+    "kind": "util",
+    "attr": "AGI",
+    "el": "hiruko",
+    "power": 0,
+    "cost": 4,
+    "res": "aura",
+    "xp": 50,
+    "ct": 45,
+    "pas": "hpMax",
+    "d": "Envenenar o próprio corpo para um salto aceleradíssimo. Cada uso avança um estágio da Doença.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "evade",
+      "ch": 100,
+      "to": "self"
+     },
+     {
+      "t": "haste",
+      "v": 37,
+      "to": "self"
+     },
+     {
+      "t": "stack",
+      "n": 5,
+      "k": "doenca",
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Suplex",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "hiruko",
+    "power": 8,
+    "cost": 3,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Agarrar e arremessar com a violência de quem já não sente a própria dor.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "down",
+      "ch": 25
+     },
+     {
+      "t": "stack",
+      "n": 5,
+      "k": "doenca",
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Inconsciência",
+    "kind": "form",
+    "attr": "FOR",
+    "el": "fis",
+    "power": 0,
+    "cost": 5,
+    "res": "aura",
+    "xp": 30,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Abandonar os sentidos naturais e viver só de vontade e brutalidade: enxerga rastros de Aura.",
+    "rq": {
+     "FOR": 50
+    }
+   },
+   {
+    "name": "Força Doentia",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "hiruko",
+    "power": 13,
+    "cost": 5,
+    "res": "aura",
+    "xp": 40,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Uma violência muito além do comum, que desgasta os músculos. Cada uso avança um estágio da Doença.",
+    "fx": [
+     {
+      "t": "stack",
+      "n": 5,
+      "k": "doenca",
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Cólera",
+    "kind": "form",
+    "attr": "FOR",
+    "el": "fis",
+    "power": 0,
+    "cost": 3,
+    "res": "aura",
+    "xp": 15,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Libera todo o potencial físico: o dano dobra, e o corpo paga metade do HP a cada rodada."
+   },
+   {
+    "name": "Força de Aura",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "aura",
+    "power": 10,
+    "cost": 4,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "A Aura reforça o corpo: a pancada sai com muito mais força.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "atkUp",
+      "ch": 100,
+      "to": "self"
+     }
+    ]
+   },
+   {
+    "name": "Mundo do Tsukuyomi",
+    "kind": "util",
+    "attr": "INT",
+    "el": "tsukuyomi",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 20,
+    "ct": 150,
+    "pas": "hpMax",
+    "d": "Pela verdade do contrato de Azazel, o plano do Reino das Trevas se abre: o sobrenatural deixa rastro e luta em pé de igualdade.",
+    "dom": {
+     "dur": 3,
+     "ally": {
+      "hit": 3
+     },
+     "foe": {
+      "hit": -5
+     },
+     "tick": "fear"
+    }
+   },
+   {
+    "name": "Teia de Aura",
+    "kind": "dmg",
+    "attr": "DES",
+    "el": "aura",
+    "power": 10,
+    "cost": 5,
+    "res": "aura",
+    "xp": 25,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Uma teia de Aura elástica que gruda no alvo; serve para puxar objetos leves ou se lançar até os pesados.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "root",
+      "ch": 100
+     },
+     {
+      "t": "push",
+      "v": 12
+     }
+    ]
+   },
+   {
+    "name": "Zetsu: Ocultar",
+    "kind": "util",
+    "attr": "SAB",
+    "el": "aura",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 15,
+    "ct": 70,
+    "pas": "hpMax",
+    "d": "Fechar todos os poros de aura: o caçador some dos sentidos e recupera fôlego.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 2,
+      "k": "stealth",
+      "ch": 100,
+      "to": "self"
+     },
+     {
+      "t": "gain",
+      "r": "aura",
+      "p": 4
+     }
+    ]
+   },
+   {
+    "name": "Ren: Intensificar",
+    "kind": "form",
+    "attr": "SAB",
+    "el": "aura",
+    "power": 0,
+    "cost": 4,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "A aura é empurrada para fora com força: mais dano, mais defesa, mais gasto."
+   },
+   {
+    "name": "Carregar",
+    "kind": "util",
+    "attr": "SAB",
+    "el": "fis",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 15,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Absorve a energia concentrada do lugar: a cada turno parado, mais Aura.",
+    "fx": [
+     {
+      "t": "gain",
+      "r": "aura",
+      "p": 6
+     }
+    ]
+   },
+   {
+    "name": "Punho Reforçado",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "aura",
+    "power": 9,
+    "cost": 3,
+    "res": "aura",
+    "xp": 15,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "A aura endurece o punho como aço."
+   },
+   {
+    "name": "Corpo Reforçado",
+    "kind": "passive",
+    "attr": "FOR",
+    "el": "aura",
+    "power": 0,
+    "cost": 0,
+    "res": "aura",
+    "xp": 25,
+    "ct": 100,
+    "pas": "bon",
+    "d": "A aura reforça músculos e ossos o tempo todo.",
+    "bon": {
+     "hpMax": 12
+    }
+   },
+   {
+    "name": "Punho Meteoro",
+    "kind": "dmg",
+    "attr": "FOR",
+    "el": "aura",
+    "power": 10,
+    "cost": 4,
+    "res": "aura",
+    "xp": 20,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um soco que cai como pedra do céu.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 1,
+      "k": "stun",
+      "ch": 20
+     }
+    ]
+   },
+   {
+    "name": "Ritual: Perceber o Outro Lado",
+    "kind": "util",
+    "attr": "SAB",
+    "el": "oculto",
+    "power": 0,
+    "cost": 2,
+    "res": "aura",
+    "xp": 10,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Um círculo de giz e os olhos fechados: o que está escondido aparece.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 3,
+      "k": "focus",
+      "ch": 100,
+      "to": "self"
+     }
+    ],
+    "circ": 1,
+    "pay": {
+     "san": 1
+    }
+   },
+   {
+    "name": "Ritual: Gota de Icor",
+    "kind": "dmg",
+    "attr": "INT",
+    "el": "oculto",
+    "power": 8,
+    "cost": 3,
+    "res": "aura",
+    "xp": 15,
+    "ct": 100,
+    "pas": "hpMax",
+    "d": "Uma gota de icor no chão chia e corrói.",
+    "fx": [
+     {
+      "t": "st",
+      "n": 2,
+      "k": "curse",
+      "ch": 100
+     }
+    ],
+    "circ": 1,
+    "pay": {
+     "san": 1
+    }
+   }
+  ]
+ }
+}

@@ -1,27 +1,27 @@
 {
   "name": "virtualjrpg",
-  "version": "0.1.0",
+  "version": "2.0.0-proto",
   "private": true,
   "type": "module",
   "scripts": {
-    "audit": "node tools/audit.js",
-    "start": "node server.js",
-    "start:watch": "node tools/launch.js",
-    "test": "node --test tools/test.js tools/test-rede.js tools/test-cenas.js tools/test-terreno.js tools/test-mundo.js tools/test-mundo-srv.js",
-    "sim": "node tools/sim.js",
-    "offline": "node server.js --offline",
-    "exe": "node tools/build-exe.mjs",
-    "dev": "node tools/dev.js",
-    "live": "node --watch --watch-path=server.js --watch-path=content.js --watch-path=tree.js --watch-path=src --watch-path=arvore --watch-path=public/rules.js tools/live.js",
-    "tunel": "node tools/tunel.js",
-    "ui": "node tools/ui-smoke.js"
+    "dev": "vite",
+    "build": "vite build",
+    "start": "tsx servidor/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@pixiv/three-vrm": "3.6.0",
     "three": "^0.187.0",
-    "ws": "^8.18.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
-    "postject": "^1.0.0-alpha.6"
+    "@types/node": "^24.19.4",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vite": "8.4.0",
+    "vitest": "^5.1.2"
   }
 }
