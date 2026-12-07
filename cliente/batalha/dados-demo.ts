@@ -114,9 +114,9 @@ export function heroisMentira(): Ficha[] {
     visual: { nome, cor, forma: 'humanoide', ...visual },
   });
   return [
-    def('shinkai', 'Shinkai', '#f5c518', { nome: 'katana', cat: 'corte', poder: 8 }, { arma: 'katana', cabelo: '#2a2a3a', roupa: '#3a3a5a', sprites: { frente: '/personagens/shinkai/frente.png', costas: '/personagens/shinkai/costas.png', retrato: '/personagens/shinkai/retrato.png' } }, attrs(50, { DES: 60, AGI: 62, INT: 56 })),
-    def('mikhail', 'Mikhail', '#3ddc97', { nome: 'revólver', cat: 'distancia', poder: 8 }, { arma: 'revolver', cabelo: '#d8d0b0', roupa: '#2a4a3a', sprites: { frente: '/personagens/mikhail-artes-batalha/frente.png', costas: '/personagens/mikhail-artes-batalha/costas.png', retrato: '/personagens/mikhail-artes-batalha/retrato.png' } }, attrs(50, { DES: 64, SAB: 58, AGI: 54 })),
-    def('thomas', 'Thomas', '#8fd400', { nome: 'manoplas', cat: 'impacto', poder: 8 }, { arma: 'manoplas', cabelo: '#5a3a2a', roupa: '#4a5a2a', sprites: { frente: '/characters/thomas-frente-sem-capa-v2.png', costas: '/characters/thomas-costas-sem-capa-v2.png', retrato: '/characters/thomas-retrato-sem-capa-v2.png' } }, attrs(50, { FOR: 64, CON: 62, AGI: 46 })),
+    def('shinkai', 'Shinkai', '#f5c518', { nome: 'katana', cat: 'corte', poder: 8 }, { arma: 'katana', manifesto: '/personagens/shinkai/manifesto.json', sprites: { frente: '/personagens/shinkai/frente.png', costas: '/personagens/shinkai/costas.png', retrato: '/personagens/shinkai/retrato.png' } }, attrs(50, { DES: 60, AGI: 62, INT: 56 })),
+    def('mikhail', 'Mikhail', '#3ddc97', { nome: 'revólver', cat: 'distancia', poder: 8 }, { arma: 'revolver', manifesto: '/personagens/mikhail-artes-batalha/manifesto.json', sprites: { frente: '/personagens/mikhail-artes-batalha/frente.png', costas: '/personagens/mikhail-artes-batalha/costas.png', retrato: '/personagens/mikhail-artes-batalha/retrato.png' } }, attrs(50, { DES: 64, SAB: 58, AGI: 54 })),
+    def('thomas', 'Thomas', '#8fd400', { nome: 'manoplas', cat: 'impacto', poder: 8 }, { arma: 'manoplas', manifesto: '/personagens/thomas/manifesto.json', sprites: { frente: '/characters/thomas-frente-sem-capa-v2.png', costas: '/characters/thomas-costas-sem-capa-v2.png', retrato: '/characters/thomas-retrato-sem-capa-v2.png' } }, attrs(50, { FOR: 64, CON: 62, AGI: 46 })),
   ];
 }
 

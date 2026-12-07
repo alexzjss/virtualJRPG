@@ -1,6 +1,6 @@
 // Ponto de entrada do motor de regras. Fórmulas e números: regras/README.md e regras/numeros.ts.
 import type { MotorRegras } from '../shared/tipos';
-import { derivarFicha, inimigo, previsaoFila, tecnica } from './base';
+import { derivarFicha, inimigo, listaInimigos, previsaoFila, registrarInimigos, tecnica } from './base';
 import { LISTA_INIMIGOS } from './bestiario';
 import { criarBatalha, opcoes, resolver, telegrafar } from './motor';
 import { decidirIA } from './ia';
@@ -15,7 +15,8 @@ export const motor: MotorRegras = {
   decidirIA,
   tecnica,
   inimigo,
-  inimigos: () => LISTA_INIMIGOS,
+  inimigos: () => listaInimigos(LISTA_INIMIGOS),
+  registrarInimigos,
   derivar: derivarFicha,
   podeAprender,
 };

@@ -119,8 +119,7 @@ botao('camera', 'simples', () => {
   cena?.definirPos(modoPos);
 }, () => modoPos === false);
 
-// V: criarContextoDemo já troca o estilo; aqui a cena recria os rigs
-ctx.entrada.aoPressionar('estilo', () => void cena?.trocarEstilo?.());
+// (a ação 'estilo'/tecla V ficou sem efeito: só existe o rig billboard)
 
 // ---------- laço próprio (chama o pós-processamento da cena) ----------
 const elFps = document.getElementById('fps')!;

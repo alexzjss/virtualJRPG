@@ -195,20 +195,94 @@ export interface Grafo { ramos: RamoInfo[]; nos: NoGrafo[]; porId: Record<string
 
 // ---------- personagens ----------
 export type FormaCorpo = 'humanoide' | 'besta' | 'espectro' | 'colosso';
-export type EstiloRig = 'billboard' | 'procedural' | 'vrm';
+export type EstiloRig = 'billboard';
 export interface VisualPersonagem {
   nome: string;
   cor: string;              // cor-tema (#hex)
   forma: FormaCorpo;
   escala?: number;          // 1 = humano adulto (1,7 m)
+  /** URL (em /public ou /dados) do ManifestoSprite: 4 direções + poses. Tem prioridade sobre `sprites`. */
+  manifesto?: string;
+  /** formato antigo (1 PNG de frente e 1 de costas): o rig billboard converte num manifesto de 1 pose */
   sprites?: { frente: string; costas: string; retrato?: string }; // URLs em /public
+  /** @deprecated rig VRM removido; ignorado */
   vrm?: string;             // URL de modelo .vrm/.glb
-  /** dicas para o boneco procedural */
+  /** @deprecated dicas do boneco procedural (removido); o billboard só usa como cor/silhueta de reserva */
   cabelo?: string; roupa?: string; pele?: string;
   arma?: 'katana' | 'revolver' | 'manoplas' | 'nenhuma' | 'garras' | 'cajado' | 'clava' | 'naginata';
   /** traços de yokai para o boneco procedural */
   tracos?: ('chifres' | 'mascara' | 'cauda' | 'olhos' | 'ossos' | 'cabelo-longo' | 'asas' | 'presas' | 'chamas')[];
 }
+
+// ---------- sprites do billboard (HD-2D) ----------
+/** 4 direções na tela: frente, costas e perfil (o perfil esquerdo é o direito espelhado) */
+export type DirecaoSprite = 'frente' | 'perfil' | 'costas';
+/** poses desenhadas; o que faltar cai em 'parado' com animação procedural sobre o plano */
+export type PoseSprite = 'parado' | 'andar' | 'ataque' | 'conjurar' | 'atingido' | 'aparar' | 'esquivar' | 'caido' | 'vitoria';
+/** quantos quadros-chave cada pose deve ter (referência para geração e validação) */
+export const QUADROS_POSE: Record<PoseSprite, number> = {
+  parado: 2, andar: 4, ataque: 3, conjurar: 2, atingido: 1, aparar: 1, esquivar: 1, caido: 1, vitoria: 1,
+};
+/** parte separada que balança (estilo Live2D leve), desenhada por cima/atrás do corpo */
+export interface CamadaSprite {
+  parte: 'cabelo' | 'capa' | 'arma' | 'acessorio';
+  arquivo: string;
+  /** recorte [x, y, l, a] em px dentro de `arquivo` (atlas); ausente = imagem inteira */
+  rect?: [number, number, number, number];
+  /** ponto de fixação em px, nas coordenadas do quadro (0,0 = canto superior esquerdo) */
+  ancora: [number, number];
+  /** amplitude do balanço 0..1 (0 = presa) */
+  balanco: number;
+  atras?: boolean;
+}
+export interface QuadroSprite {
+  arquivo: string;
+  rect?: [number, number, number, number];
+  /** pivô dos pés em px do quadro (centro entre os pés, no chão) */
+  pe: [number, number];
+  /** px do topo da cabeça até os pés: dá a escala (altura em metros / alturaPx) */
+  alturaPx: number;
+  /** px da mão da arma e do peito, para ancorar efeitos (opcional) */
+  mao?: [number, number]; peito?: [number, number];
+  camadas?: CamadaSprite[];
+}
+export interface PoseDirecao {
+  quadros: QuadroSprite[];
+  /** quadros por segundo aparentes (anime em dois = 12; pose segurada = 0) */
+  fps: number;
+  laco: boolean;
+  /** índice do quadro de impacto (ataque/conjurar): a cena sincroniza o golpe nele */
+  impacto?: number;
+}
+/** Arquivo JSON servido junto dos PNGs. Validação em `shared/sprites.ts` (validarManifesto). */
+export interface ManifestoSprite {
+  versao: 1;
+  id: string;
+  nome: string;
+  /** altura do personagem em metros (1,7 = humano adulto) */
+  altura: number;
+  /** cor-tema (#hex) para rim light e efeitos */
+  cor: string;
+  retrato?: string;
+  poses: Partial<Record<PoseSprite, Partial<Record<DirecaoSprite, PoseDirecao>>>>;
+}
+/** Pedido de geração de sprites por IA (ferramenta CLI e servidor usam o mesmo formato). */
+export interface PedidoSprite {
+  id: string;                     // id do personagem/inimigo (pasta de saída)
+  nome: string;
+  /** descrição visual em texto livre (roupa, cabelo, arma, silhueta) */
+  descricao: string;
+  /** URLs/caminhos das imagens de referência (frente obrigatória, o resto ajuda) */
+  referencias: string[];
+  cor: string;
+  altura: number;
+  poses?: PoseSprite[];           // ausente = todas
+  direcoes?: DirecaoSprite[];     // ausente = todas
+  provedor?: 'openai' | 'gemini' | 'comfyui' | 'falso';
+  camadas?: boolean;              // tentar separar cabelo/capa/arma
+}
+export interface ProgressoSprite { id: string; feito: number; total: number; etapa: string; erro?: string; manifesto?: string }
+
 export type CategoriaArma = 'corte' | 'impacto' | 'perfuracao' | 'distancia' | 'desarmado';
 
 export interface Ficha {
@@ -404,6 +478,8 @@ export interface MotorRegras {
   tecnica(id: string): NoGrafo | undefined;
   inimigo(id: string): DefInimigo | undefined;
   inimigos(): DefInimigo[];
+  /** inimigos e técnicas próprias da campanha (criador do mestre): somam-se ao bestiário fixo; mesmo id substitui */
+  registrarInimigos?(defs: DefInimigo[], tecnicas?: NoGrafo[]): void;
   /** valores máximos derivados da ficha (para HUD fora de combate) */
   derivar(f: Ficha): { hpMax: number; auraMax: number; sanMax: number };
   /** pode aprender? devolve motivo se não */
@@ -436,3 +512,27 @@ export interface ZonaDef {
   semente?: number;
 }
 export interface PosJogador { id: string; x: number; z: number; dir: number; andando: boolean }
+
+// ---------- mestre ----------
+export type Clima = 'limpo' | 'chuva' | 'tempestade' | 'neblina' | 'neve' | 'cinzas';
+/** direção de cena do mestre: o servidor guarda o último valor de cada campo e transmite a todos */
+export interface DirecaoCena {
+  hora?: 'dia' | 'tarde' | 'noite';
+  clima?: Clima;
+  /** nome de trilha ('mundo/vila', 'batalha/chefe'...) ou null = silêncio; ausente = automática */
+  musica?: string | null;
+  /** narração em faixa de texto (some sozinha); vazio limpa */
+  narracao?: string;
+  /** fala de NPC/inimigo em balão */
+  fala?: { quem: string; texto: string };
+}
+/** O que cada jogador está vendo/fazendo, enviado ao servidor (~4 Hz, só quando muda) e repassado só ao mestre. */
+export interface VistaJogador {
+  ficha?: string;
+  tela: 'mundo' | 'batalha' | 'grafo' | 'dialogo' | 'resultado' | 'menu';
+  camera?: { pos: [number, number, number]; alvo: [number, number, number]; fov: number };
+  /** item em foco no leque/submenu (tipo ou id do nó) e alvos destacados */
+  foco?: string; alvos?: string[];
+  /** QTE aberto: modo, passo atual e qualidades já obtidas */
+  qte?: { modo: string; passo: number; total: number; resultados: Qualidade[] };
+}

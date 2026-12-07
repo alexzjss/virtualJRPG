@@ -17,6 +17,8 @@ export interface RedeJogo extends Rede {
   aoMudar(f: (online: boolean) => void): () => void;
   /** fecha de vez (sem reconectar) */
   fechar(): void;
+  /** último RTT medido (ping→pong), em ms; null antes da primeira medida */
+  latenciaMs(): number | null;
 }
 
 export function criarRede(): RedeJogo {
@@ -30,6 +32,8 @@ export function criarRede(): RedeJogo {
   let identificado = false;
   let tentativa = 0;
   let relogio = 0;
+  let relogioPing = 0;
+  let rttMs: number | null = null;
   let morto = false;
 
   const api: RedeJogo = {
@@ -67,8 +71,10 @@ export function criarRede(): RedeJogo {
     fechar() {
       morto = true;
       clearTimeout(relogio);
+      clearInterval(relogioPing);
       ws?.close();
     },
+    latenciaMs: () => rttMs,
   };
 
   const avisar = (online: boolean) => mudaram.forEach((f) => f(online));
@@ -117,6 +123,13 @@ export function criarRede(): RedeJogo {
       pendente = null;
       p?.ok(m);
       if (!estava) avisar(true);
+      // medição contínua de latência: um ping leve a cada 4 s
+      clearInterval(relogioPing);
+      relogioPing = window.setInterval(() => {
+        if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'ping', c: performance.now() }));
+      }, 4000);
+    } else if (m.t === 'pong') {
+      rttMs = Math.max(0, performance.now() - m.c);
     } else if (m.t === 'erro' && pendente && !identificado) {
       const p = pendente;
       pendente = null;

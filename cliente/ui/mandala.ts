@@ -787,7 +787,10 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     else if (e.key === '-' || e.key === '_') zoom(0.8);
     else if (e.code === 'Digit0' || e.code === 'Numpad0' || e.code === 'Home') enquadrar(null);
     else if (e.key === '/') busca.focus();
-    else return false;
+    // G fecha (a entrada da cena fica capturada enquanto a mandala está aberta)
+    else if (e.code === 'KeyG') {
+      if (!e.repeat) d.aoFechar();
+    } else return false;
     return true;
   }
 

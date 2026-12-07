@@ -177,6 +177,7 @@ const LISTA: DefInimigo[] = [
     arma: { nome: 'garras do abismo', cat: 'corte', poder: 12 },
     visual: {
       nome: 'Satã Renascido', cor: '#8c1c2c', forma: 'colosso', escala: 2.2, arma: 'garras',
+      manifesto: '/personagens/satan-renascido/manifesto.json',
       sprites: { frente: '/enemies/satan-renascido-frente.png', costas: '/enemies/satan-renascido-costas.png' },
     },
     xp: 40,

@@ -31,8 +31,11 @@ export function criarEntrada(alvo: HTMLElement): Entrada {
   const ativas = new Set<Acao>();
   const ouvintes = new Map<Acao, Set<(tempoMs: number) => void>>();
   const mouse = { x: 0, y: 0, dx: 0, dy: 0, botao: false, roda: 0 };
+  /** tela da UI que tomou a entrada (menu, mandala): a cena não vê nada enquanto estiver capturada */
+  let dono: string | null = null;
 
   const pressionar = (a: Acao) => {
+    if (dono) return;
     ativas.add(a);
     ouvintes.get(a)?.forEach((f) => f(performance.now()));
   };
@@ -66,18 +69,20 @@ export function criarEntrada(alvo: HTMLElement): Entrada {
     }
   });
   alvo.addEventListener('wheel', (e) => {
+    if (dono) return;
     mouse.roda += e.deltaY;
   }, { passive: true });
   alvo.addEventListener('contextmenu', (e) => e.preventDefault());
 
   return {
     eixo() {
+      if (dono) return { x: 0, y: 0 };
       const x = (ativas.has('direita') ? 1 : 0) - (ativas.has('esquerda') ? 1 : 0);
       const y = (ativas.has('cima') ? 1 : 0) - (ativas.has('baixo') ? 1 : 0);
       const m = Math.hypot(x, y);
       return m > 1 ? { x: x / m, y: y / m } : { x, y };
     },
-    pressionada: (a) => ativas.has(a),
+    pressionada: (a) => !dono && ativas.has(a),
     aoPressionar(a, f) {
       let conj = ouvintes.get(a);
       if (!conj) ouvintes.set(a, (conj = new Set()));
@@ -87,5 +92,12 @@ export function criarEntrada(alvo: HTMLElement): Entrada {
       };
     },
     mouse,
+    capturar(d) {
+      dono = d;
+      // teclas seguradas antes da captura não podem continuar andando com o herói ao soltar a tela
+      ativas.clear();
+      mouse.botao = false;
+    },
+    capturada: () => dono,
   };
 }

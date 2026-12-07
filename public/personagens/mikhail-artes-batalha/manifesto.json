@@ -1,0 +1,14 @@
+{
+  "versao": 1,
+  "id": "mikhail-artes-batalha",
+  "nome": "Mikhail",
+  "altura": 1.78,
+  "cor": "#3ddc97",
+  "retrato": "/personagens/mikhail-artes-batalha/retrato.png",
+  "poses": {
+    "parado": {
+      "frente": { "quadros": [{ "arquivo": "/personagens/mikhail-artes-batalha/frente.png", "pe": [489, 1536], "alturaPx": 1535 }], "fps": 0, "laco": true },
+      "costas": { "quadros": [{ "arquivo": "/personagens/mikhail-artes-batalha/costas.png", "pe": [506, 1527], "alturaPx": 1522 }], "fps": 0, "laco": true }
+    }
+  }
+}

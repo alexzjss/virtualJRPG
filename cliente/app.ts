@@ -4,9 +4,10 @@
 // por UMA fila de promessas para as animações nunca se atropelarem.
 import * as THREE from 'three';
 import { criarEntrada } from './nucleo/entrada';
-import { tocarMusica, tocarSom } from './nucleo/som';
+import { preCarregar, SONS_BATALHA, tocarMusica, tocarSom } from './nucleo/som';
 import { criarUI } from './ui';
 import { criarRig } from './personagens';
+import { manifestoDo, resolverManifesto } from './personagens/billboard/carregar';
 import { motor } from '../regras';
 import { grafo } from '../grafo';
 import { criarRede, type RedeJogo } from './nucleo/rede';
@@ -17,28 +18,43 @@ import { fichasExemplo } from '../shared/exemplos';
 import type { Sessao } from '../shared/protocolo';
 import type { Cena, Contexto, CenaBatalha } from './nucleo/contratos';
 import type {
-  Comando, DefInimigo, EstadoBatalha, EstiloRig, EventoBatalha, Ficha, OpcaoComando, Telegrafo, ZonaDef,
+  Comando, DefInimigo, DirecaoCena, EstadoBatalha, EstiloRig, EventoBatalha, Ficha, OpcaoComando, Telegrafo, VistaJogador, VisualPersonagem, ZonaDef,
 } from '../shared/tipos';
+import { definirModoMestre, modoMestre } from './ui/mestre';
+import { podeAbrirMenu } from './ui/menu-logica';
 
 // ---------- base: renderer, entrada, ui ----------
 const canvas = document.getElementById('tela') as HTMLCanvasElement;
 const raizUi = document.getElementById('ui')!;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+// preserveDrawingBuffer: a miniatura da mesa do mestre lê o framebuffer entre frames
+// preserveDrawingBuffer: a miniatura da mesa do mestre lê o framebuffer entre frames.
+// Medido em Edge headless 1600×900 (3×3 s de rAF): com 72,3 fps, sem 59,3 fps — diferença dentro
+// do ruído da máquina; o custo não é mensurável, então fica ligado para todos.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-const ui = criarUI(raizUi, { som: tocarSom });
+// vista do jogador para o mestre: o que está selecionado agora (foco do leque, alvos na mira, QTE)
+let vistaFoco: string | undefined;
+let vistaAlvos: string[] | undefined;
+let vistaQte: VistaJogador['qte'] | undefined;
+const ui = criarUI(raizUi, {
+  som: tocarSom,
+  ouvintes: {
+    aoFocar: (c) => { vistaFoco = c || undefined; },
+    aoProgressoQTE: (modo, passo, total, resultados) => { vistaQte = { modo, passo, total, resultados }; },
+  },
+});
 const entrada = criarEntrada(canvas);
 
-const ESTILOS: EstiloRig[] = ['billboard', 'procedural', 'vrm'];
-const CHAVE_ESTILO = 'vj_estilo';
-let estilo: EstiloRig = (() => {
-  const s = localStorage.getItem(CHAVE_ESTILO) as EstiloRig | null;
-  return s && ESTILOS.includes(s) ? s : 'procedural';
-})();
+// só existe o rig billboard (a tecla V ficou sem efeito)
+const estilo: EstiloRig = 'billboard';
 
 type CenaRender = Cena & { renderizar?(r: THREE.WebGLRenderer): void };
 
-const OFFLINE = new URLSearchParams(location.search).has('offline');
+const PARAMS = new URLSearchParams(location.search);
+const OFFLINE = PARAMS.has('offline');
+const PERF = PARAMS.has('perf');
+const SEM_PREDICAO = PARAMS.has('semPredicao'); // ?semPredicao=1: mede o caminho "antes" da antecipação local
 const rede: RedeJogo | null = OFFLINE ? null : criarRede();
 const ctx: Contexto = { renderer, ui, entrada, rede, motor, grafo, criarRig, estilo: () => estilo, som: tocarSom, musica: tocarMusica };
 
@@ -74,9 +90,12 @@ function musicaDoMundo(z: ZonaDef | undefined): void {
   ctx.musica(z.tema === 'vila' ? 'mundo/vila' : z.tema === 'floresta' ? 'mundo/floresta' : 'mundo/masmorra');
 }
 /** faixa da batalha pela maior patente em campo */
-function musicaDaBatalha(e: EstadoBatalha): void {
+function faixaDaBatalha(e: EstadoBatalha): string {
   const ini = e.combatentes.filter((c) => c.lado === 'inimigos');
-  ctx.musica(ini.some((c) => c.patente === 'chefe') ? 'batalha/chefe' : ini.some((c) => c.patente === 'elite') ? 'batalha/elite' : 'batalha/comum');
+  return ini.some((c) => c.patente === 'chefe') ? 'batalha/chefe' : ini.some((c) => c.patente === 'elite') ? 'batalha/elite' : 'batalha/comum';
+}
+function musicaDaBatalha(e: EstadoBatalha): void {
+  ctx.musica(faixaDaBatalha(e));
 }
 
 // ---------- estado do jogo ----------
@@ -87,6 +106,8 @@ let ultimoTelSeq = 0;
 let fimBatalha: { resultado: string; xp: number } | null = null;
 let pedindoComando: string | null = null;
 let mandalaAberta = false;
+/** >0 enquanto uma batalha monta ou se encerra (rigs, animação final, resultado): telas cheias não abrem */
+let transicoesBatalha = 0;
 let mestreAberto = false;
 // fila serial: todas as encenações de batalha passam por aqui, uma de cada vez
 let filaAnim: Promise<void> = Promise.resolve();
@@ -94,13 +115,50 @@ const naFila = (f: () => Promise<void>) => {
   filaAnim = filaAnim.then(f).catch((e) => console.error('fila de batalha', e));
 };
 
-/** combatentes que ESTE cliente controla na batalha (mestre: os de controle 'mestre'; jogador: a própria ficha) */
+// ---------- predição: comando com eco + antecipação local ----------
+/** comando predito aguardando o `telegrafo` com o mesmo eco */
+let ecoPendente: { eco: string; cmd: Comando } | null = null;
+let contadorEco = 0;
+// ---------- medidor de latência + instrumentação ?perf=1 ----------
+const perfT: Record<string, number> = {};
+const perfDiv = document.createElement('div');
+perfDiv.style.cssText =
+  'position:fixed;left:8px;bottom:8px;z-index:60;padding:3px 8px;display:none;pointer-events:none;' +
+  'font:600 10px/1.5 monospace;color:#a9a595;background:#0b0d12cc;border:1px solid #c8a45a33;border-radius:3px;white-space:pre';
+document.body.appendChild(perfDiv);
+const perfMarco = (nome: string) => {
+  if (!PERF) return;
+  perfT[nome] = performance.now();
+};
+(window as unknown as { __btMarco?: (n: string) => void }).__btMarco = perfMarco;
+const ms = (a?: number, b?: number) => (a !== undefined && b !== undefined ? `${Math.round(b - a)}ms` : '—');
+function perfDesenhar(): void {
+  const lat = rede?.latenciaMs();
+  const mostra = !!rede?.online() && (PERF || rede.papel === 'mestre');
+  perfDiv.style.display = mostra ? 'block' : 'none';
+  if (!mostra) return;
+  perfDiv.textContent = PERF
+    ? `~${lat != null ? Math.round(lat) : '?'}ms · cmd→ant ${ms(perfT.cmd, perfT.antecipado)} · cmd→tel ${ms(perfT.cmd, perfT.tel)} · tel→qte ${ms(perfT.tel, perfT.qte)} · timing→ev ${ms(perfT.timing, perfT.ev)}`
+    : `~${lat != null ? Math.round(lat) : '?'}ms`;
+}
+setInterval(perfDesenhar, 1000);
+
+/** fichas de jogador sob controle do mestre agora (vem na sessão) */
+const controladas = (): string[] => rede?.sessao()?.controladas ?? [];
+const souConduzido = (): boolean => !!rede?.fichaId && controladas().includes(rede.fichaId);
+
+/** combatentes que ESTE cliente controla na batalha (mestre: os de controle 'mestre' + fichas tomadas; jogador: a própria ficha, se não conduzida) */
 const meusIds = (): string[] => {
   if (!batalha) return [];
-  if (rede?.papel === 'mestre') return batalha.estado.combatentes.filter((c) => c.controle === 'mestre').map((c) => c.id);
+  if (rede?.papel === 'mestre') {
+    return batalha.estado.combatentes.filter((c) => c.controle === 'mestre' || controladas().includes(c.id)).map((c) => c.id);
+  }
   const dono = rede?.login ?? 'local';
   return batalha.estado.combatentes
-    .filter((c) => (OFFLINE ? c.lado === 'herois' && c.controle === 'jogador' : c.controle === 'jogador' && (c.id === rede?.fichaId || c.dono === dono)))
+    .filter((c) =>
+      OFFLINE
+        ? c.lado === 'herois' && c.controle === 'jogador'
+        : c.controle === 'jogador' && (c.id === rede?.fichaId || c.dono === dono) && !controladas().includes(c.id))
     .map((c) => c.id);
 };
 
@@ -114,6 +172,8 @@ async function comandoDoJogador(atorId: string): Promise<Comando | null> {
   const b = batalha;
   if (!b) return null;
   while (batalha === b && b.estado.daVez === atorId) {
+    vistaQte = undefined; // QTE anterior já resolveu
+    vistaAlvos = undefined;
     const ancoraTela = b.cena.focarAtor(atorId);
     const opcoes = motor.opcoes(b.estado, atorId);
     const op: OpcaoComando | null = await ui.leque({ ator: atorId, opcoes, estado: b.estado, ancoraTela });
@@ -123,11 +183,13 @@ async function comandoDoJogador(atorId: string): Promise<Comando | null> {
       ui.aviso(op.motivo ?? 'Indisponível');
       continue;
     }
+    vistaAlvos = op.alvosValidos; // mira aberta: o mestre vê os alvos destacados
     let alvos: string[] | null = op.alvosValidos;
     if (op.alvo === 'inimigo' || op.alvo === 'aliado') alvos = await b.cena.escolherAlvos(op.alvosValidos, false);
     else if (op.alvo === 'inimigos' || op.alvo === 'aliados') alvos = await b.cena.escolherAlvos(op.alvosValidos, true);
     if (batalha !== b) return null;
-    if (!alvos) continue; // Esc na mira: volta ao leque
+    if (!alvos) { vistaAlvos = undefined; continue; } // Esc na mira: volta ao leque
+    vistaAlvos = alvos; // alvos confirmados
     return { ator: atorId, tipo: op.tipo, no: op.no, alvos };
   }
   return null;
@@ -142,7 +204,22 @@ function talvezComandar(): void {
   pedindoComando = ator;
   void comandoDoJogador(ator)
     .then((cmd) => {
-      if (cmd) rede?.enviar({ t: 'comando', comando: cmd });
+      if (!cmd || !rede) return;
+      const eco = `e${Date.now().toString(36)}-${++contadorEco}`;
+      // predição: encena o anúncio já (antecipação, título, pose de carga) com o telegrafo
+      // calculado pelo motor local; o telegrafo real chega com o mesmo eco e a cena continua
+      try {
+        if (!SEM_PREDICAO && batalha) {
+          const telLocal = motor.telegrafar(batalha.estado, cmd);
+          batalha.cena.antecipar?.(telLocal);
+          ecoPendente = { eco, cmd };
+        }
+      } catch {
+        // se o motor local recusar, o servidor também recusa: manda mesmo assim, sem antecipar
+      }
+      perfMarco('cmd');
+      perfDesenhar();
+      rede.enviar({ t: 'comando', comando: cmd, eco });
     })
     .catch((e) => console.error('comando', e))
     .finally(() => {
@@ -152,11 +229,21 @@ function talvezComandar(): void {
 
 // ---------- batalha (online) ----------
 async function abrirBatalha(estado: EstadoBatalha, fila: string[], eventos: EventoBatalha[]): Promise<void> {
+  fecharTelasCheias();
   mundo?.pausar(true);
-  const cena = await criarCenaBatalha(ctx, estado);
+  // até `batalha` existir (rigs carregando) nem menu nem mandala podem abrir
+  transicoesBatalha++;
+  let cena: CenaBatalha;
+  try {
+    cena = await criarCenaBatalha(ctx, estado);
+  } finally {
+    transicoesBatalha--;
+  }
   batalha = { cena, estado };
   fimBatalha = null;
   atual = cena;
+  // efeitos e trilha já baixados: o primeiro golpe não paga fetch+decode no meio da encenação
+  void preCarregar([...SONS_BATALHA, faixaDaBatalha(estado)]);
   musicaDaBatalha(estado);
   await cena.abrir(eventos);
   hudBatalha(fila);
@@ -166,6 +253,15 @@ async function abrirBatalha(estado: EstadoBatalha, fila: string[], eventos: Even
 async function fecharBatalha(): Promise<void> {
   const b = batalha;
   if (!b) return;
+  transicoesBatalha++;
+  try {
+    await fecharBatalhaCorpo(b);
+  } finally {
+    transicoesBatalha--;
+  }
+}
+/** encerramento (animação de vitória/derrota + resultado): `batalha` já é null, mas nenhuma tela cheia abre aqui */
+async function fecharBatalhaCorpo(b: { cena: CenaBatalha; estado: EstadoBatalha }): Promise<void> {
   batalha = null;
   pedindoComando = null;
   ui.fecharLeque();
@@ -185,7 +281,10 @@ async function fecharBatalha(): Promise<void> {
 
 // ---------- mundo ----------
 function ligarMundo(cena: CenaMundoDiorama): void {
-  cena.aoMover = (p) => rede?.enviar({ t: 'mover', x: p.x, z: p.z, dir: p.dir, andando: p.andando });
+  cena.aoMover = (p) => {
+    if (souConduzido()) return; // o mestre conduz: o dono não manda posição
+    rede?.enviar({ t: 'mover', x: p.x, z: p.z, dir: p.dir, andando: p.andando });
+  };
   cena.aoInteragir = (o) => {
     if (rede) rede.enviar({ t: 'interagir', objeto: o });
     else aoInteragirLocal(o);
@@ -196,15 +295,35 @@ function ligarMundo(cena: CenaMundoDiorama): void {
   };
 }
 
+/** baixa manifestos e texturas de sprite de quem pode virar combatente nesta zona
+ *  (o cache do billboard é por URL com contagem de uso: as referências ficam vivas na sessão) */
+function preCarregarSprites(s: Sessao): void {
+  const visuais = new Map<string, VisualPersonagem>();
+  for (const f of s.fichas) visuais.set(`f:${f.id}`, f.visual);
+  for (const i of s.zona.inimigos) {
+    for (const def of [i.def, ...(i.grupo ?? [])]) {
+      const d = motor.inimigo(def);
+      if (d) visuais.set(`i:${def}`, d.visual);
+    }
+  }
+  for (const v of visuais.values()) {
+    void manifestoDo(v)
+      .then((m) => (m ? resolverManifesto(m) : undefined))
+      .catch(() => undefined); // arte ausente: o rig cai na reserva na hora do uso
+  }
+}
+
 async function criarMundo(s: Sessao): Promise<void> {
   const antiga = mundo;
   mundo = null; // evita a cena velha responder mensagens durante a troca
+  preCarregarSprites(s); // enquanto o jogador anda, os PNGs dos combatentes prováveis já chegam
   const cena = await criarCenaMundo(ctx, {
     zona: s.zona, fichas: s.fichas, meuId: rede ? rede.fichaId : 'shinkai', posicoes: s.posicoes, inimigos: s.inimigos,
   });
   mundo = cena;
   mundoZonaId = s.zona.id;
   ligarMundo(cena);
+  if (telaCheiaAberta()) cena.travarJogador?.(true);
   if (!batalha) musicaDoMundo(s.zona);
   if (!batalha) atual = cena;
   antiga?.descartar();
@@ -213,8 +332,11 @@ async function criarMundo(s: Sessao): Promise<void> {
 function aoSessao(s: Sessao): void {
   for (const i of s.inimigos) if (i.derrotado) mundo?.derrotar(i.id);
   if (s.zona.id !== mundoZonaId) void criarMundo(s).catch((e) => console.error('mundo', e));
+  if (s.cena) aplicarCena(s.cena);
   if (mandalaAberta) atualizarMandala();
+  if (ui.menuAberto()) abrirMenu();
   if (mestreAberto) atualizarMestre();
+  if (souConduzido()) ui.aviso('O mestre conduz o seu personagem.');
   // reconexão no meio de uma batalha: a sessão traz o estado vivo
   if (s.batalha && !batalha) aoBatalhaMsg(s.batalha, s.fila, []);
   if (!s.batalha && batalha) naFila(fecharBatalha);
@@ -274,6 +396,15 @@ function aoInteragirLocal(objetoId: string): void {
 }
 
 async function batalhaLocal(inimigoId: string, vantagem: boolean): Promise<void> {
+  // a batalha local inteira (montagem, luta, encerramento, resultado) bloqueia menu e mandala
+  transicoesBatalha++;
+  try {
+    await batalhaLocalCorpo(inimigoId, vantagem);
+  } finally {
+    transicoesBatalha--;
+  }
+}
+async function batalhaLocalCorpo(inimigoId: string, vantagem: boolean): Promise<void> {
   const zona = sessaoLocal?.zona;
   const ini = zona?.inimigos.find((i) => i.id === inimigoId);
   if (!zona || !ini || batalha) return;
@@ -282,6 +413,7 @@ async function batalhaLocal(inimigoId: string, vantagem: boolean): Promise<void>
     ui.aviso(`${ini.def}: inimigo fora do bestiário`);
     return;
   }
+  fecharTelasCheias();
   mundo?.pausar(true);
   let estado: EstadoBatalha;
   let eventos: EventoBatalha[];
@@ -393,12 +525,11 @@ async function batalhaLocal(inimigoId: string, vantagem: boolean): Promise<void>
 
 // ---------- mandala (G) e painel do mestre (M) ----------
 function atualizarMandala(): void {
-  const ficha = OFFLINE
-    ? fichasLocal[0]
-    : rede?.sessao()?.fichas.find((f) => f.id === rede.fichaId);
+  const ficha = fichaPropria();
   if (!ficha) {
     mandalaAberta = false;
     ui.grafo(null);
+    liberarTela();
     return;
   }
   ui.grafo({
@@ -407,26 +538,115 @@ function atualizarMandala(): void {
       if (rede) {
         rede.enviar({ t: 'aprender', ficha: ficha.id, no });
       } else {
+        // mesma conta do servidor (servidor/mesa.ts): `xp` é o saldo livre, `xpGasto` só acumula
         const r = motor.podeAprender(ficha, no, fichasLocal);
-        if (r.ok && ficha.xp - ficha.xpGasto >= r.custo) {
+        if (r.ok) {
           ficha.nos.push(no);
+          ficha.xp -= r.custo;
           ficha.xpGasto += r.custo;
           atualizarMandala();
-        } else ui.aviso(r.ok ? 'XP insuficiente' : (r.motivo ?? 'Não dá para aprender'));
+        } else ui.aviso(r.motivo ?? 'Não dá para aprender');
       }
     },
     aoFechar: () => {
       mandalaAberta = false;
       ui.grafo(null);
+      liberarTela();
     },
   });
 }
+function abrirMandala(): void {
+  mandalaAberta = true;
+  prenderTela('grafo');
+  atualizarMandala();
+}
 entrada.aoPressionar('grafo', () => {
-  if (batalha || (!OFFLINE && !rede?.fichaId)) return;
-  mandalaAberta = !mandalaAberta;
-  if (mandalaAberta) atualizarMandala();
-  else ui.grafo(null);
+  if (!OFFLINE && !rede?.fichaId) return;
+  if (!mandalaAberta && !mundoLivre()) return;
+  if (mandalaAberta) {
+    mandalaAberta = false;
+    ui.grafo(null);
+    liberarTela();
+  } else abrirMandala();
 });
+
+// ---------- menu do jogador (Esc) ----------
+/** a ficha deste cliente: a da rede, ou no offline a do herói que anda no mundo */
+function fichaPropria(): Ficha | undefined {
+  return OFFLINE
+    ? (fichasLocal.find((f) => f.id === 'shinkai') ?? fichasLocal[0])
+    : rede?.sessao()?.fichas.find((f) => f.id === rede.fichaId);
+}
+const telaCheiaAberta = (): boolean => mandalaAberta || ui.menuAberto();
+/** menu e mandala só abrem no mundo livre: sem batalha (nem montando/encerrando), sem diálogo, com a cena do mundo na frente */
+const mundoLivre = (): boolean => !batalha && transicoesBatalha === 0 && !!mundo && atual === mundo && !ui.dialogoAberto();
+/** menu/mandala tomam a entrada e seguram só o herói; o mundo, a rede e os inimigos seguem */
+function prenderTela(dono: 'menu' | 'grafo'): void {
+  entrada.capturar(dono);
+  mundo?.travarJogador?.(true);
+}
+function liberarTela(): void {
+  if (telaCheiaAberta()) return;
+  entrada.capturar(null);
+  mundo?.travarJogador?.(false);
+}
+/** uma tela cheia por vez: a batalha fecha menu e mandala antes da transição */
+function fecharTelasCheias(): void {
+  const tinhaMenu = ui.menuAberto();
+  ui.menu(null);
+  if (mandalaAberta) {
+    mandalaAberta = false;
+    ui.grafo(null);
+  }
+  liberarTela();
+  if (tinhaMenu) musicaDoMundo(rede?.sessao()?.zona ?? sessaoLocal?.zona);
+}
+function abrirMenu(): void {
+  const ficha = fichaPropria();
+  if (!ficha) return;
+  const jaAberto = ui.menuAberto();
+  ui.menu({
+    ficha, grupo: rede?.sessao()?.fichas ?? fichasLocal, grafo, motor,
+    aoMandala: () => {
+      // o menu já fechou: a mandala herda a captura e o herói continua parado
+      musicaDoMundo(rede?.sessao()?.zona ?? sessaoLocal?.zona);
+      abrirMandala();
+    },
+    aoFechar: () => {
+      liberarTela();
+      musicaDoMundo(rede?.sessao()?.zona ?? sessaoLocal?.zona);
+    },
+  });
+  if (!jaAberto) {
+    prenderTela('menu');
+    ctx.musica('menu');
+  }
+}
+entrada.aoPressionar('menu', () => {
+  const pode = podeAbrirMenu({
+    emBatalha: !!batalha || transicoesBatalha > 0,
+    mandalaAberta,
+    outraTela: ui.menuAberto() || !mundoLivre(),
+    temFicha: !!fichaPropria(),
+    papel: OFFLINE ? 'offline' : (rede?.papel ?? 'jogador'),
+  });
+  if (pode) abrirMenu();
+});
+
+// ---------- mestre: vistas, assistir, controlar ----------
+const vistas: Record<string, VistaJogador> = {};
+let assistindo: string | null = null;
+let controlando: string | null = null;
+
+function assistir(login: string | null): void {
+  assistindo = login;
+  if (!login) {
+    mundo?.seguirCamera?.(null);
+    return;
+  }
+  const v = vistas[login];
+  if (v?.camera) mundo?.seguirCamera?.(v.camera);
+}
 
 function atualizarMestre(): void {
   const sessao = rede?.sessao();
@@ -435,23 +655,43 @@ function atualizarMestre(): void {
     ui.mestre(null);
     return;
   }
-  ui.mestre({ sessao, inimigos: motor.inimigos().map((i) => ({ id: i.id, nome: i.nome })), enviar: (m) => rede.enviar(m) });
+  ui.mestre({
+    sessao,
+    inimigos: motor.inimigos().map((i) => ({ id: i.id, nome: i.nome })),
+    enviar: (m) => {
+      if (m.t === 'mestre.controlar') controlando = m.controlar ? m.ficha : controlando === m.ficha ? null : controlando;
+      rede.enviar(m);
+    },
+    vistas,
+    assistir,
+  });
 }
-window.addEventListener('keydown', (e) => {
-  if (e.code !== 'KeyM' || e.repeat || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-  if (rede?.papel !== 'mestre') return;
-  mestreAberto = !mestreAberto;
-  if (mestreAberto) atualizarMestre();
-  else ui.mestre(null);
-});
 
-// ---------- estilo dos bonecos (V) ----------
-entrada.aoPressionar('estilo', () => {
-  estilo = ESTILOS[(ESTILOS.indexOf(estilo) + 1) % ESTILOS.length];
-  localStorage.setItem(CHAVE_ESTILO, estilo);
-  ui.aviso(`Estilo dos personagens: ${estilo}`);
-  void mundo?.trocarEstilo?.();
-  void batalha?.cena.trocarEstilo?.();
+// ---------- direção de cena (clima, hora, música, narração, fala) ----------
+let cenaMusica: string | null | undefined;
+function aplicarCena(c: DirecaoCena): void {
+  mundo?.aplicarCena?.(c);
+  if (c.musica !== undefined) {
+    cenaMusica = c.musica;
+    ctx.musica(c.musica);
+  }
+  if (c.narracao !== undefined) ui.narrar?.(c.narracao);
+  if (c.fala) ui.fala(c.fala.quem, c.fala.texto);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+  if (rede?.papel !== 'mestre') return;
+  if (e.code === 'KeyM') {
+    mestreAberto = !mestreAberto;
+    if (mestreAberto) atualizarMestre();
+    else ui.mestre(null);
+  } else if (e.code === 'F2') {
+    // alterna mesa dedicada ↔ gaveta sobre o jogo
+    mestreAberto = true;
+    definirModoMestre(modoMestre() === 'mesa' ? 'gaveta' : 'mesa');
+    atualizarMestre();
+  }
 });
 
 // ---------- rede: ligação das mensagens ----------
@@ -460,23 +700,50 @@ if (rede) {
   rede.em('sessao', (m) => aoSessao(m.sessao));
   rede.em('fichas', () => {
     if (mandalaAberta) atualizarMandala();
+    if (ui.menuAberto()) abrirMenu();
   });
   rede.em('dialogo', (m) => {
     const o = rede.sessao()?.zona.objetos.find((x) => x.id === m.objeto);
     const quem = o?.tipo === 'npc' ? (o.nome ?? /^([^:]{1,28}):\s*(.+)$/s.exec(o.texto ?? '')?.[1]) : undefined;
     void ui.dialogo(m.texto, quem);
   });
-  rede.em('erro', (m) => ui.aviso(m.msg));
+  rede.em('erro', (m) => {
+    // comando recusado com eco: cancela a antecipação na hora; o temporizador de 2,5 s da cena
+    // fica só como rede de segurança para mensagem perdida
+    if (m.eco && ecoPendente?.eco === m.eco) batalha?.cena.cancelarAntecipacao?.();
+    if (!m.eco || ecoPendente?.eco === m.eco) ecoPendente = null;
+    ui.aviso(m.msg);
+  });
+  rede.em('cena', (m) => aplicarCena(m.cena));
+  rede.em('vista', (m) => {
+    vistas[m.login] = m.vista;
+    // seguindo a câmera deste jogador: atualiza com a vista nova
+    if (assistindo === m.login && m.vista.camera && !batalha) mundo?.seguirCamera?.(m.vista.camera);
+    if (assistindo === m.login && batalha && m.vista.ficha) {
+      const ator = batalha.estado.combatentes.find((c) => c.id === m.vista.ficha);
+      if (ator) batalha.cena.focarAtor(ator.id);
+    }
+    if (mestreAberto) atualizarMestre();
+  });
   rede.em('batalha', (m) => aoBatalhaMsg(m.estado, m.fila, m.eventos ?? []));
   rede.em('telegrafo', (m) => {
     ultimoTelSeq = m.tel.seq;
+    // eco da predição: a antecipação deste cliente casa com este telegrafo; reconciliação na cena
+    if (m.eco && ecoPendente?.eco === m.eco) ecoPendente = null;
+    perfMarco('tel');
+    perfDesenhar();
     naFila(async () => {
       if (!batalha) return;
       const respostas = await batalha.cena.encenar(m.tel, meusIds());
-      for (const r of respostas) rede.enviar({ t: 'timing', resposta: r });
+      for (const r of respostas) {
+        perfMarco('timing');
+        rede.enviar({ t: 'timing', resposta: r });
+      }
     });
   });
   rede.em('eventos', (m) => {
+    perfMarco('ev');
+    perfDesenhar();
     naFila(async () => {
       if (!batalha) return;
       batalha.estado = m.estado;
@@ -618,7 +885,7 @@ async function entrarNoMundo(): Promise<void> {
     atualizarMestre();
   }
   if (s.batalha) aoBatalhaMsg(s.batalha, s.fila, []);
-  ui.aviso(`WASD andar · E interagir · G mandala · V estilo${rede!.papel === 'mestre' ? ' · M mestre' : ''}`);
+  ui.aviso(`WASD andar · E interagir · G mandala${rede!.papel === 'mestre' ? ' · M mestre' : ''}`);
 }
 
 function telaLogin(): void {
@@ -654,6 +921,9 @@ function telaLogin(): void {
     botao.disabled = true;
     erroIni.textContent = 'Chamando a mesa…';
     localStorage.setItem(CHAVE_LOGIN, nome);
+    // mestre: criador de inimigos na aba Bestiário (cliente/ui/criador.ts) com a chave para o upload; só carrega para o mestre
+    const chaveCriador = chave.value;
+    if (chaveCriador) void import('./ui/criador').then((m) => m.ligarCriador(rede!, chaveCriador));
     void rede!.entrar({ login: nome, chaveMestre: chave.value || undefined })
       .then(() => void entrarNoMundo())
       .catch((e: Error) => {
@@ -677,13 +947,49 @@ function telaLogin(): void {
   window.addEventListener('keydown', comecarMenu, { once: true });
 }
 
+// ---------- vista do jogador → mestre (~4 Hz, só quando muda) ----------
+let ultimaVista = '';
+setInterval(() => {
+  if (!rede || rede.papel !== 'jogador' || !rede.online()) return;
+  const v: VistaJogador = {
+    ficha: rede.fichaId,
+    tela: batalha ? 'batalha' : mandalaAberta ? 'grafo' : ui.menuAberto() ? 'menu' : 'mundo',
+  };
+  if (!batalha && mundo?.cameraAtual) v.camera = mundo.cameraAtual();
+  if (vistaFoco) v.foco = vistaFoco;
+  if (vistaAlvos?.length) v.alvos = vistaAlvos;
+  if (vistaQte) v.qte = vistaQte;
+  const chave = JSON.stringify(v);
+  if (chave !== ultimaVista) {
+    ultimaVista = chave;
+    rede.enviar({ t: 'vista', vista: v });
+  }
+}, 250);
+
+// ---------- mestre dirige a ficha controlada no mundo (WASD vira mestre.mover, ~10 Hz) ----------
+setInterval(() => {
+  if (!rede || rede.papel !== 'mestre' || !controlando || batalha || !rede.online()) return;
+  const eixo = entrada.eixo();
+  const andando = Math.hypot(eixo.x, eixo.y) > 0.1;
+  const pos = rede.sessao()?.posicoes.find((p) => p.id === controlando);
+  if (!pos) return;
+  if (!andando) {
+    if (pos.andando) rede.enviar({ t: 'mestre.mover', ficha: controlando, x: pos.x, z: pos.z, dir: pos.dir, andando: false });
+    return;
+  }
+  const vel = 4.5;
+  const nx = pos.x + eixo.x * vel * 0.1;
+  const nz = pos.z + eixo.y * vel * 0.1;
+  rede.enviar({ t: 'mestre.mover', ficha: controlando, x: nx, z: nz, dir: Math.atan2(eixo.x, eixo.y), andando: true });
+}, 100);
+
 // ---------- arranque ----------
 if (OFFLINE) {
   const zona = zonaPorId('vila')!;
   sessaoLocal = sessaoDe(zona);
   raizInicio.remove();
   void criarMundo(sessaoLocal).then(() => {
-    ui.aviso('Modo local · WASD andar · E interagir · G mandala · V estilo');
+    ui.aviso('Modo local · WASD andar · E interagir · G mandala');
   });
 } else {
   telaLogin();
@@ -698,5 +1004,7 @@ if (new URLSearchParams(location.search).has('debug')) {
     meus: () => meusIds(),
     enviar: (m: unknown) => rede?.enviar(m as never),
     seq: () => ultimoTelSeq,
+    perf: () => ({ ...perfT }), // marcos ?perf=1: cmd, antecipado, tel, qte, timing, ev
+    latencia: () => rede?.latenciaMs() ?? null,
   };
 }

@@ -19,6 +19,8 @@ export interface DadosLeque {
 export interface Leque {
   abrir(d: DadosLeque): Promise<OpcaoComando | null>;
   fechar(): void;
+  /** ouvinte local opcional (fora do contrato UI): recebe o rótulo do item em foco; '' ao fechar */
+  aoFocar?: (chave: string) => void;
 }
 
 type Sub = 'tecnicas' | 'votos';
@@ -187,6 +189,9 @@ export function criarLeque(raiz: HTMLElement, teclado: Teclado): Leque {
       b.tabIndex = foco ? 0 : -1;
     });
     const e = entradas[sel];
+    // avisa o ouvinte do item em foco (vista do mestre)
+    const focoAtual = sub ? linhas[selLinha] : undefined;
+    api.aoFocar?.(focoAtual ? `${sub === 'votos' ? 'Votos' : 'Técnicas'} › ${focoAtual.opcao.nome}` : (e?.rotulo ?? ''));
     dica.replaceChildren();
     const it = sub ? linhas[selLinha] : undefined;
     const motivo = sub ? (it && !it.opcao.usavel ? it.opcao.motivo ?? 'Indisponível' : '') : e && !e.usavel ? e.motivo ?? 'Indisponível' : '';
@@ -477,10 +482,11 @@ export function criarLeque(raiz: HTMLElement, teclado: Teclado): Leque {
     cartao.classList.add('escondido');
     itens.replaceChildren();
     listaRolo.replaceChildren();
+    api.aoFocar?.(''); // fechou: limpa o foco na vista
     r?.(o);
   }
 
-  return {
+  const api: Leque = {
     abrir(d) {
       encerrar(null);
       dados = d;
@@ -511,4 +517,5 @@ export function criarLeque(raiz: HTMLElement, teclado: Teclado): Leque {
       encerrar(null);
     },
   };
+  return api;
 }

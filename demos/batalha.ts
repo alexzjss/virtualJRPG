@@ -83,7 +83,7 @@ async function principal(): Promise<void> {
     ajuda.className = 'ajuda';
     ajuda.innerHTML = 'Menu em arco: clique no comando · Alvo: A/D ou mouse, Enter/Espaço/clique confirma, Esc volta<br>' +
       'QTE: aperte o botão mostrado (<b>W A S D · J K L</b>) quando o aro toca o disco · Defesa: <b>J</b> apara, <b>K</b> esquiva (o botão indicado)<br>' +
-      'Choque: martele <b>L</b> · Título e cutscene: Espaço pula · <b>V</b> troca o estilo dos personagens';
+      'Choque: martele <b>L</b> · Título e cutscene: Espaço pula';
     (window as unknown as { __batalha?: unknown }).__batalha = demo;
     return;
   }
@@ -150,7 +150,7 @@ async function principal(): Promise<void> {
       b.title = `${familia} · ${elemento}`;
     }
   }
-  const ajuda = criar('div', 'Clique numa célula para tocar a família (linha) no elemento (coluna). Com "medir timing": QTE de ataque (W A S D · J K L); com "boneco ataca": defesa J/K; Choque: martelar L · V = estilo', painel);
+  const ajuda = criar('div', 'Clique numa célula para tocar a família (linha) no elemento (coluna). Com "medir timing": QTE de ataque (W A S D · J K L); com "boneco ataca": defesa J/K; Choque: martelar L', painel);
   ajuda.className = 'ajuda';
 }
 

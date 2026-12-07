@@ -2,7 +2,7 @@
 // Só toca em arquivos dentro de <dados>/v2/.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { Ficha, PosJogador } from '../shared/tipos';
+import type { DirecaoCena, Ficha, PosJogador } from '../shared/tipos';
 
 export interface DadosSessao {
   versao: 1;
@@ -12,6 +12,8 @@ export interface DadosSessao {
   /** ids dos inimigos derrotados, por zona */
   derrotados: Record<string, string[]>;
   posicoes: PosJogador[];
+  /** última direção de cena do mestre (clima, hora, música, narração) */
+  cena?: DirecaoCena;
 }
 
 function valido(d: unknown): d is DadosSessao {

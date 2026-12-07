@@ -6,7 +6,7 @@
 // `cena.renderizar(ctx.renderer)` no lugar do render. Ver `CenaMundoDiorama`.
 import * as THREE from 'three';
 import type { CenaMundo, Contexto, DadosMundo } from '../nucleo/contratos';
-import type { InimigoMundo, ObjetoZona, PosJogador, VisualPersonagem } from '../../shared/tipos';
+import type { DirecaoCena, InimigoMundo, ObjetoZona, PosJogador, VistaJogador, VisualPersonagem } from '../../shared/tipos';
 import { alturaChao, linhaDeVisao, raioObjeto, resolverColisao, zonaPorId } from '../../shared/zonas';
 import { criarMateriais } from './materiais';
 import { criarTerreno, paletaDoTema } from './terreno';
@@ -268,6 +268,8 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
   const vel = { x: 0, z: 0 };
   const trilha: { x: number; z: number }[] = [];
   let pausado = false;
+  /** menu/mandala aberto: o herói fica parado, o resto do mundo segue (inimigos ainda podem encostar) */
+  let travado = false;
   let tempo = 0;
   let distPasso = 0;
   let tPoeira = 0;
@@ -280,6 +282,9 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
   let pediuGolpe = false;
   let dicaAtual: string | undefined;
   let hudFeito = false;
+  /** câmera do jogador assistido (mestre): quando definida, a câmera copia a vista dele */
+  let camExterna: VistaJogador['camera'] | null = null;
+  const alvoExterno = new THREE.Vector3();
   // diálogo local (sem rede)
   let dialogo: { travado: boolean; x: number; z: number } | null = null;
   const nomesZona = new Map<string, string>();
@@ -371,10 +376,10 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
   };
 
   const moverJogador = (dt: number) => {
-    const eixo = dialogo?.travado ? { x: 0, y: 0 } : ctx.entrada.eixo();
+    const eixo = dialogo?.travado || travado ? { x: 0, y: 0 } : ctx.entrada.eixo();
     cam.frente(vF);
     cam.direita(vD);
-    const correndo = ctx.entrada.pressionada('correr');
+    const correndo = !travado && ctx.entrada.pressionada('correr');
     const vMax = eu ? (correndo ? VEL_CORRER : VEL_ANDAR) : 9;
     const ax = (vD.x * eixo.x + vF.x * eixo.y) * vMax;
     const az = (vD.z * eixo.x + vF.z * eixo.y) * vMax;
@@ -606,6 +611,10 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
       pediuInteragir = false;
       pediuGolpe = false;
     }
+    if (travado) {
+      pediuInteragir = false;
+      pediuGolpe = false;
+    }
     if (pediuInteragir && melhor && !dialogo) interagir(melhor);
     if (pediuGolpe && !dialogo) golpear();
     pediuInteragir = false;
@@ -690,7 +699,7 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
       kit.u.uTempo.value = tempo;
       const roda = ctx.entrada.mouse.roda;
       if (roda !== rodaAntes) {
-        cam.zoom(roda - rodaAntes);
+        if (!travado) cam.zoom(roda - rodaAntes);
         rodaAntes = roda;
       }
       recargaGolpe -= dt;
@@ -707,7 +716,16 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
         else n.b.dir = n.rot;
       }
       const y = eu?.y ?? 0;
-      cam.atualizar(dt, px(), y, pz());
+      if (camExterna) {
+        // espectador: a câmera do mestre segue a vista do jogador assistido
+        camera.position.lerp(pTmp.set(camExterna.pos[0], camExterna.pos[1], camExterna.pos[2]), Math.min(1, dt * 8));
+        alvoExterno.lerp(vD.set(camExterna.alvo[0], camExterna.alvo[1], camExterna.alvo[2]), Math.min(1, dt * 8));
+        camera.lookAt(alvoExterno);
+        if (Math.abs(camera.fov - camExterna.fov) > 0.5) {
+          camera.fov += (camExterna.fov - camera.fov) * Math.min(1, dt * 8);
+          camera.updateProjectionMatrix();
+        }
+      } else cam.atualizar(dt, px(), y, pz());
       kit.u.uOclAlvo.value.set(px(), y + 1, pz());
       kit.u.uOclRaio.value = eu ? 1.25 : 0;
       terreno.definirJogador(px(), pz());
@@ -772,6 +790,14 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
         hudFeito = false; // reenvia o HUD no próximo tique
       }
     },
+    travarJogador(sim) {
+      travado = sim;
+      if (sim) {
+        vel.x = 0;
+        vel.z = 0;
+        eu?.animar('parado');
+      }
+    },
     async trocarEstilo() {
       const todos = [...grupo.values(), ...npcs.map((n) => n.b), ...inimigos.filter((i) => !i.sumiu).map((i) => i.b)];
       await Promise.all(todos.map((b) => b.montar(ctx)));
@@ -791,6 +817,22 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
       if (ini) ini.def.derrotado = true;
     },
     posicao: () => ({ id: meuId ?? '', x: px(), z: pz(), dir: eu?.dir ?? 0, andando: Math.hypot(vel.x, vel.z) > 0.3 }),
+    aplicarCena(c: DirecaoCena) {
+      if (c.hora) aplicarHora(c.hora);
+      if (c.clima) atm.aplicarClima(c.clima);
+    },
+    seguirCamera(cam2) {
+      camExterna = cam2 ?? null;
+      if (camExterna) alvoExterno.set(camExterna.alvo[0], camExterna.alvo[1], camExterna.alvo[2]);
+      // ao soltar, a câmera volta ao alvo local sem salto
+      if (!cam2) cam.saltar(px(), eu?.y ?? 0, pz());
+    },
+    cameraAtual(): VistaJogador['camera'] {
+      const dir = vF;
+      camera.getWorldDirection(dir);
+      const alvo = dir.multiplyScalar(12).add(camera.position);
+      return { pos: [camera.position.x, camera.position.y, camera.position.z], alvo: [alvo.x, alvo.y, alvo.z], fov: camera.fov };
+    },
     descartar() {
       for (const f of cancelar) f();
       fecharDialogo();

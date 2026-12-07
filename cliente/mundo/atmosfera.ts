@@ -2,7 +2,7 @@
 // névoa baixa em pinceladas que desliza sobre o chão e partículas lentas no ar (cinzas, pétalas, vaga-lumes).
 // Nada aqui tem linha de contorno: o fundo é pintura, a linha é dos personagens.
 import * as THREE from 'three';
-import type { ZonaDef } from '../../shared/tipos';
+import type { Clima, ZonaDef } from '../../shared/tipos';
 import { tamanhoZona } from '../../shared/zonas';
 import { rngPintura, texturaPinceladas } from './materiais';
 
@@ -105,6 +105,8 @@ export interface Atmosfera {
   /** cor da névoa da hora (a cena usa no Fog e no fundo) */
   corNevoa: THREE.Color;
   aplicarHora(h: HoraAtm): void;
+  /** clima do mestre: chuva/tempestade em riscos de tinta, neve/cinzas em flocos chapados, neblina em camadas */
+  aplicarClima(c: Clima): void;
   atualizar(dt: number, tempo: number, x: number, z: number): void;
   descartar(): void;
 }
@@ -180,19 +182,139 @@ export function criarAtmosfera(zona: ZonaDef): Atmosfera {
   // floresta: vaga-lumes sobem e piscam; vila: pétalas/cinzas caem de lado; interior: brasas sobem
   const sobe = zona.tema !== 'vila';
 
+  // --- clima do mestre (traço de anime, nunca partícula realista) ---
+  // riscos de tinta para chuva/tempestade: traço fino e comprido, cor chapada
+  const texTraco = (() => {
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 64;
+    const g = c.getContext('2d')!;
+    const grad = g.createLinearGradient(16, 0, 16, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.35, 'rgba(255,255,255,.9)');
+    grad.addColorStop(1, 'rgba(255,255,255,.15)');
+    g.strokeStyle = grad;
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(24, 4);
+    g.lineTo(9, 60);
+    g.stroke();
+    return new THREE.CanvasTexture(c);
+  })();
+  const NC = 320;
+  const posC = new Float32Array(NC * 3);
+  const faseC = new Float32Array(NC);
+  for (let i = 0; i < NC; i++) {
+    posC[i * 3] = (Math.random() - 0.5) * 36;
+    posC[i * 3 + 1] = Math.random() * 14;
+    posC[i * 3 + 2] = (Math.random() - 0.5) * 36;
+    faseC[i] = Math.random() * 10;
+  }
+  const geoC = new THREE.BufferGeometry();
+  geoC.setAttribute('position', new THREE.BufferAttribute(posC, 3));
+  const matChuva = new THREE.PointsMaterial({ map: texTraco, size: 2.1, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, color: '#b9cff8' });
+  const chuva = new THREE.Points(geoC, matChuva);
+  chuva.frustumCulled = false;
+  chuva.visible = false;
+  // segunda camada de riscos, mais perto da câmera (paralaxe): menos pontos, maiores e mais rápidos
+  const NP2 = 90;
+  const posC2 = new Float32Array(NP2 * 3);
+  const faseC2 = new Float32Array(NP2);
+  for (let i = 0; i < NP2; i++) {
+    posC2[i * 3] = (Math.random() - 0.5) * 20;
+    posC2[i * 3 + 1] = Math.random() * 12;
+    posC2[i * 3 + 2] = (Math.random() - 0.5) * 20;
+    faseC2[i] = Math.random() * 10;
+  }
+  const geoC2 = new THREE.BufferGeometry();
+  geoC2.setAttribute('position', new THREE.BufferAttribute(posC2, 3));
+  const matChuva2 = new THREE.PointsMaterial({ map: texTraco, size: 3.4, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, color: '#d6e4ff' });
+  const chuva2 = new THREE.Points(geoC2, matChuva2);
+  chuva2.frustumCulled = false;
+  chuva2.visible = false;
+  // respingos chapados no chão: elipses claras que estalam perto do jogador
+  const texRespingo = (() => {
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 32;
+    const g = c.getContext('2d')!;
+    g.strokeStyle = 'rgba(255,255,255,.95)';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.ellipse(16, 20, 11, 5.5, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(16, 2);
+    g.lineTo(13, 12);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(9, 6);
+    g.lineTo(12, 13);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(23, 6);
+    g.lineTo(20, 13);
+    g.stroke();
+    return new THREE.CanvasTexture(c);
+  })();
+  const NR = 36;
+  const posR = new Float32Array(NR * 3);
+  const faseR = new Float32Array(NR);
+  for (let i = 0; i < NR; i++) {
+    posR[i * 3] = (Math.random() - 0.5) * 16;
+    posR[i * 3 + 1] = 0.05;
+    posR[i * 3 + 2] = (Math.random() - 0.5) * 16;
+    faseR[i] = Math.random();
+  }
+  const geoR = new THREE.BufferGeometry();
+  geoR.setAttribute('position', new THREE.BufferAttribute(posR, 3));
+  const matRespingo = new THREE.PointsMaterial({ map: texRespingo, size: 0.42, transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false, color: '#cdd9f4' });
+  const respingos = new THREE.Points(geoR, matRespingo);
+  respingos.frustumCulled = false;
+  respingos.visible = false;
+  // flocos chapados para neve/cinzas: reusa a gota de `texP` com cor própria
+  const matFloco = new THREE.PointsMaterial({ map: texP, size: 0.18, transparent: true, alphaTest: 0.3, depthWrite: false, color: '#e8ecf4' });
+  const flocos = new THREE.Points(geoC, matFloco); // mesma geometria: um sistema de cada vez
+  flocos.frustumCulled = false;
+  flocos.visible = false;
+  grupo.add(chuva, chuva2, respingos, flocos);
+  descartaveis.push(geoC, geoC2, geoR, texTraco, texRespingo, matChuva, matChuva2, matRespingo, matFloco);
+  let clima: Clima = 'limpo';
+  let horaAtual: HoraAtm = 'tarde';
+  const NEVOA_CLIMA: Partial<Record<Clima, number>> = { neblina: 0.42, cinzas: 0.3, tempestade: 0.3, chuva: 0.24 };
+  // céu carregado: abismo, silhuetas e névoa escurecem sob chuva/tempestade/neve
+  const TINGE_CLIMA: Partial<Record<Clima, number>> = { chuva: 0.55, tempestade: 0.4, neve: 0.75, neblina: 0.8, cinzas: 0.85 };
+
   return {
     grupo,
     corNevoa,
     aplicarHora(h) {
+      horaAtual = h;
       const t = interior ? TONS_INTERIOR : TONS[h];
-      corNevoa.set(t.nevoa);
-      matAbismo.color.set(t.abismo);
+      const tinge = TINGE_CLIMA[clima] ?? 1; // céu carregado escurece a cena
+      corNevoa.set(t.nevoa).multiplyScalar(tinge);
+      matAbismo.color.set(t.abismo).multiplyScalar(tinge);
+      const extra = NEVOA_CLIMA[clima] ?? 0;
       matBruma.color.set(t.bruma);
-      matBruma.opacity = t.brumaOp;
+      matBruma.opacity = Math.min(0.6, t.brumaOp + extra);
       matBruma2.color.set(t.bruma);
-      matBruma2.opacity = t.brumaOp * 1.3;
-      matAnel?.color.set(t.silhueta);
-      matP.color.set(zona.tema === 'floresta' && h !== 'dia' ? '#d8ff8a' : t.particula).multiplyScalar(t.brilho);
+      matBruma2.opacity = Math.min(0.7, t.brumaOp * 1.3 + extra);
+      matAnel?.color.set(t.silhueta).multiplyScalar(tinge);
+      matP.color.set(zona.tema === 'floresta' && h !== 'dia' ? '#d8ff8a' : t.particula).multiplyScalar(t.brilho * tinge);
+    },
+    aplicarClima(c) {
+      clima = c;
+      const chove = c === 'chuva' || c === 'tempestade';
+      chuva.visible = chove;
+      chuva2.visible = chove;
+      respingos.visible = chove;
+      flocos.visible = c === 'neve' || c === 'cinzas';
+      matChuva.size = c === 'tempestade' ? 2.6 : 2.1;
+      matChuva2.size = c === 'tempestade' ? 4.2 : 3.4;
+      matChuva.opacity = c === 'tempestade' ? 0.9 : 0.8;
+      matFloco.size = c === 'neve' ? 0.24 : 0.16;
+      matFloco.color.set(c === 'cinzas' ? '#8a8578' : '#e8ecf4');
+      this.aplicarHora(horaAtual);
     },
     atualizar(dt, tempo, x, z) {
       texBruma.offset.set(tempo * 0.006, tempo * 0.0025);
@@ -209,6 +331,49 @@ export function criarAtmosfera(zona: ZonaDef): Atmosfera {
         if (pos[k + 1] > 5.5) pos[k + 1] = 0.3; else if (pos[k + 1] < 0.2) pos[k + 1] = 5.4;
       }
       geoP.attributes.position.needsUpdate = true;
+      // clima: chuva cai em diagonal em riscos; flocos descem devagar ondulando (em "dois", sem física)
+      if (chuva.visible || flocos.visible) {
+        const rapida = chuva.visible;
+        const vy = clima === 'tempestade' ? 19 : rapida ? 13 : clima === 'cinzas' ? 0.55 : 0.9;
+        const vx = clima === 'tempestade' ? -4.5 : rapida ? -2.6 : 0.5;
+        for (let i = 0; i < NC; i++) {
+          const k = i * 3;
+          posC[k] += (vx + (rapida ? 0 : Math.sin(tempo * 1.3 + faseC[i]) * 0.5)) * dt;
+          posC[k + 1] -= vy * dt;
+          posC[k + 2] += (rapida ? 0 : Math.cos(tempo * 0.9 + faseC[i] * 2) * 0.4) * dt;
+          if (posC[k + 1] < 0) posC[k + 1] = 12 + (faseC[i] % 3);
+          if (posC[k] - x > 18) posC[k] -= 36; else if (posC[k] - x < -18) posC[k] += 36;
+          if (posC[k + 2] - z > 18) posC[k + 2] -= 36; else if (posC[k + 2] - z < -18) posC[k + 2] += 36;
+        }
+        geoC.attributes.position.needsUpdate = true;
+      }
+      // camada próxima: riscos maiores e mais rápidos, caixa menor em volta do jogador (paralaxe)
+      if (chuva2.visible) {
+        const vy2 = clima === 'tempestade' ? 26 : 19;
+        const vx2 = clima === 'tempestade' ? -7 : -4.2;
+        for (let i = 0; i < NP2; i++) {
+          const k = i * 3;
+          posC2[k] += vx2 * dt;
+          posC2[k + 1] -= vy2 * dt;
+          if (posC2[k + 1] < 0) posC2[k + 1] = 11 + (faseC2[i] % 2);
+          if (posC2[k] - x > 10) posC2[k] -= 20; else if (posC2[k] - x < -10) posC2[k] += 20;
+          if (posC2[k + 2] - z > 10) posC2[k + 2] -= 20; else if (posC2[k + 2] - z < -10) posC2[k + 2] += 20;
+        }
+        geoC2.attributes.position.needsUpdate = true;
+        // respingos estalam no chão em volta do jogador: ciclo curto, aparecem e somem
+        for (let i = 0; i < NR; i++) {
+          const k = i * 3;
+          const f = faseR[i];
+          const ciclo = (tempo * (clima === 'tempestade' ? 1.6 : 1.1) + f * 7) % 1;
+          // visível só na fresta do ciclo; quando reseta, troca de lugar perto do jogador
+          posR[k + 1] = ciclo < 0.18 ? 0.06 : -6;
+          if (ciclo < dt * 1.7) {
+            posR[k] = x + (Math.random() - 0.5) * 16;
+            posR[k + 2] = z + (Math.random() - 0.5) * 16;
+          }
+        }
+        geoR.attributes.position.needsUpdate = true;
+      }
     },
     descartar() {
       grupo.removeFromParent();

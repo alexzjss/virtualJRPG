@@ -4,6 +4,7 @@ import type {
   Combatente,
   Comando,
   ConfigBatalha,
+  DefInimigo,
   EstadoBatalha,
   EventoBatalha,
   MotorRegras,
@@ -14,7 +15,7 @@ import type {
   TipoComando,
   TipoDefesa,
 } from '../shared/tipos';
-import type { MsgServidor, Papel } from '../shared/protocolo';
+import type { EdicaoCombatente, MsgServidor, Papel } from '../shared/protocolo';
 import { motor as motorPadrao } from '../regras';
 
 /** Erro que volta como `erro` só para quem enviou a mensagem (não derruba nada). */
@@ -71,6 +72,8 @@ export interface PortasBatalha {
   /** o jogador com este login está conectado? */
   jogadorOnline(login: string): boolean;
   mestreOnline(): boolean;
+  /** a ficha (id = id do combatente herói) está sob controle do mestre agora? */
+  controlada?(ficha: string): boolean;
   aoTerminar(r: ResultadoBatalha): void;
   log(texto: string): void;
 }
@@ -181,6 +184,8 @@ export class Batalha {
   private relogio?: ReturnType<typeof setTimeout>;
   private terminou = false;
   private xpFim = 0;
+  /** próximo d100 forçado pelo mestre (null = nenhum) */
+  private dadoForcado: number | null = null;
 
   /** Cria o estado com o motor. Lança o erro do motor se a configuração for inválida. */
   constructor(cfg: ConfigBatalha, opcoes: OpcoesBatalha) {
@@ -213,7 +218,7 @@ export class Batalha {
 
   // ---------- entradas ----------
 
-  comando(quem: Remetente, bruto: unknown): void {
+  comando(quem: Remetente, bruto: unknown, eco?: string): void {
     const cmd = validarComando(bruto);
     if (this.terminou || this.fase === 'fim') throw new ErroMesa('a batalha já acabou');
     if (this.fase !== 'aguardando') throw new ErroMesa('aguarde: há uma ação em andamento');
@@ -221,7 +226,7 @@ export class Batalha {
     const ator = this.combatente(cmd.ator);
     if (!ator) throw new ErroMesa(`combatente inexistente: ${cmd.ator}`);
     if (!this.podeComandar(quem, ator)) throw new ErroMesa(`você não controla ${ator.nome}`);
-    this.executar(cmd);
+    this.executar(cmd, eco);
   }
 
   timing(quem: Remetente, bruto: unknown): void {
@@ -257,6 +262,116 @@ export class Batalha {
     this.portas.transmitir({ t: 'batalha', estado: this.estado, fila: this.fila });
     // se é a vez dele e ninguém agiu ainda, rearma a espera com o novo controlador
     if (this.fase === 'aguardando' && this.estado.daVez === c.id) this.proximaVez();
+  }
+
+  /** O mestre força o próximo d100 de rolagem do motor (null cancela). Persiste até uma rolagem o consumir. */
+  forcarDado(d100: number | null): void {
+    if (this.terminou) throw new ErroMesa('a batalha já acabou');
+    this.dadoForcado = d100;
+  }
+
+  /**
+   * Resolve com o d100 forçado garantido na PRIMEIRA rolagem de acerto — não na primeira chamada
+   * qualquer do Rng (fuga, paralisia, choque e força de domínio também usam o Rng).
+   * Estratégia: replays determinísticos em clones do estado descobrem o índice da chamada do Rng
+   * que produz a primeira rolagem; a execução real injeta o valor forçado só nesse índice, numa
+   * fita de valores determinística (a mesma usada nos replays). Sem rolagem na resolução
+   * (fuga, passar, paralisia), o dado fica guardado para a próxima.
+   */
+  private resolverComDado(v: number, p: Pendente): EventoBatalha[] {
+    const respostas = [...p.respostas.values()];
+    // valor de Rng que produz d100 = v no motor (floor(r*100)+1 = v)
+    const inj = (v - 0.5) / 100;
+    // fita determinística por índice: replays e a execução real compartilham a mesma sequência
+    const tape = (i: number): number => {
+      let t = (i + 1) * 0x6d2b79f5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const rngCom = (idx: number): (() => number) => {
+      let i = -1;
+      return () => (++i === idx ? inj : tape(i));
+    };
+    // descobre o índice da primeira rolagem: força v em cada posição e vê quando ela aparece
+    for (let i = 0; i < 64; i++) {
+      const copia = structuredClone(this.estado);
+      const evs = this.motor.resolver(copia, p.cmd, respostas, rngCom(i));
+      const rolagem = evs.find((e): e is Extract<EventoBatalha, { t: 'rolagem' }> => e.t === 'rolagem');
+      if (rolagem?.d100 === v) return this.motor.resolver(this.estado, p.cmd, respostas, rngCom(i));
+      if (!rolagem) break; // nenhuma rolagem nesta resolução: não insiste
+    }
+    // sem rolagem (ou índice não achado): resolve normalmente; o dado continua guardado
+    return this.motor.resolver(this.estado, p.cmd, respostas, this.rng);
+  }
+
+  /** Edição ao vivo de um combatente (mestre.combatente). Retransmite 'batalha'. */
+  editarCombatente(id: string, ed: EdicaoCombatente): void {
+    if (this.terminou) throw new ErroMesa('a batalha já acabou');
+    const c = this.combatente(id);
+    if (!c) throw new ErroMesa(`combatente inexistente: ${id}`);
+    if (ed.hp !== undefined) c.hp = Math.max(0, Math.min(ed.hp, c.hpMax));
+    if (ed.aura !== undefined) c.aura = Math.max(0, Math.min(ed.aura, c.auraMax));
+    if (ed.san !== undefined) c.san = Math.max(0, Math.min(ed.san, c.sanMax));
+    if (ed.limite !== undefined) c.limite = Math.max(0, Math.min(ed.limite, 100));
+    if (ed.quebra !== undefined && c.quebraMax !== undefined) c.quebra = Math.max(0, Math.min(ed.quebra, c.quebraMax));
+    if (ed.escudo !== undefined) c.escudo = Math.max(0, ed.escudo);
+    if (ed.espera !== undefined) c.espera = Math.max(0, ed.espera);
+    if (ed.conds !== undefined) c.conds = ed.conds;
+    if (ed.vivo !== undefined) {
+      c.vivo = ed.vivo;
+      if (!ed.vivo) c.hp = Math.min(c.hp, 0);
+      else if (c.hp <= 0) c.hp = 1;
+    }
+    this.fila = this.previsao();
+    this.portas.transmitir({ t: 'batalha', estado: this.estado, fila: this.fila });
+  }
+
+  /** Reordena a fila CTB (mestre.fila): `ordem` deve listar todos os combatentes vivos. */
+  reordenarFila(ordem: string[]): void {
+    if (this.terminou) throw new ErroMesa('a batalha já acabou');
+    const vivos = this.estado.combatentes.filter((c) => c.vivo);
+    const conjunto = new Set(ordem);
+    if (conjunto.size !== vivos.length || vivos.some((c) => !conjunto.has(c.id))) {
+      throw new ErroMesa('mestre.fila.ordem: liste todos os combatentes vivos, uma vez cada');
+    }
+    // redistribui as esperas existentes na nova ordem (o motor recalcula a partir daí)
+    const esperas = vivos.map((c) => c.espera).sort((a, b) => a - b);
+    ordem.forEach((id, i) => {
+      const c = this.combatente(id);
+      if (c) c.espera = esperas[i] ?? i;
+    });
+    if (this.fase === 'aguardando' && this.estado.daVez !== ordem[0]) {
+      this.estado.daVez = ordem[0];
+      this.proximaVez();
+    } else if (this.estado.daVez === null && !this.estado.fim) {
+      this.estado.daVez = ordem[0];
+      this.proximaVez();
+    }
+    this.fila = this.previsao();
+    this.portas.transmitir({ t: 'batalha', estado: this.estado, fila: this.fila });
+  }
+
+  /** Invoca inimigos do bestiário no meio da batalha (mestre.invocar). */
+  invocar(defs: DefInimigo[]): void {
+    if (this.terminou) throw new ErroMesa('a batalha já acabou');
+    let n = this.estado.combatentes.filter((c) => c.lado === 'inimigos').length;
+    const esperaMax = Math.max(0, ...this.estado.combatentes.filter((c) => c.vivo).map((c) => c.espera));
+    const eventos: EventoBatalha[] = [];
+    for (const d of defs) {
+      const id = `${d.id}-i${n++}`;
+      const c: Combatente = {
+        id, nome: d.nome, lado: 'inimigos', controle: 'ia', patente: d.patente, def: d.id,
+        attrs: { ...d.attrs }, hp: d.hpMax, hpMax: d.hpMax, aura: d.auraMax, auraMax: d.auraMax,
+        san: 20, sanMax: 20, limite: 0, quebra: d.quebraMax, quebraMax: d.quebraMax, quebrado: 0, escudo: 0,
+        fraquezas: [...d.fraquezas], resistencias: [...d.resistencias], nos: [...d.nos], arma: { ...d.arma },
+        conds: [], selos: [], espera: esperaMax + 10 + n, vivo: true, visual: d.visual, x: { xp: d.xp },
+      };
+      this.estado.combatentes.push(c);
+      eventos.push({ t: 'entrou', id });
+    }
+    this.fila = this.previsao();
+    this.portas.transmitir({ t: 'batalha', estado: this.estado, fila: this.fila, eventos });
   }
 
   /** Termina sem XP (mestre: 'encerrada'; batalha órfã: 'fuga'). */
@@ -317,7 +432,7 @@ export class Batalha {
   }
 
   /** Telegrafa e arma a coleta de timing. Lança ErroMesa se o motor recusar o comando. */
-  private executar(cmd: Comando): void {
+  private executar(cmd: Comando, eco?: string): void {
     let base: Omit<Telegrafo, 'seq' | 'prazoMs'>;
     try {
       base = this.motor.telegrafar(this.estado, cmd);
@@ -332,7 +447,7 @@ export class Batalha {
     const tel: Telegrafo = { ...base, seq: ++this.seq, prazoMs };
     this.pendente = { tel, cmd, respostas: new Map(), venceEm: Date.now() + prazoMs };
     this.fase = 'telegrafo';
-    this.portas.transmitir({ t: 'telegrafo', tel });
+    this.portas.transmitir({ t: 'telegrafo', tel, eco });
     // ninguém para responder (IA contra IA, ou os humanos esperados estão fora): só o tempo da encenação
     const espera = this.aguardados().length > 0 ? prazoMs + t.folgaMs : t.cenaBaseMs + t.cenaGolpeMs * golpes;
     this.relogio = setTimeout(() => this.resolver(), espera);
@@ -346,7 +461,8 @@ export class Batalha {
       if (p.respostas.has(id)) return false;
       const c = this.combatente(id);
       if (!c || c.controle === 'ia') return false;
-      if (c.controle === 'mestre') return this.portas.mestreOnline();
+      // ficha tomada pelo mestre: quem responde é ele
+      if (c.controle === 'mestre' || this.portas.controlada?.(c.id)) return this.portas.mestreOnline();
       const dono = this.donoDe(c);
       return dono !== undefined && this.portas.jogadorOnline(dono);
     });
@@ -359,7 +475,10 @@ export class Batalha {
     this.limparRelogio();
     let eventos: EventoBatalha[];
     try {
-      eventos = this.motor.resolver(this.estado, p.cmd, [...p.respostas.values()], this.rng);
+      eventos = this.dadoForcado !== null
+        ? this.resolverComDado(this.dadoForcado, p)
+        : this.motor.resolver(this.estado, p.cmd, [...p.respostas.values()], this.rng);
+      if (eventos.some((e) => e.t === 'rolagem' && e.d100 === this.dadoForcado)) this.dadoForcado = null;
     } catch (e) {
       this.falha(`o motor falhou ao resolver: ${mensagem(e)}`);
       return;
@@ -392,15 +511,16 @@ export class Batalha {
     return c.dono ?? this.donos.get(c.id);
   }
 
-  /** `comando`: o dono, ou o mestre para qualquer combatente que não seja da IA. */
+  /** `comando`: o dono; o mestre, só se assumiu o combatente ou tomou a ficha (mestre.controlar). */
   private podeComandar(quem: Remetente, c: Combatente): boolean {
     if (c.controle === 'ia') return false;
     if (quem.papel === 'mestre') return true;
-    return c.controle === 'jogador' && this.donoDe(c) === quem.login;
+    return c.controle === 'jogador' && this.donoDe(c) === quem.login && !this.portas.controlada?.(c.id);
   }
 
-  /** `timing`: só quem controla. O mestre responde pelos que assumiu, não pelos dos jogadores. */
+  /** `timing`: só quem controla. O mestre responde pelos que assumiu ou cujas fichas tomou. */
   private podeResponder(quem: Remetente, c: Combatente): boolean {
+    if (this.portas.controlada?.(c.id)) return quem.papel === 'mestre';
     if (c.controle === 'mestre') return quem.papel === 'mestre';
     if (c.controle === 'jogador') return quem.papel === 'jogador' && this.donoDe(c) === quem.login;
     return false;

@@ -1,0 +1,14 @@
+{
+  "versao": 1,
+  "id": "thomas",
+  "nome": "Thomas",
+  "altura": 1.8,
+  "cor": "#8fd400",
+  "retrato": "/characters/thomas-retrato-sem-capa-v2.png",
+  "poses": {
+    "parado": {
+      "frente": { "quadros": [{ "arquivo": "/characters/thomas-frente-sem-capa-v2.png", "pe": [508, 1527], "alturaPx": 1515 }], "fps": 0, "laco": true },
+      "costas": { "quadros": [{ "arquivo": "/characters/thomas-costas-sem-capa-v2.png", "pe": [506, 1529], "alturaPx": 1522 }], "fps": 0, "laco": true }
+    }
+  }
+}

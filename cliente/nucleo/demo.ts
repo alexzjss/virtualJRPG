@@ -8,10 +8,6 @@ import { criarRig } from '../personagens';
 import { motor } from '../../regras';
 import { grafo } from '../../grafo';
 import type { Cena, Contexto } from './contratos';
-import type { EstiloRig } from '../../shared/tipos';
-
-const ESTILOS: EstiloRig[] = ['billboard', 'procedural', 'vrm'];
-const CHAVE_ESTILO = 'vj_estilo';
 
 // a cena em execução — para a tecla V (ação 'estilo') alcançar o trocarEstilo dela
 let cenaAtual: Cena | null = null;
@@ -24,14 +20,8 @@ export async function criarContextoDemo(canvas: HTMLCanvasElement, raizUi: HTMLE
   const entrada = criarEntrada(canvas);
   const ui = criarUI(raizUi);
 
-  const salvo = localStorage.getItem(CHAVE_ESTILO) as EstiloRig | null;
-  let estilo: EstiloRig = salvo && ESTILOS.includes(salvo) ? salvo : 'procedural';
-  entrada.aoPressionar('estilo', () => {
-    estilo = ESTILOS[(ESTILOS.indexOf(estilo) + 1) % ESTILOS.length];
-    localStorage.setItem(CHAVE_ESTILO, estilo);
-    ui.aviso(`estilo: ${estilo}`);
-    cenaAtual?.trocarEstilo?.();
-  });
+  // só existe o rig billboard; a ação 'estilo' (tecla V) ficou sem efeito
+  const estilo = 'billboard' as const;
 
   return { renderer, ui, entrada, rede: null, motor, grafo, criarRig, estilo: () => estilo, som: tocarSom, musica: tocarMusica };
 }

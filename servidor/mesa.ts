@@ -9,6 +9,10 @@ import * as zonasPadrao from '../shared/zonas';
 import { Batalha, ErroMesa, TEMPOS_BATALHA, type Remetente, type ResultadoBatalha, type TemposBatalha } from './batalha';
 import { chaveConfere, resolverChaveMestre, type ChaveMestre } from './chave';
 import { criarTratadorHttp } from './http';
+import { ModuloMestre } from './mestre';
+import { BestiarioCampanha } from './bestiario';
+import { GeradorSprites, type PortasSprites } from './sprites';
+import { criarTratadorArquivos } from './arquivos';
 import { andavelGrade, criarVivos, passoInimigos, type InimigoVivo } from './mundo';
 import { Cofre, type DadosSessao } from './persistencia';
 
@@ -45,6 +49,8 @@ export interface OpcoesMesa {
   chaveMestre?: string;
   tempos?: Partial<TemposMesa>;
   quieto?: boolean;
+  /** geração de sprites: troca o provedor (testes usam o falso) */
+  provedorSprites?: PortasSprites['provedor'];
 }
 
 export interface Mesa {
@@ -55,6 +61,9 @@ export interface Mesa {
 }
 
 const MAX_MENSAGEM = 16 * 1024; // bytes
+// TESTE (nunca na mesa real): VJ_ATRASO_WS_MS segura cada mensagem ws nas duas direções,
+// simulando a latência do túnel para as medições de desempenho.
+const ATRASO_WS_MS = Math.max(0, Number(process.env.VJ_ATRASO_WS_MS) || 0);
 const VEL_MAX_JOGADOR = 9; // m/s
 const FOLGA_MOVER = 0.75; // m
 const ALCANCE_INTERAGIR = 3; // m
@@ -100,6 +109,9 @@ class MesaViva {
   private readonly andavelZona: (zona: ZonaDef, x: number, z: number) => boolean;
   private readonly cofre: Cofre;
   readonly chave: ChaveMestre;
+  /** bestiário da campanha (servidor/bestiario.ts) e geração de sprites (servidor/sprites.ts) */
+  readonly bestiarioCampanha: BestiarioCampanha;
+  readonly sprites: GeradorSprites;
 
   private fichas: Ficha[] = [];
   private zonaRef = '';
@@ -112,6 +124,30 @@ class MesaViva {
   private readonly ids = new Map<string, Identidade>();
 
   private batalha: Batalha | null = null;
+  private readonly mestreMod = new ModuloMestre({
+    fichas: () => this.fichas,
+    posicao: (f) => this.posicoes.get(f),
+    garantirPosicao: (f) => {
+      let p = this.posicoes.get(f);
+      if (!p) {
+        p = { id: f, x: this.zona.entrada.x, z: this.zona.entrada.z, dir: 0, andando: false };
+        this.posicoes.set(f, p);
+      }
+      return p;
+    },
+    andavel: (x, z) => this.andavel(x, z),
+    batalha: () => this.batalha,
+    inimigos: () => this.vivos,
+    transmitir: (m) => this.transmitir(m),
+    transmitirSessao: () => this.transmitirSessao(),
+    transmitirFichas: () => this.transmitir({ t: 'fichas', fichas: this.fichas }),
+    sujarPos: () => {
+      this.posSujo = true;
+    },
+    gravar: () => this.gravar(),
+    log: (t) => this.log(t),
+    motor: () => this.motor,
+  });
   private origemBatalha?: string;
   private contadorBatalhas = 0;
   private gracaAte = 0;
@@ -132,6 +168,12 @@ class MesaViva {
       op.andavel ??
       (typeof daZona === 'function' ? (daZona as (zona: ZonaDef, x: number, z: number) => boolean) : andavelGrade);
     this.cofre = new Cofre(join(dirDados, 'v2', 'sessao.json'), this.tempos.gravarMs, (t) => this.log(t));
+    this.bestiarioCampanha = new BestiarioCampanha(dirDados, this.motor, (t) => this.log(t));
+    this.sprites = new GeradorSprites({
+      dirDados, raiz: resolve(op.raiz ?? process.cwd()), provedor: op.provedorSprites, log: (t) => this.log(t),
+      progresso: (progresso) => this.paraMestres({ t: 'sprite.progresso', progresso }),
+      pronto: (idDef, url) => { if (this.bestiarioCampanha.ligarManifesto(idDef, url)) this.bestiarioMudou(); },
+    });
     this.chave = op.chaveMestre
       ? { chave: op.chaveMestre, origem: 'opção chaveMestre', sorteada: false }
       : resolverChaveMestre(dirDados);
@@ -141,6 +183,7 @@ class MesaViva {
     if (salvo) {
       this.fichas = salvo.fichas;
       this.derrotados = salvo.derrotados;
+      this.mestreMod.restaurarCena(salvo.cena);
       const zona = this.resolverZona(salvo.zona);
       if (zona) this.definirZona(salvo.zona, zona);
       else {
@@ -200,21 +243,23 @@ class MesaViva {
   // ---------- conexões ----------
 
   conectar(ws: WebSocket): void {
+    // Nagle fora: telegrafo/eventos são pequenos e interativos; cada ms de coalescência vira atraso de animação
+    (ws as unknown as { _socket?: { setNoDelay?: (v: boolean) => void } })._socket?.setNoDelay?.(true);
     const c: Conexao = { ws, ultimoMover: 0, vivo: true };
     this.conexoes.add(c);
     ws.on('pong', () => (c.vivo = true));
     ws.on('message', (dados, binario) => {
       c.vivo = true;
-      try {
-        if (binario) throw new ErroMesa('mensagem inválida: esperado texto JSON');
-        this.tratar(c, dados.toString());
-      } catch (e) {
-        if (e instanceof ErroMesa) this.enviar(c, { t: 'erro', msg: e.message });
-        else {
-          this.log(`erro interno ao tratar mensagem: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
-          this.enviar(c, { t: 'erro', msg: 'erro interno do servidor' });
+      const agir = () => {
+        try {
+          if (binario) throw new ErroMesa('mensagem inválida: esperado texto JSON');
+          this.tratar(c, dados.toString());
+        } catch (e) {
+          this.erroPara(c, e);
         }
-      }
+      };
+      if (ATRASO_WS_MS) setTimeout(agir, ATRASO_WS_MS);
+      else agir();
     });
     ws.on('error', (e) => this.log(`conexão com erro: ${e.message}`)); // inclui mensagem grande demais (ws fecha com 1009)
     ws.on('close', () => {
@@ -226,20 +271,37 @@ class MesaViva {
         const pos = this.posDoLogin(id);
         if (pos) pos.andando = false;
         this.log(`${id.login} (${id.papel}) saiu`);
-        this.transmitir({ t: 'sessao', sessao: this.sessao() });
+        this.transmitirSessao();
         this.verificarBatalhaOrfa();
       }
     });
   }
 
+  /** erro de protocolo para o cliente (não derruba a conexão) */
+  private erroPara(c: Conexao, e: unknown): void {
+    if (e instanceof ErroMesa) this.enviar(c, { t: 'erro', msg: e.message });
+    else {
+      this.log(`erro interno ao tratar mensagem: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+      this.enviar(c, { t: 'erro', msg: 'erro interno do servidor' });
+    }
+  }
+
   private enviar(c: Conexao, msg: MsgServidor): void {
-    if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(msg));
+    const dados = JSON.stringify(msg);
+    const manda = () => { if (c.ws.readyState === c.ws.OPEN) c.ws.send(dados); };
+    if (ATRASO_WS_MS) setTimeout(manda, ATRASO_WS_MS);
+    else manda();
   }
 
   private transmitir(msg: MsgServidor, exceto?: Conexao): void {
     const dados = JSON.stringify(msg);
     for (const c of this.conexoes) {
-      if (c.id && c !== exceto && c.ws.readyState === c.ws.OPEN) c.ws.send(dados);
+      if (c.id && c !== exceto && c.ws.readyState === c.ws.OPEN) {
+        const alvo = c.ws;
+        const manda = () => { if (alvo.readyState === alvo.OPEN) alvo.send(dados); };
+        if (ATRASO_WS_MS) setTimeout(manda, ATRASO_WS_MS);
+        else manda();
+      }
     }
   }
 
@@ -262,16 +324,57 @@ class MesaViva {
     const id = c.id;
     if (!id) throw new ErroMesa('envie `entrar` antes de qualquer outra mensagem');
     const quem: Remetente = { login: id.login, papel: id.papel };
+    if (o.t === 'vista') {
+      // jogador conta o que vê; repassado só ao(s) mestre(s), com o login de origem
+      const vista = this.mestreMod.registrarVista(id.login, o.vista);
+      for (const m of this.conexoes) {
+        if (m.id?.papel === 'mestre' && m.ws.readyState === m.ws.OPEN) {
+          m.ws.send(JSON.stringify({ t: 'vista', login: id.login, vista } satisfies MsgServidor));
+        }
+      }
+      return;
+    }
     if (o.t.startsWith('mestre.') && id.papel !== 'mestre') throw new ErroMesa(`${o.t}: só o mestre`);
     switch (o.t) {
       case 'mover':
         return this.mover(c, id, o);
+      case 'mestre.controlar':
+        return this.mestreMod.controlar(o);
+      case 'mestre.mover':
+        return this.mestreMod.mover(o);
+      case 'mestre.ficha':
+        return this.mestreMod.ficha(o);
+      case 'mestre.combatente':
+        return this.mestreMod.combatente(o);
+      case 'mestre.dado':
+        return this.mestreMod.dado(o);
+      case 'mestre.fila':
+        return this.mestreMod.fila(o);
+      case 'mestre.cena':
+        return this.mestreMod.cena(o);
+      case 'mestre.invocar':
+        return this.mestreMod.invocar(o);
+      case 'mestre.inimigoMundo':
+        return this.mestreMod.inimigoMundo(o);
       case 'interagir':
         return this.interagir(c, id, o);
       case 'encontro':
         return this.encontro(id, o);
-      case 'comando':
-        return this.batalhaAtiva().comando(quem, o.comando);
+      case 'comando': {
+        // eco: id gerado pelo cliente que já antecipou a cena (predição); volta no `telegrafo`
+        // e no `erro` quando o comando é recusado — assim a antecipação recua na hora
+        const eco = typeof o.eco === 'string' ? o.eco.slice(0, 64) : undefined;
+        try {
+          return this.batalhaAtiva().comando(quem, o.comando, eco);
+        } catch (e) {
+          if (e instanceof ErroMesa && eco) return this.enviar(c, { t: 'erro', msg: e.message, eco });
+          throw e;
+        }
+      }
+      case 'ping': {
+        const c0 = finito(o.c, 'ping.c');
+        return this.enviar(c, { t: 'pong', c: c0, s: Date.now() });
+      }
       case 'timing':
         // sem batalha, é só uma resposta atrasada: ignora
         return this.batalha?.timing(quem, o.resposta);
@@ -294,6 +397,14 @@ class MesaViva {
         return this.mestreLiberar(o);
       case 'mestre.descansar':
         return this.descansarGrupo();
+      case 'mestre.inimigo.salvar':
+        this.bestiarioCampanha.salvar(o.def, o.tecnicas);
+        return this.bestiarioMudou();
+      case 'mestre.inimigo.apagar':
+        this.bestiarioCampanha.apagar(o.id);
+        return this.bestiarioMudou();
+      case 'mestre.sprite.gerar':
+        return void this.sprites.gerar(o.pedido);
       default:
         throw new ErroMesa(`mensagem desconhecida: ${o.t.slice(0, 40)}`);
     }
@@ -352,15 +463,21 @@ class MesaViva {
 
     this.log(`${login} entrou como ${papel}${ficha ? ` (${ficha.id})` : ''}`);
     this.verificarBatalhaOrfa(); // alguém voltou: cancela a fuga da batalha órfã
-    const sessao = this.sessao();
-    this.enviar(c, { t: 'bemVindo', login, papel, ficha: ficha?.id, sessao });
-    this.transmitir({ t: 'sessao', sessao }, c);
+    this.enviar(c, { t: 'bemVindo', login, papel, ficha: ficha?.id, sessao: this.sessao(papel) });
+    this.transmitirSessao(c);
+    // mestre que entra recebe as vistas em cache e a cena dirigida
+    if (papel === 'mestre') {
+      for (const [l, vista] of this.mestreMod.vistasGuardadas()) this.enviar(c, { t: 'vista', login: l, vista });
+      const cena = this.mestreMod.cenaAtualVal();
+      if (Object.keys(cena).length) this.enviar(c, { t: 'cena', cena });
+    }
     // reconexão no meio de uma ação: reenvia o telegrafo com o prazo que resta
     const tel = this.batalha?.telegrafoPendente();
     if (tel) this.enviar(c, { t: 'telegrafo', tel });
   }
 
-  private sessao(): Sessao {
+  /** Sessão vista por um papel: o mestre recebe também o bestiário e as técnicas da campanha. */
+  private sessao(papel: Papel = 'jogador'): Sessao {
     const jogadores: Sessao['jogadores'] = [];
     for (const f of this.fichas) {
       if (f.dono) jogadores.push({ login: f.dono, papel: 'jogador', ficha: f.id, online: this.jogadorOnline(f.dono) });
@@ -370,7 +487,7 @@ class MesaViva {
       if (id.papel === 'jogador' && this.fichas.some((f) => f.dono === id.login)) continue;
       jogadores.push({ login: id.login, papel: id.papel, online: true });
     }
-    return {
+    const s: Sessao = {
       zona: this.zona,
       fichas: this.fichas,
       jogadores,
@@ -378,7 +495,34 @@ class MesaViva {
       inimigos: this.vivos.map((v) => v.def),
       batalha: this.batalha?.estado ?? null,
       fila: this.batalha?.fila ?? [],
+      cena: this.mestreMod.cenaAtualVal(),
+      controladas: this.mestreMod.listaControladas(),
     };
+    if (papel === 'mestre') s.bestiario = this.motor.inimigos();
+    if (papel === 'mestre') s.tecnicasCampanha = this.bestiarioCampanha.tecnicas();
+    return s;
+  }
+
+  /** Só para os mestres conectados (bestiário, progresso dos sprites). */
+  private paraMestres(msg: MsgServidor): void {
+    const dados = JSON.stringify(msg);
+    for (const m of this.conexoes) if (m.id?.papel === 'mestre' && m.ws.readyState === m.ws.OPEN) m.ws.send(dados);
+  }
+  /** Bestiário da campanha mudou: os mestres recebem a lista nova e a sessão (que leva o bestiário completo). */
+  private bestiarioMudou(): void {
+    this.paraMestres({ t: 'bestiario', defs: this.bestiarioCampanha.defs(), tecnicas: this.bestiarioCampanha.tecnicas() });
+    this.transmitirSessao();
+  }
+
+  /** Manda 'sessao' para todos, cada papel com a sua versão (exceto `exceto`: quem entrou já tem a dele no bemVindo). */
+  private transmitirSessao(exceto?: Conexao): void {
+    const dados: Partial<Record<Papel, string>> = {};
+    for (const c of this.conexoes) {
+      if (!c.id || c === exceto || c.ws.readyState !== c.ws.OPEN) continue;
+      const papel = c.id.papel;
+      dados[papel] ??= JSON.stringify({ t: 'sessao', sessao: this.sessao(papel) } satisfies MsgServidor);
+      c.ws.send(dados[papel]);
+    }
   }
 
   private jogadorOnline(login: string): boolean {
@@ -482,7 +626,7 @@ class MesaViva {
     this.definirZona(ref, zona, destino);
     this.log(`zona: ${ref} (${zona.nome})`);
     this.gravar();
-    this.transmitir({ t: 'sessao', sessao: this.sessao() });
+    this.transmitirSessao();
   }
 
   private msgPos(): MsgServidor {
@@ -503,6 +647,7 @@ class MesaViva {
     const andando = o.andando === true;
     const pos = this.posDoLogin(id);
     if (!pos) throw new ErroMesa('mover: você não controla nenhuma ficha');
+    if (this.mestreMod.controlada(pos.id)) return; // a ficha está nas mãos do mestre
     if (this.batalha) return; // parado durante a batalha
     const agora = Date.now();
     const dt = Math.min(1, Math.max(0.02, (agora - c.ultimoMover) / 1000));
@@ -617,6 +762,7 @@ class MesaViva {
             transmitir: (m) => this.transmitir(m),
             jogadorOnline: (l) => this.jogadorOnline(l),
             mestreOnline: () => this.mestreOnline(),
+            controlada: (f) => this.mestreMod.controlada(f),
             aoTerminar: (r) => this.fimDaBatalha(r),
             log: (t) => this.log(t),
           },
@@ -684,7 +830,7 @@ class MesaViva {
     this.transmitir({ t: 'batalha', estado: null, fila: [] });
     this.transmitir({ t: 'fichas', fichas: this.fichas });
     // snapshot: inimigos derrotados e posições depois da luta
-    this.transmitir({ t: 'sessao', sessao: this.sessao() });
+    this.transmitirSessao();
   }
 
   /** Descanso completo do grupo (fogueira ou `mestre.descansar`): HP/Aura/Sanidade no máximo. */
@@ -786,6 +932,7 @@ class MesaViva {
         fichas: this.fichas,
         derrotados: this.derrotados,
         posicoes: [...this.posicoes.values()],
+        cena: this.mestreMod.cenaAtualVal(),
       }),
     );
   }
@@ -796,7 +943,10 @@ export async function criarMesa(op: OpcoesMesa): Promise<Mesa> {
   const raiz = resolve(op.raiz ?? process.cwd());
   const dirDados = resolve(op.dirDados ?? process.env.VJ_DADOS ?? join(raiz, 'data'));
   const mesa = new MesaViva(op, dirDados);
-  const http = createServer(criarTratadorHttp(raiz));
+  const estatico = criarTratadorHttp(raiz);
+  // /mestre/upload e /dados/... (servidor/arquivos.ts) antes dos estáticos
+  const arquivos = criarTratadorArquivos({ dirDados, chave: () => mesa.chave.chave, log: op.quieto ? undefined : (t) => console.log(`[mesa] ${t}`) });
+  const http = createServer((req, res) => { if (!arquivos(req, res)) estatico(req, res); });
   await new Promise<void>((ok, falha) => {
     http.once('error', falha);
     http.listen(op.porta, () => {
@@ -805,7 +955,14 @@ export async function criarMesa(op: OpcoesMesa): Promise<Mesa> {
     });
   });
   // só depois de escutar: o WebSocketServer repassaria o erro de porta ocupada como evento sem tratador
-  const wss = new WebSocketServer({ server: http, path: CAMINHO_WS, maxPayload: MAX_MENSAGEM });
+  const wss = new WebSocketServer({
+    server: http,
+    path: CAMINHO_WS,
+    maxPayload: MAX_MENSAGEM,
+    // deflate só para mensagens que compensam o CPU: sessao/batalha (snapshots) cruzam o túnel grandes;
+    // telegrafo/timing/ping ficam abaixo do limiar e não pagam compressão nem latência
+    perMessageDeflate: { threshold: 2048 },
+  });
   wss.on('connection', (ws) => mesa.conectar(ws));
   mesa.ligar();
   const endereco = http.address();

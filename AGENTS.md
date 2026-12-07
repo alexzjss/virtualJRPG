@@ -20,6 +20,7 @@ as skills `arte-anime` (obrigatória) e `atmosfera-dark-shounen`, e a específic
 | som e música | `audio-jogo` |
 | técnicas do grafo | `grafo-habilidades` |
 | regras de combate | `regras-combate` |
+| billboards por IA, sprites e criador de inimigos/chefes | `billboard-ia` |
 
 ## Mapa
 - `shared/tipos.ts`, `shared/protocolo.ts`, `cliente/nucleo/contratos.ts`: **contratos**. Só o líder altera; se faltar campo, relate.
@@ -31,6 +32,7 @@ as skills `arte-anime` (obrigatória) e `atmosfera-dark-shounen`, e a específic
 - `npm run dev` (Vite, demos em `/demos/`), `npm start` (servidor), `npx tsc --noEmit`, `npx vitest run`, `npx vite build`.
 - Simulação de balanceamento: `npx tsx regras/sim.ts 300`. Relatório do grafo: `npx tsx grafo/relatorio.ts`.
 - Jogar sem servidor: `/?offline=1`.
+- Sprites por IA: `npx tsx ferramentas/sprites/gerar.ts --todos` (precisa de `OPENAI_API_KEY` ou `GEMINI_API_KEY`; `--provedor falso` testa sem custo). Inimigo/chefe por arquivo: `npx tsx ferramentas/inimigos/criar.ts <arquivo.json>`.
 
 ## Convenções
 - Toda mecânica nova ganha teste; mecânica de combate ganha também simulação.

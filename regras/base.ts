@@ -60,11 +60,28 @@ export function registrarTecnicas(nos: NoGrafo[]): void {
 export function limparTecnicas(): void {
   EXTRAS.clear();
 }
+// Bestiário da campanha (criador do mestre): cada chamada substitui o conjunto anterior por inteiro (idempotente).
+// Os valores chegam finais (sem AJUSTE_PATENTE); a validação de limites é de shared/bestiario.ts, feita antes de chegar aqui.
+const CAMPANHA_DEFS = new Map<string, DefInimigo>();
+const CAMPANHA_TEC = new Map<string, NoGrafo>();
+/** Inimigos e técnicas próprias da campanha: somam-se ao bestiário fixo; mesmo id de inimigo substitui o fixo. */
+export function registrarInimigos(defs: DefInimigo[], tecnicas: NoGrafo[] = []): void {
+  CAMPANHA_DEFS.clear();
+  CAMPANHA_TEC.clear();
+  for (const t of tecnicas) CAMPANHA_TEC.set(t.id, t);
+  for (const d of defs) CAMPANHA_DEFS.set(d.id, d);
+}
+/** Lista final de inimigos: fixos (na ordem) com os substituídos trocados, e os novos da campanha no fim. */
+export function listaInimigos(fixos: DefInimigo[]): DefInimigo[] {
+  if (!CAMPANHA_DEFS.size) return fixos;
+  const ids = new Set(fixos.map((d) => d.id));
+  return [...fixos.map((d) => CAMPANHA_DEFS.get(d.id) ?? d), ...[...CAMPANHA_DEFS.values()].filter((d) => !ids.has(d.id))];
+}
 export function tecnica(id: string): NoGrafo | undefined {
-  return grafo.porId[id] ?? TECNICAS_INIMIGAS[id] ?? EXTRAS.get(id);
+  return grafo.porId[id] ?? CAMPANHA_TEC.get(id) ?? TECNICAS_INIMIGAS[id] ?? EXTRAS.get(id);
 }
 export function inimigo(id: string): DefInimigo | undefined {
-  return BESTIARIO[id] ?? INVOCACOES[id];
+  return CAMPANHA_DEFS.get(id) ?? BESTIARIO[id] ?? INVOCACOES[id];
 }
 export function tecnicaOuErro(id: string): NoGrafo {
   const no = tecnica(id);
@@ -329,7 +346,7 @@ export function previsaoFila(e: EstadoBatalha, n: number): string[] {
 // ---------- formas: evolução ----------
 /** Descendentes de uma forma por cadeias de `rel: 'evolucao'` (`naForma` aceita a forma ou uma evolução dela). */
 export function evolucoesDeForma(id: string): Set<string> {
-  const todas = [...grafo.nos, ...Object.values(TECNICAS_INIMIGAS), ...EXTRAS.values()];
+  const todas = [...grafo.nos, ...CAMPANHA_TEC.values(), ...Object.values(TECNICAS_INIMIGAS), ...EXTRAS.values()];
   const desc = new Set<string>();
   const fila = [id];
   while (fila.length) {

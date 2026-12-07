@@ -2,7 +2,9 @@
 // passo vira a `Qualidade` de cada golpe na RespostaTiming. Puro e determinístico (mesma técnica + mesmo seq = mesmo ritmo);
 // a cena (index.ts) só agenda os impactos nos instantes daqui e chama `ui.qte` uma vez por ação.
 import type { PassoQTE, TeclaQTE } from '../nucleo/contratos';
-import type { FamiliaAnim, Qualidade, Telegrafo, TipoDefesa } from '../../shared/tipos';
+import type { Elemento, FamiliaAnim, Qualidade, Telegrafo, TipoDefesa } from '../../shared/tipos';
+
+export type TipoPasso = NonNullable<PassoQTE['tipo']>;
 
 /** janelas em ms */
 export const JANELA = {
@@ -42,6 +44,100 @@ function gerador(semente: number): () => number {
   };
 }
 const semente = (tel: Telegrafo): number => (hashTexto(tel.comando.no ?? tel.nome) ^ Math.imul(tel.seq + 1, 2654435761)) >>> 0;
+
+// ---------- tipos de passo por contexto (skill qte-storm) ----------
+/** famílias de carga/conjuração: o passo vira 'segurar' (carrega e solta na faixa dourada) */
+const FAM_CARGA = new Set<FamiliaAnim>(['ritual', 'selo', 'invocacao', 'dominio', 'onda', 'projetil', 'rajada', 'tiro', 'buff', 'cura', 'forma']);
+/** taijutsu de vários golpes: toques no compasso de taiko */
+const FAM_TAIJUTSU = new Set<FamiliaAnim>(['soco', 'chute', 'investida', 'agarrao']);
+/** kanji do elemento para o traço do ápice (mesmo do cut-in quando `anim.kanji` existe) */
+const KANJI_ELEMENTO: Record<Elemento, string> = {
+  fis: '力', aura: '氣', oculto: '呪', frio: '氷',
+  kagutsuchi: '火', susanoo: '嵐', atlas: '地', indra: '雷', fuhaku: '風',
+  amaterasu: '光', tsukuyomi: '月', shukketsu: '血', hiruko: '蛭',
+};
+
+/** traço de corte (3 pts) ou de ápice (zigue-zague de 6 pts), em fração da tela, direção sorteada */
+function tracoDe(rnd: () => number, apice: boolean): { x: number; y: number }[] {
+  const espelhaX = rnd() < 0.5;
+  const espelhaY = rnd() < 0.5;
+  const base = apice
+    ? [[0.3, 0.66], [0.42, 0.4], [0.5, 0.6], [0.58, 0.34], [0.66, 0.56], [0.74, 0.28]]
+    : [[0.3, 0.7], [0.48, 0.5], [0.72, 0.26]];
+  return base.map(([x, y]) => ({
+    x: espelhaX ? 1 - x : x,
+    y: espelhaY ? 1 - y : y,
+  }));
+}
+const outraTecla = (tecla: TeclaQTE, leque: TeclaQTE[], rnd: () => number): TeclaQTE => {
+  const i = leque.indexOf(tecla);
+  return leque[(i + 1 + Math.floor(rnd() * (leque.length - 1))) % leque.length];
+};
+
+/** monta o PassoQTE completo (tipo, tecla2, traço, kanji, segurarMs) a partir da tecla e do instante */
+function montarPasso(tecla: TeclaQTE, emMs: number, tipo: TipoPasso, tel: Telegrafo, sequencia: boolean, rnd: () => number, leque: TeclaQTE[]): PassoQTE {
+  const p: PassoQTE = { tecla, emMs };
+  if (tipo === 'toque') return p;
+  p.tipo = tipo;
+  if (tipo === 'segurar') {
+    // a carga precisa caber entre um botão e o seguinte (420–520 ms na sequência)
+    p.segurarMs = sequencia ? 300 : 360 + Math.floor(rnd() * 3) * 60;
+  } else if (tipo === 'simultaneo') {
+    p.tecla2 = outraTecla(tecla, leque, rnd);
+  } else if (tipo === 'tracar') {
+    p.traco = tracoDe(rnd, sequencia);
+    if (sequencia) p.kanji = tel.anim?.kanji ?? KANJI_ELEMENTO[tel.elemento] ?? '斬';
+  }
+  return p;
+}
+
+/** escolhe o tipo de cada passo pelo contexto da técnica (determinístico: já vem de `rnd` semeada) */
+function tiposAtaque(tel: Telegrafo, fam: FamiliaAnim, n: number, sequencia: boolean, batidas: number): TipoPasso[] {
+  const grau = tel.grau ?? 1;
+  const area = fam === 'area' || new Set(tel.golpes.map((g) => g.alvo)).size > 1 || tel.golpes.some((g) => g.simultaneo);
+  const taijutsu = FAM_TAIJUTSU.has(fam) && batidas >= 3;
+  const carga = FAM_CARGA.has(fam) || !!tel.apice;
+  const corteAlto = fam === 'corte' && grau >= 4;
+  const tipos: TipoPasso[] = new Array(n).fill('toque');
+  if (sequencia) {
+    // ápice/Limite: mistura Storm — o último é sempre o traço com o kanji do elemento
+    tipos[n - 1] = 'tracar';
+    if (n >= 4) tipos[n - 2] = 'segurar';
+    if (n >= 5) tipos[1] = 'simultaneo';
+    if (taijutsu) for (let i = 0; i < n - 1; i++) if (tipos[i] === 'toque') tipos[i] = 'ritmo';
+  } else if (n === 1) {
+    tipos[0] = carga ? 'segurar' : corteAlto ? 'tracar' : taijutsu ? 'ritmo' : 'toque';
+  } else {
+    if (carga) tipos.fill('segurar');
+    else if (corteAlto) tipos[n - 1] = 'tracar';
+    else if (area) tipos[0] = 'simultaneo';
+    if (taijutsu) for (let i = 0; i < n; i++) if (tipos[i] === 'toque') tipos[i] = 'ritmo';
+  }
+  return tipos;
+}
+
+// ---------- pontuação (funções puras, usadas pela UI e testadas em qte.test.ts) ----------
+/** toque/ritmo: erro ao instante-alvo → qualidade */
+export function avaliarToque(dtMs: number, perfeitoMs: number, bomMs: number): Qualidade {
+  const e = Math.abs(dtMs);
+  return e <= perfeitoMs ? 'perfeito' : e <= bomMs ? 'bom' : 'falha';
+}
+/** segurar: precisa segurar ≥55% da carga e soltar na faixa dourada (mesma janela do toque) */
+export function avaliarSegurar(dtSoltarMs: number, segurouMs: number, segurarMs: number, perfeitoMs: number, bomMs: number): Qualidade {
+  if (segurouMs < segurarMs * 0.55) return 'falha';
+  return avaliarToque(dtSoltarMs, perfeitoMs, bomMs);
+}
+/** simultâneo: as duas teclas até ±60 ms valem pleno; até 250 ms ainda conta, mas no máximo 'bom' */
+export function avaliarSimultaneo(dtMs: number, gapMs: number, perfeitoMs: number, bomMs: number): Qualidade {
+  if (gapMs > 250) return 'falha';
+  const q = avaliarToque(dtMs, perfeitoMs, bomMs);
+  return gapMs > 60 && q === 'perfeito' ? 'bom' : q;
+}
+/** traçar: cobertura do traço (0..1) + prazo (dtFimMs = fim − alvo; ≤ bomMs) */
+export function avaliarTraco(cobertura: number, dtFimMs: number, bomMs: number): Qualidade {
+  if (dtFimMs > bomMs || cobertura < 0.55) return 'falha';
+  return cobertura >= 0.9 && dtFimMs <= bomMs * 0.6 ? 'perfeito' : cobertura >= 0.68 ? 'bom' : 'falha';
+}
 
 /** teclas da sequência: nunca a mesma 3 vezes seguidas */
 function sortearTeclas(n: number, rnd: () => number, leque: TeclaQTE[], ultima?: TeclaQTE): TeclaQTE[] {
@@ -92,10 +188,12 @@ export function planejarAtaque(tel: Telegrafo, fam: FamiliaAnim, ritmo: number[]
   const antes = Math.max(0, n - B);
   const nasBatidas = n - antes;
   const { previos, impactos } = agendar(ritmo, antes, rnd, (b) => b < nasBatidas);
+  const leque: TeclaQTE[] = ['w', 'a', 's', 'd', 'j', 'k', 'l'];
   const teclas = n === 1
     ? [fam === 'investida' ? 'd' : fam === 'chute' ? 'w' : 'j'] as TeclaQTE[]
-    : sortearTeclas(n, rnd, ['w', 'a', 's', 'd', 'j', 'k', 'l'], 'j');
-  const passos: PassoQTE[] = teclas.map((tecla, i) => ({ tecla, emMs: i < antes ? previos[i] : impactos[i - antes] }));
+    : sortearTeclas(n, rnd, leque, 'j');
+  const tipos = tiposAtaque(tel, fam, n, sequencia, B);
+  const passos: PassoQTE[] = teclas.map((tecla, i) => montarPasso(tecla, i < antes ? previos[i] : impactos[i - antes], tipos[i], tel, sequencia, rnd, leque));
   const passoDaBatida = ritmo.map((_, b) => (b < nasBatidas ? antes + b : n - 1));
   return { modo: sequencia ? 'apice' : 'ataque', passos, impactos, passoDaBatida, perfeitoMs: JANELA.ataque.perfeito, bomMs: JANELA.ataque.bom, sequencia };
 }
@@ -108,8 +206,13 @@ export function planejarDefesa(tel: Telegrafo, batidas: number[][], meus: Readon
     const antes = Math.max(0, n - batidas.length);
     const nasBatidas = n - antes;
     const { previos, impactos } = agendar(ritmo, antes, rnd, (b) => b < nasBatidas);
-    const teclas = sortearTeclas(n, rnd, ['w', 'a', 's', 'd', 'j', 'k']);
-    const passos: PassoQTE[] = teclas.map((tecla, i) => ({ tecla, emMs: i < antes ? previos[i] : impactos[i - antes] }));
+    const leque: TeclaQTE[] = ['w', 'a', 's', 'd', 'j', 'k'];
+    const teclas = sortearTeclas(n, rnd, leque);
+    // sobreviver ao ápice inimigo: o último é um aparo segurado; um passo vira simultâneo
+    const tipos: TipoPasso[] = new Array(n).fill('toque');
+    tipos[n - 1] = 'segurar';
+    if (n >= 5) tipos[1] = 'simultaneo';
+    const passos: PassoQTE[] = teclas.map((tecla, i) => montarPasso(tecla, i < antes ? previos[i] : impactos[i - antes], tipos[i], tel, true, rnd, leque));
     return { modo: 'apice', passos, impactos, passoDaBatida: ritmo.map((_, b) => (b < nasBatidas ? antes + b : n - 1)), perfeitoMs: JANELA.misto.perfeito, bomMs: JANELA.misto.bom, sequencia: true };
   }
   const pedido = batidas.map((indices) => {

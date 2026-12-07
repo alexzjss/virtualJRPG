@@ -19,6 +19,7 @@ interface DefExemplo {
   cor: string;
   arma: { nome: string; cat: CategoriaArma; poder: number };
   armaVisual: VisualPersonagem['arma'];
+  manifesto: string;
   sprites: { frente: string; costas: string; retrato: string };
 }
 
@@ -30,6 +31,7 @@ const DEFS: DefExemplo[] = [
     cor: '#f5c518',
     arma: { nome: 'katana', cat: 'corte', poder: 8 },
     armaVisual: 'katana',
+    manifesto: '/personagens/shinkai/manifesto.json',
     sprites: {
       frente: '/personagens/shinkai/frente.png',
       costas: '/personagens/shinkai/costas.png',
@@ -43,6 +45,7 @@ const DEFS: DefExemplo[] = [
     cor: '#3ddc97',
     arma: { nome: 'revólver', cat: 'distancia', poder: 8 },
     armaVisual: 'revolver',
+    manifesto: '/personagens/mikhail-artes-batalha/manifesto.json',
     sprites: {
       frente: '/personagens/mikhail-artes-batalha/frente.png',
       costas: '/personagens/mikhail-artes-batalha/costas.png',
@@ -56,6 +59,7 @@ const DEFS: DefExemplo[] = [
     cor: '#8fd400',
     arma: { nome: 'manoplas', cat: 'impacto', poder: 8 },
     armaVisual: 'manoplas',
+    manifesto: '/personagens/thomas/manifesto.json',
     sprites: {
       frente: '/characters/thomas-frente-sem-capa-v2.png',
       costas: '/characters/thomas-costas-sem-capa-v2.png',
@@ -79,7 +83,7 @@ export function fichasExemplo(grafo: Grafo): Ficha[] {
       xpGasto: 0,
       nos,
       arma: def.arma,
-      visual: { nome: def.nome, cor: def.cor, forma: 'humanoide', arma: def.armaVisual, sprites: def.sprites },
+      visual: { nome: def.nome, cor: def.cor, forma: 'humanoide', arma: def.armaVisual, manifesto: def.manifesto, sprites: def.sprites },
       hp: 0,
       aura: 0,
       san: 0,

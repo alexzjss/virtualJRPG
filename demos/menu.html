@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>menu do jogador · virtualJRPG v2</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; }
+      /* o mundo atrás do menu: uma captura real da vila (a cena 3D não participa desta demo) */
+      #palco { position: fixed; inset: 0; background: #14171f url('/docs/capturas/r2-final-20-vila.png') center / cover no-repeat; }
+      #ui { position: fixed; inset: 0; }
+      #painel { position: fixed; left: 10px; bottom: 10px; z-index: 50; background: #10161ce6; border: 1px solid #2a3a44;
+        padding: 8px 10px; font: 12px system-ui, sans-serif; color: #e8e2d0; display: flex; gap: 6px; flex-wrap: wrap; max-width: 70vw; }
+      #painel button { font: inherit; color: #e8e2d0; background: #22303a; border: 1px solid #3a4c58; padding: 2px 8px; cursor: pointer; }
+      body.limpo #painel { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="palco"></div>
+    <div id="ui"></div>
+    <div id="painel"></div>
+    <script type="module" src="./menu.ts"></script>
+  </body>
+</html>

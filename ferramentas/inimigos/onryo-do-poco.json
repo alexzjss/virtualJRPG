@@ -1,0 +1,56 @@
+{
+  "versao": 1,
+  "def": {
+    "id": "onryo-do-poco",
+    "nome": "Onryō do Poço",
+    "patente": "elite",
+    "elemento": "oculto",
+    "attrs": { "FOR": 37, "CON": 41, "DES": 49, "AGI": 53, "INT": 61, "SAB": 55, "CAR": 41, "SOR": 39 },
+    "hpMax": 110,
+    "auraMax": 44,
+    "quebraMax": 47,
+    "xp": 12,
+    "fraquezas": ["amaterasu", "kagutsuchi"],
+    "resistencias": ["oculto", "susanoo"],
+    "nos": ["onryo-do-poco-lamento", "onryo-do-poco-cabelo-afogado", "onryo-do-poco-agua-parada"],
+    "arma": { "nome": "unhas encharcadas", "cat": "corte", "poder": 16 },
+    "visual": {
+      "nome": "Onryō do Poço", "cor": "#6f8f9a", "forma": "espectro", "escala": 1.05, "arma": "garras",
+      "tracos": ["cabelo-longo"]
+    },
+    "desc": "Esperou no fundo do poço por um filho que não voltou. A água guardou a espera; o corpo, não.",
+    "falas": {
+      "entrada": "Vocês viram um menino descer até aqui?",
+      "apice": "A água está fria. Ele sentia frio.",
+      "queda": "Ele voltou... então posso subir."
+    }
+  },
+  "tecnicas": [
+    {
+      "id": "onryo-do-poco-lamento", "nome": "Lamento do Poço", "tipo": "mental", "elemento": "oculto", "attr": "INT",
+      "alvo": "inimigos", "poder": 34, "custo": { "aura": 6 },
+      "efeitos": [{ "t": "cond", "cond": "medo", "turnos": 2, "chance": 30 }],
+      "desc": "Canta o nome do filho para dentro da pedra. Quem ouve lembra do próprio nome sendo esquecido.",
+      "anim": { "familia": "onda", "camera": "aproximacao", "cutin": true, "kanji": "怨" }
+    },
+    {
+      "id": "onryo-do-poco-cabelo-afogado", "nome": "Cabelo Afogado", "tipo": "ataque", "elemento": "susanoo", "attr": "DES",
+      "alvo": "inimigo", "poder": 46, "golpes": 1,
+      "efeitos": [{ "t": "cond", "cond": "enraizado", "turnos": 1, "chance": 45 }, { "t": "cond", "cond": "molhado", "turnos": 2 }],
+      "desc": "O cabelo sobe do chão molhado e aperta o tornozelo. Puxa para baixo, para onde ela está.",
+      "anim": { "familia": "agarrao", "camera": "lateral" }
+    },
+    {
+      "id": "onryo-do-poco-agua-parada", "nome": "Água Parada", "tipo": "suporte", "elemento": "oculto", "alvo": "self",
+      "custo": { "aura": 5 }, "ct": 60,
+      "efeitos": [{ "t": "cond", "cond": "evasao", "turnos": 2 }, { "t": "cond", "cond": "regen", "turnos": 2 }],
+      "desc": "Afunda até a cintura na poça que a segue. Lá embaixo, as feridas não doem.",
+      "anim": { "familia": "buff", "camera": "orbita" }
+    }
+  ],
+  "sprites": {
+    "descricao": "Female onryō ghost: very long wet black hair falling over the face and down to the knees (only one pale eye visible between the locks), drenched white funeral kimono (shiroshozoku) clinging to the body, torn hem dripping water drawn as flat ink drops, bare pale feet, long gray fingernails. Thin, hunched, tragic, not gory. Cold teal accent. Silhouette: hair curtain + long sleeves.",
+    "referencias": [],
+    "poses": ["parado", "andar", "ataque", "conjurar", "atingido", "aparar", "esquivar", "caido", "vitoria"]
+  }
+}

@@ -22,7 +22,7 @@ Os arquivos em `amb/` e `fx/` foram editados e convertidos para MP3. As ambiênc
 
 | Arquivo | Obra e autor | Licença |
 | --- | --- | --- |
-| `sino.mp3` | [Church Bell](https://opengameart.org/content/church-bell), © 2008–2010 Ulrich Metzner, edição de qubodup | CC BY-SA 3.0 |
+| `sino.mp3` | Sino de templo grave montado com [Impact Sounds](https://kenney.nl/assets/impact-sounds), Kenney (sino pesado, mais grave) e o atarigane de [Taiko drums (seamless loop)](https://opengameart.org/content/taiko-drums-seamless-loop), jobro. Substitui a gravação CC BY-SA anterior | CC0 1.0 · CC BY 3.0 |
 | `trovao.mp3` | [Thunderclap](https://freesound.org/people/Fission9/sounds/534023/), Fission9 | CC0 1.0 |
 | `trovao-2.mp3` | [Thunder Clap](https://freesound.org/people/DaniloSFX/sounds/672776/), DaniloSFX | CC0 1.0 |
 | `porta.mp3` | [Squeaky wooden door solid close](https://freesound.org/people/CastIronCarousel/sounds/216879/), CastIronCarousel | CC0 1.0 |
@@ -30,7 +30,7 @@ Os arquivos em `amb/` e `fx/` foram editados e convertidos para MP3. As ambiênc
 | `fanfarra.mp3` | [First Call](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100862), Kevin MacLeod (incompetech.com) | CC BY 4.0 |
 | `tensao.mp3` | [Underwater or space engine rumble](https://opengameart.org/content/underwater-or-space-engine-rumble), gmason, a partir de uma gravação do mar | CC0 1.0 |
 | `moeda.mp3` | [Coin sounds](https://opengameart.org/content/coin-sounds), syncopika | CC0 1.0 |
-| `passos*.mp3` | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud), TinyWorlds, a partir de gravações do pdsounds.org | CC0 1.0 |
+| `passos.mp3`, `passos-2.mp3`, `passos-3.mp3` | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud), TinyWorlds, a partir de gravações do pdsounds.org | CC0 1.0 |
 | `hit.mp3`, `hit-2.mp3` | [37 hits/punches](https://opengameart.org/content/37-hitspunches), Independent.nu | CC0 1.0 |
 | `hit-3.mp3` | [Impact](https://opengameart.org/content/impact), qubodup | CC0 1.0 |
 | `metal.mp3` | [68 Workshop Sounds](https://opengameart.org/content/68-workshop-sounds), bart | CC0 1.0 |
@@ -50,7 +50,7 @@ Os arquivos em `amb/` e `fx/` foram editados e convertidos para MP3. As ambiênc
 | `rajada.mp3` | [Swish – bamboo stick weapon swhoshes](https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes), qubodup | CC0 1.0 |
 | `sombra.mp3` | [Ghost breath](https://opengameart.org/content/ghost-breath), qubodup | CC0 1.0 |
 | `bolhas.mp3` | [8 wet squish, slurp impacts](https://opengameart.org/content/8-wet-squish-slurp-impacts), Independent.nu | CC0 1.0 |
-| `arco.mp3` | [Bow & Arrow Shot](https://opengameart.org/content/bow-arrow-shot), dorkster, edição de amostras de qubodup | CC BY-SA 3.0 |
+| `arco.mp3` | `Bow.wav` de [Battle Sound Effects](https://opengameart.org/content/battle-sound-effects), artisticdude (multilicença; usado sob CC0). Substitui a gravação CC BY-SA anterior | CC0 1.0 |
 | `madeira.mp3`, `gong.mp3`, `rasgo.mp3`, `campainha.mp3`, `estalo.mp3`, `clique.mp3`, `erro.mp3` | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), rubberduck | CC0 1.0 |
 | `luz.mp3` | Mistura de [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), rubberduck, e [Wind chimes – single 03](https://freesound.org/people/Anthousai/sounds/398492/), Anthousai | CC0 1.0 |
 | `carga.mp3` | Mistura de [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), rubberduck, e [Electricity Sound Effects](https://opengameart.org/content/electricity-sound-effects-0), Brian MacIntosh (BMacZero) | CC0 1.0 |
@@ -69,12 +69,76 @@ Os arquivos em `amb/` e `fx/` foram editados e convertidos para MP3. As ambiênc
 | `derrota.mp3` | Mistura de [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), rubberduck, e [Ghost breath](https://opengameart.org/content/ghost-breath), qubodup | CC0 1.0 |
 | `retirada.mp3` | Mistura de [Random Sounds Samples](https://opengameart.org/content/random-sounds-samples), Augmentality (Brandon Morris), e [Swish – bamboo stick weapon swhoshes](https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes), qubodup | CC0 1.0 |
 
+## Efeitos montados a partir de gravações (todos os nomes de evento que antes eram sintetizados)
+
+Recortes, mudanças de altura por reamostragem, filtros, misturas e nivelamento (janela de 100 ms mais forte em -16 dBFS) feitos com
+ffmpeg e numpy. Fontes novas:
+
+- **[Taiko drums (seamless loop)](https://opengameart.org/content/taiko-drums-seamless-loop)**, jobro (enviado por congusbongus; original em
+  [freesound.org/people/jobro/sounds/112248](https://freesound.org/people/jobro/sounds/112248/)), CC BY 3.0: golpes isolados de taiko,
+  do aro de madeira e do sino de mão (atarigane).
+- **[Ripples](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100691)**, Kevin MacLeod (incompetech.com), CC BY 4.0:
+  notas soltas de koto.
+- **[Impact Sounds](https://kenney.nl/assets/impact-sounds)**, Kenney (www.kenney.nl), CC0 1.0: passos em madeira, pancadas macias,
+  socos, vidro e sino pesado.
+- **[Bell dings/chimes](https://opengameart.org/content/bell-dingschimes)**, PWL, CC0 1.0: sininhos.
+- **[Battle Sound Effects](https://opengameart.org/content/battle-sound-effects)**, artisticdude (enviado por Ogrebane), multilicença
+  com CC0 entre as opções (usado sob CC0 1.0): zunidos e disparo de arco.
+- **[RPG Audio](https://kenney.nl/assets/rpg-audio)**, Kenney, CC0 1.0: folha virando.
+- Gravações que já estavam na pasta (créditos acima): `aparar`, `sombra`, `gong`, `movimento`, `vapor`, `pulso`, `bolhas`, `hit-3`,
+  `lamina-movimento`, `lamina-golpe-2`.
+
+| Arquivo | Evento | Montagem | Licença |
+| --- | --- | --- | --- |
+| `ui-foco.mp3`, `ui-foco-2.mp3` | `fx/ui-foco` | uma nota de koto de *Ripples* (Kevin MacLeod) | CC BY 4.0 |
+| `ui-ok.mp3` | `fx/ui-ok` | duas notas de koto que sobem (*Ripples*) | CC BY 4.0 |
+| `ui-voltar.mp3` | `fx/ui-voltar` | duas notas de koto que descem (*Ripples*) | CC BY 4.0 |
+| `ui-aprender.mp3` | `fx/ui-aprender` | arpejo de koto (*Ripples*) e `bell_ding3` (PWL) | CC BY 4.0 · CC0 1.0 |
+| `qte-aviso.mp3` | `fx/qte-aviso` | duas notas de koto (*Ripples*) e o aro de madeira de *Taiko drums* (jobro) | CC BY 4.0 · CC BY 3.0 |
+| `qte-perfeito.mp3` | `fx/qte-perfeito` | `bell_ding2` (PWL), atarigane de *Taiko drums* (jobro) e vidro de *Impact Sounds* (Kenney) | CC0 1.0 · CC BY 3.0 |
+| `qte-bom.mp3`, `qte-bom-2.mp3` | `fx/qte-bom` | estalo de madeira de *Taiko drums* (jobro) | CC BY 3.0 |
+| `qte-falha.mp3` | `fx/qte-falha` | taiko abafado de *Taiko drums* (jobro) e pancada macia de *Impact Sounds* (Kenney) | CC BY 3.0 · CC0 1.0 |
+| `qte-estrela.mp3` | `fx/qte-estrela` | `bell_ding2` (PWL) em três alturas e vidro de *Impact Sounds* (Kenney) | CC0 1.0 |
+| `martelar.mp3`, `martelar-2.mp3`, `martelar-3.mp3` | `fx/martelar` | batidas curtas de *Taiko drums* (jobro) | CC BY 3.0 |
+| `aparo-perfeito.mp3` | `fx/aparo-perfeito` | `aparar.mp3` (qubodup), atarigane (jobro), `bell_ding2` (PWL), vidro (Kenney) | CC BY 3.0 · CC0 1.0 |
+| `queda.mp3`, `queda-2.mp3` | `fx/queda` | pancadas macias de *Impact Sounds* (Kenney) e taiko grave (jobro) | CC0 1.0 · CC BY 3.0 |
+| `dominio.mp3` | `fx/dominio` | `sombra.mp3` (qubodup), dois taikos graves (jobro) e `gong.mp3` (rubberduck) | CC0 1.0 · CC BY 3.0 |
+| `passo.mp3`, `passo-2.mp3`, `passo-3.mp3` | `fx/passo` | passos em madeira de *Impact Sounds* (Kenney) | CC0 1.0 |
+| `el-fis.mp3` | `fx/el-fis` | `movimento.mp3` (HaelDB, qubodup) e soco de *Impact Sounds* (Kenney) | CC0 1.0 |
+| `el-aura.mp3` | `fx/el-aura` | sino pesado de *Impact Sounds* (Kenney), ao contrário e direto | CC0 1.0 |
+| `el-oculto.mp3` | `fx/el-oculto` | `sombra.mp3` (qubodup) e sino pesado (Kenney) em trítono | CC0 1.0 |
+| `el-frio.mp3` | `fx/el-frio` | vidro de *Impact Sounds* (Kenney) e `vapor.mp3` (bart) | CC0 1.0 |
+| `el-shukketsu.mp3` | `fx/el-shukketsu` | `pulso.mp3` (Independent.nu) e `bolhas.mp3` (Independent.nu) | CC0 1.0 |
+| `el-hiruko.mp3` | `fx/el-hiruko` | `bolhas.mp3` (Independent.nu) e pancadas macias (Kenney) | CC0 1.0 |
+| `qte-corte.mp3` | `fx/qte-corte` | zunido de `swish_3` de *Battle Sound Effects* (artisticdude, CC0) e `rasgo.mp3` (rubberduck) | CC0 1.0 |
+| `qte-segurar.mp3` | `fx/qte-segurar` | atarigane (jobro) e sino pesado (Kenney) ao contrário: brilho que cresce ~0,9 s | CC BY 3.0 · CC0 1.0 |
+| `qte-traco.mp3` | `fx/qte-traco` | `swish_4` (artisticdude, CC0) filtrado e folha virando de [RPG Audio](https://kenney.nl/assets/rpg-audio) (Kenney) | CC0 1.0 |
+| `qte-taiko.mp3` | `fx/qte-taiko` | batida isolada de *Taiko drums* (jobro) | CC BY 3.0 |
+| `qte-secreto.mp3` | `fx/qte-secreto` | taiko grave e atarigane (jobro), `gong.mp3` (rubberduck) e sinos pesados graves (Kenney) | CC BY 3.0 · CC0 1.0 |
+| `impacto-forte-2.mp3` | `fx/impacto-forte` (variação) | `hit-3.mp3` (qubodup) e taiko grave (jobro) | CC0 1.0 · CC BY 3.0 |
+| `corte-3.mp3` | `fx/corte` (variação) | `lamina-movimento.mp3` e `lamina-golpe-2.mp3` (qubodup) | CC0 1.0 |
+
 ## Trilha
 
-| Arquivo | Obra e autor | Licença |
-| --- | --- | --- |
-| `batalha/chefe.ogg` | [Boss_Koto](https://opengameart.org/content/bosskoto), G_P. É a prévia Ogg Vorbis (~112 kbps) que o próprio OpenGameArt gera a partir do mp3 original; sem edição | CC0 1.0 |
+Cada faixa foi recortada no ponto em que a música se repete (busca por semelhança espectral e correlação da forma de onda), com a
+emenda cruzada dentro do arquivo; o jogo toca a introdução uma vez e repete o trecho `laco` de `cliente/nucleo/som.ts`. Volume levado a
+-19 dBFS RMS (ou ao pico de -0,4 dBFS). Ogg Vorbis q2–q3 (cerca de 96–112 kbps).
 
-As demais faixas (`mundo/*`, `batalha/comum`, `batalha/elite`, `vitoria`, `derrota`, `menu`) e os efeitos sem arquivo são sintetizados em `cliente/nucleo/som.ts`: não há gravação de terceiros neles.
+| Arquivo | Nome | Obra e autor | Licença |
+| --- | --- | --- | --- |
+| `mundo/vila.ogg` | `mundo/vila` | [Ripples](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100691), Kevin MacLeod (incompetech.com) | CC BY 4.0 |
+| `mundo/floresta.ogg` | `mundo/floresta` | [Ishikari Lore](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100192), Kevin MacLeod (incompetech.com) | CC BY 4.0 |
+| `mundo/masmorra.ogg` | `mundo/masmorra` | [Ancient Rite](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900048), Kevin MacLeod (incompetech.com) | CC BY 4.0 |
+| `batalha/comum.ogg` | `batalha/comum` | [Mountain Emperor](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700012), Kevin MacLeod (incompetech.com) | CC BY 4.0 |
+| `batalha/elite.ogg` | `batalha/elite` | [Big Mojo](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100306), Kevin MacLeod (incompetech.com) | CC BY 4.0 |
+| `batalha/chefe.ogg` | `batalha/chefe` | [Boss_Koto](https://opengameart.org/content/bosskoto), G_P. É a prévia Ogg Vorbis (~112 kbps) que o próprio OpenGameArt gera a partir do mp3 original; sem edição (o laço é marcado no código) | CC0 1.0 |
+| `trilha/vitoria.ogg` | `vitoria` | [Senbazuru](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100821), Kevin MacLeod (incompetech.com) | CC BY 4.0 |
+| `trilha/derrota.ogg` | `derrota` | [Heart of Nowhere](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400045), Kevin MacLeod (incompetech.com) | CC BY 4.0 |
+| `trilha/menu.ogg` | `menu` | [Eastminster](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100719), Kevin MacLeod (incompetech.com) | CC BY 4.0 |
 
-[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+Atribuição pedida pelo autor das faixas de incompetech: "<título>" Kevin MacLeod (incompetech.com), Licensed under Creative Commons:
+By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+
+Não há mais som sintetizado no jogo: todo nome toca um arquivo desta pasta ou fica em silêncio.
+
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 

@@ -214,6 +214,36 @@ export function criarFalas(raiz: HTMLElement) {
   };
 }
 
+// ---------- narração do mestre (faixa de cartaz/pincel, some sozinha) ----------
+export function criarNarrador(raiz: HTMLElement) {
+  let atual: HTMLElement | null = null;
+  let relogio = 0;
+  return function narrar(t: string): void {
+    clearTimeout(relogio);
+    atual?.remove();
+    atual = null;
+    if (!t) return;
+    const f = div('vj-narracao');
+    f.append(el('i', 'vj-nr-kanji', '序'), el('p', '', t), el('i', 'vj-nr-linha dir'));
+    raiz.append(f);
+    atual = f;
+    const dur = Math.min(10000, 3600 + t.length * 60);
+    // entrada com varredura diagonal (gesto Persona/Metaphor): a faixa abre em diagonal
+    f.animate(
+      [
+        { opacity: 0, clipPath: 'polygon(0 0, 0 0, -28% 100%, -28% 100%)', translate: '-24px 0' },
+        { opacity: 1, clipPath: 'polygon(0 0, 128% 0, 100% 100%, -28% 100%)', translate: '0 0', offset: 0.1 },
+      ],
+      { duration: dur, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' },
+    );
+    relogio = window.setTimeout(() => {
+      const a = f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
+      a.onfinish = () => f.remove();
+      if (atual === f) atual = null;
+    }, dur - 380);
+  };
+}
+
 // ---------- avisos ----------
 export function criarAvisos(raiz: HTMLElement) {
   const pilha = div('vj-avisos');

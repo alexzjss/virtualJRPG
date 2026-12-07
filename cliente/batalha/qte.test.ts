@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Telegrafo } from '../../shared/tipos';
-import { AVISO_MS, ESPACO_MS, estrelas, media, planejarAtaque, planejarDefesa, respostaAtaque, respostaDefesa } from './qte';
+import {
+  AVISO_MS, ESPACO_MS, avaliarSegurar, avaliarSimultaneo, avaliarToque, avaliarTraco,
+  estrelas, media, planejarAtaque, planejarDefesa, respostaAtaque, respostaDefesa,
+} from './qte';
 
 const tel = (x: Partial<Telegrafo>): Telegrafo => ({
   seq: 1, comando: { ator: 'a', tipo: 'tecnica', no: 'indra-faisca', alvos: ['b'] }, nome: 'Faísca', elemento: 'indra',
@@ -66,5 +69,78 @@ describe('plano de QTE', () => {
     expect(media(['perfeito', 'perfeito', 'bom'])).toBe('perfeito');
     expect(media(['bom', 'falha'])).toBe('falha');
     expect(media([])).toBe('falha');
+  });
+});
+
+describe('tipos de passo por contexto', () => {
+  const tipo = (p: { tipo?: string }) => p.tipo ?? 'toque';
+  it('carga/conjuração (ritual, projetil, selo): segurar', () => {
+    for (const familia of ['ritual', 'projetil', 'selo', 'onda'] as const) {
+      const p = planejarAtaque(tel({ grau: 1 }), familia, [700]);
+      expect(p.passos[0].tipo).toBe('segurar');
+      expect(p.passos[0].segurarMs).toBeGreaterThan(200);
+    }
+  });
+  it('corte de grau alto: o último passo é traçar', () => {
+    const p = planejarAtaque(tel({ grau: 5 }), 'corte', [700]);
+    const ultimo = p.passos[p.passos.length - 1];
+    expect(ultimo.tipo).toBe('tracar');
+    expect(ultimo.traco?.length).toBeGreaterThanOrEqual(3);
+    for (const t of ultimo.traco ?? []) {
+      expect(t.x).toBeGreaterThanOrEqual(0);
+      expect(t.x).toBeLessThanOrEqual(1);
+    }
+  });
+  it('área / alvos múltiplos: primeiro passo simultâneo com tecla2', () => {
+    const p = planejarAtaque(tel({ grau: 3, golpes: [{ alvo: 'b', i: 0 }, { alvo: 'c', i: 0, simultaneo: true }] }), 'area', [660, 400]);
+    expect(p.passos[0].tipo).toBe('simultaneo');
+    expect(p.passos[0].tecla2).toBeDefined();
+    expect(p.passos[0].tecla2).not.toBe(p.passos[0].tecla);
+  });
+  it('taijutsu de vários golpes: ritmo', () => {
+    const p = planejarAtaque(tel({ grau: 3, golpes: [0, 1, 2].map((i) => ({ alvo: 'b', i })) }), 'soco', [660, 400, 500]);
+    expect(p.passos.every((s) => tipo(s) === 'ritmo')).toBe(true);
+  });
+  it('ápice: mistura com segurar, simultâneo e traço final com kanji do elemento', () => {
+    const t = tel({ grau: 6, apice: true, anim: { familia: 'area', kanji: '雷' } });
+    const p = planejarAtaque(t, 'area', [660]);
+    const tipos = p.passos.map(tipo);
+    expect(tipos[p.passos.length - 1]).toBe('tracar');
+    expect(p.passos[p.passos.length - 1].kanji).toBe('雷');
+    expect(tipos).toContain('segurar');
+    expect(tipos).toContain('simultaneo');
+    // determinístico: mesma técnica + seq → mesmo plano
+    expect(planejarAtaque(t, 'area', [660])).toEqual(p);
+  });
+  it('ápice inimigo: último passo segurado (aparo de ápice)', () => {
+    const t = tel({ apice: true, golpes: [{ alvo: 'h', i: 0, defesa: 'aparar' }] });
+    const p = planejarDefesa(t, [[0]], new Set(['h']), [820]);
+    expect(p.passos[p.passos.length - 1].tipo).toBe('segurar');
+  });
+});
+
+describe('pontuação dos tipos', () => {
+  it('toque', () => {
+    expect(avaliarToque(30, 70, 160)).toBe('perfeito');
+    expect(avaliarToque(-120, 70, 160)).toBe('bom');
+    expect(avaliarToque(300, 70, 160)).toBe('falha');
+  });
+  it('segurar: exige carga mínima e soltar na faixa', () => {
+    expect(avaliarSegurar(20, 400, 400, 70, 160)).toBe('perfeito');
+    expect(avaliarSegurar(-140, 400, 400, 70, 160)).toBe('bom');
+    expect(avaliarSegurar(10, 150, 400, 70, 160)).toBe('falha'); // soltou rápido demais
+    expect(avaliarSegurar(500, 400, 400, 70, 160)).toBe('falha'); // segurou além da faixa
+  });
+  it('simultâneo: ±60 ms pleno, até 250 ms vale bom, mais que isso falha', () => {
+    expect(avaliarSimultaneo(30, 40, 70, 160)).toBe('perfeito');
+    expect(avaliarSimultaneo(30, 120, 70, 160)).toBe('bom'); // longe demais para perfeito
+    expect(avaliarSimultaneo(30, 300, 70, 160)).toBe('falha');
+    expect(avaliarSimultaneo(300, 20, 70, 160)).toBe('falha'); // juntas mas fora do tempo
+  });
+  it('traçar: cobertura + prazo', () => {
+    expect(avaliarTraco(0.95, -100, 160)).toBe('perfeito');
+    expect(avaliarTraco(0.8, 50, 160)).toBe('bom');
+    expect(avaliarTraco(0.9, 200, 160)).toBe('falha'); // preciso mas atrasado
+    expect(avaliarTraco(0.4, -100, 160)).toBe('falha');
   });
 });

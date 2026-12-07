@@ -1,0 +1,37 @@
+{
+  "_leia": "Catálogo do `gerar.ts --todos`: um PedidoSprite por personagem do repositório. Saída em public/personagens/<id>/ia/. Descrições em inglês (vão direto no prompt); sempre com a silhueta (cabelo, arma, capa) primeiro.",
+  "personagens": [
+    {
+      "id": "thomas",
+      "nome": "Thomas",
+      "descricao": "Young man, stern golden-amber eyes, messy spiky silver-white hair with an ahoge. Huge dark brown fur collar on a long dark brown cape that reaches the calves. Dark olive-green high-collared long tunic with thin gold trim lines down the chest and a small red gemstone pendant, brown leather belt with a round brass buckle, black trousers, tall dark brown leather boots. Wrists and hands wrapped in off-white bandages: he fights bare-handed (fists, gauntlet style), no weapon. Silhouette: wide fur collar + cape + spiky silver hair.",
+      "referencias": ["/characters/thomas-frente.png", "/characters/thomas-costas.png"],
+      "cor": "#8fd400",
+      "altura": 1.75
+    },
+    {
+      "id": "mikhail",
+      "nome": "Mikhail",
+      "descricao": "Young man, calm blue-violet eyes, scar across the nose, spiky messy black hair falling over the forehead. Dark green buttoned high-collar uniform (Demon Slayer corps style) under a short white open haori with rolled sleeves, white belt with a silver buckle, very baggy dark green hakama trousers, white leg wraps from shin to ankle, dark green tabi shoes. Weapon: a dark steel revolver held in the right hand (holstered at the hip when idle). Silhouette: spiky black hair + white haori + baggy trousers.",
+      "referencias": ["/personagens/mikhail-artes-batalha/frente.png", "/personagens/mikhail-artes-batalha/costas.png"],
+      "cor": "#3ddc97",
+      "altura": 1.75
+    },
+    {
+      "id": "shinkai",
+      "nome": "Shinkai",
+      "descricao": "Young man, sharp tired dark eyes, very spiky black hair. Long black coat worn over the shoulders like a cape (sleeves empty, falls to the shins, wide collar up), white open shirt with rolled sleeves over a black t-shirt, brown belt, dark charcoal slim trousers, white sneakers. Weapon: a katana with a plain dark scabbard and a yellow-gold sageo cord (lightning accent). Silhouette: spiky black hair + long coat draped on the shoulders + katana.",
+      "referencias": ["/personagens/shinkai/frente.png", "/personagens/shinkai/costas.png"],
+      "cor": "#f5c518",
+      "altura": 1.78
+    },
+    {
+      "id": "satan-renascido",
+      "nome": "Satã Renascido",
+      "descricao": "Towering fallen samurai demon lord, boss. Black lacquered samurai armor (o-yoroi) with thin gold edges on every plate, large shoulder guards, plated thigh and shin guards, kabuto helmet with a large golden crescent maedate, black demonic menpo mask with bared teeth, glowing crimson eyes inside the mask. A long katana held low in the right hand, a second sword in the sash. Wisps of black flame drawn as flat ink shapes at the feet (subtle). Heavy, slow, tragic presence: a samurai who was someone once. Silhouette: crescent helmet + wide shoulder plates + katana.",
+      "referencias": ["/enemies/satan-renascido-frente.png", "/enemies/satan-renascido-costas.png"],
+      "cor": "#8c1c2c",
+      "altura": 3.74
+    }
+  ]
+}

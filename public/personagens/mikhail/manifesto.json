@@ -1,0 +1,14 @@
+{
+  "versao": 1,
+  "id": "mikhail",
+  "nome": "Mikhail",
+  "altura": 1.78,
+  "cor": "#3ddc97",
+  "retrato": "/characters/mikhail-retrato-v3.png",
+  "poses": {
+    "parado": {
+      "frente": { "quadros": [{ "arquivo": "/characters/mikhail-frente-v3.png", "pe": [515, 1529], "alturaPx": 1529 }], "fps": 0, "laco": true },
+      "costas": { "quadros": [{ "arquivo": "/characters/mikhail-costas-v3.png", "pe": [507, 1528], "alturaPx": 1528 }], "fps": 0, "laco": true }
+    }
+  }
+}

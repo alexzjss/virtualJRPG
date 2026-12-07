@@ -1,0 +1,13 @@
+{
+  "versao": 1,
+  "id": "satan-renascido",
+  "nome": "Satã Renascido",
+  "altura": 3.74,
+  "cor": "#8c1c2c",
+  "poses": {
+    "parado": {
+      "frente": { "quadros": [{ "arquivo": "/enemies/satan-renascido-frente.png", "pe": [246, 585], "alturaPx": 561 }], "fps": 0, "laco": true },
+      "costas": { "quadros": [{ "arquivo": "/enemies/satan-renascido-costas.png", "pe": [216, 585], "alturaPx": 571 }], "fps": 0, "laco": true }
+    }
+  }
+}

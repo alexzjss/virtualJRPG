@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>qte · virtualJRPG v2</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #10141c; }
+      /* palco pintado atrás da UI (a cena 3D não participa desta demo) */
+      #palco { position: fixed; inset: 0; background:
+        radial-gradient(ellipse at 50% 30%, #27345e 0%, #14171f 55%, #0b0d12 100%); }
+      #palco::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 30%;
+        background: linear-gradient(180deg, transparent, #0b0d12); }
+      #ui { position: fixed; inset: 0; }
+      #painel { position: fixed; left: 10px; top: 10px; z-index: 20; background: #10161ce6; border: 1px solid #2a3a44;
+        padding: 8px 10px; font: 12px system-ui, sans-serif; color: #e8e2d0; display: flex; gap: 6px; flex-wrap: wrap; max-width: 70vw; }
+      #painel button { font: inherit; color: #e8e2d0; background: #22303a; border: 1px solid #3a4c58; padding: 2px 8px; cursor: pointer; }
+      #painel button:hover { background: #2e4250; }
+      #erro { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 30;
+        background: #10161c; padding: 2rem; white-space: pre-wrap; color: #e8e2d0; }
+    </style>
+  </head>
+  <body>
+    <div id="palco"></div>
+    <div id="ui"></div>
+    <div id="painel"></div>
+    <div id="erro"></div>
+    <script type="module" src="./qte.ts"></script>
+  </body>
+</html>

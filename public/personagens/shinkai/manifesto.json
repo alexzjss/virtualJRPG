@@ -1,0 +1,14 @@
+{
+  "versao": 1,
+  "id": "shinkai",
+  "nome": "Shinkai",
+  "altura": 1.72,
+  "cor": "#f5c518",
+  "retrato": "/personagens/shinkai/retrato.png",
+  "poses": {
+    "parado": {
+      "frente": { "quadros": [{ "arquivo": "/personagens/shinkai/frente.png", "pe": [471, 1664], "alturaPx": 1661 }], "fps": 0, "laco": true },
+      "costas": { "quadros": [{ "arquivo": "/personagens/shinkai/costas.png", "pe": [471, 1656], "alturaPx": 1648 }], "fps": 0, "laco": true }
+    }
+  }
+}

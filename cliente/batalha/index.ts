@@ -5,7 +5,7 @@
 // Peças: arena.ts · camera.ts · coreografia.ts · qte.ts · vfx/ · sobreposicao.ts · util.ts (relógio de cena).
 import * as THREE from 'three';
 import type { CenaBatalha, Contexto } from '../nucleo/contratos';
-import type { Combatente, Condicao, Elemento, EstadoBatalha, EventoBatalha, FamiliaAnim, Lado, NoGrafo, Qualidade, RespostaTiming, Telegrafo, TipoDefesa } from '../../shared/tipos';
+import type { Comando, Combatente, Condicao, Elemento, EstadoBatalha, EventoBatalha, FamiliaAnim, Lado, NoGrafo, Qualidade, RespostaTiming, Telegrafo, TipoDefesa } from '../../shared/tipos';
 import { criarArena } from './arena';
 import { criarDiretorCamera } from './camera';
 import { FAMILIAS, FAMILIAS_GRUPO, executarBatida, tocar, voltarParaCasa, type Ator, type Palco } from './coreografia';
@@ -413,9 +413,18 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
   formar();
   cam.obstaculos(() => [...atores.values()].map((a) => a.corpo));
   await sincronizar();
+  // aquece os shaders no primeiro quadro da batalha: sem isso a primeira técnica paga a compilação inteira
+  try {
+    ctx.renderer.compile(cena, cam.camera);
+  } catch {
+    /* compile é otimização; segue sem */
+  }
 
   // ---------- ação em curso: segura da pose e volta à formação ----------
   let acao: { ator: Ator } | null = null;
+  /** predição: anúncio já encenado por `antecipar`, aguardando o telegrafo real com o mesmo comando */
+  let antecipada: { chave: string } | null = null;
+  const chaveComando = (c: Comando) => `${c.ator}|${c.tipo}|${c.no ?? ''}|${(c.alvos ?? []).join(',')}`;
   let tetoSegura: ReturnType<typeof setTimeout> | null = null;
   const finalizarAcao = async () => {
     if (tetoSegura) {
@@ -748,9 +757,11 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
     const durMs = 2600;
     const participa = atacoEu || (meuAlvo && doisLados) || (meuAlvo && ch.forcado);
     relogio.escala = 0.35; // câmera lenta durante o martelar
+    // retratos nas pontas da disputa
+    const ret = { eu: (atacoEu ? ator : alvo).retrato, rival: (atacoEu ? alvo : ator).retrato };
     const promForca = participa
-      ? uiMartelar({ tecla: 'l', duracaoMs: durMs, rotulo: 'MARTELE!', lados: { eu: atacoEu ? ator.nome : alvo.nome, rival: atacoEu ? alvo.nome : ator.nome } })
-      : (void uiMartelar({ tecla: 'l', duracaoMs: durMs, lados: { eu: ator.nome, rival: alvo.nome }, assistir: true }), null);
+      ? uiMartelar({ tecla: 'l', duracaoMs: durMs, rotulo: 'MARTELE!', lados: { eu: atacoEu ? ator.nome : alvo.nome, rival: atacoEu ? alvo.nome : ator.nome }, retratos: ret })
+      : (void uiMartelar({ tecla: 'l', duracaoMs: durMs, lados: { eu: ator.nome, rival: alvo.nome }, retratos: { eu: ator.retrato, rival: alvo.retrato }, assistir: true }), null);
     let passo = -1;
     await relogio.animar(durMs / 1000, (k) => {
       const p = Math.floor((k * durMs * 12) / 1000);
@@ -828,10 +839,15 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
     const completa = !apice && batidas.length > 0 && (!!no?.numero || !!tel.anim?.cutin || grau >= 3);
     const forcaRastro = 1 + 0.15 * (ator.estagio ?? 0);
     const paraOnde = alvoPrincipal === ator ? frenteDe(ator) : alvoPrincipal.casa;
+    // predição: se o anúncio deste mesmo comando já foi encenado por `antecipar`, recomeça do avanço
+    const ant = antecipada;
+    antecipada = null;
     acao = { ator };
     marcador.visible = false;
 
-    if (apice) {
+    if (ant && !apice) {
+      marco('anuncio-pronto'); // continuação: o eco confirmou a antecipação
+    } else if (apice) {
       // ápice: cutscene própria, pulável (respiração, órbita, fundo chapado, título)
       await cutscene(tel, ator, alvoPrincipal, estiloTxt);
     } else if (completa) {
@@ -1608,7 +1624,9 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
     async encenar(tel, meus) {
       if (descartada) return [];
       fecharEscolha(null);
-      await finalizarAcao(); // uma ação anterior ainda em pose: encerra antes
+      // a antecipação só vale se o telegrafo real traz o MESMO comando; senão recua e recomeça
+      if (antecipada && antecipada.chave !== chaveComando(tel.comando)) antecipada = null;
+      if (!antecipada) await finalizarAcao(); // uma ação anterior ainda em pose: encerra antes
       ocupada = true;
       try {
         return await encenarInterno(tel, meus);
@@ -1619,6 +1637,77 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         iniciarSegura();
         return [];
       }
+    },
+
+    antecipar(tel) {
+      // predição: o jogador confirmou no leque; encena o anúncio AGORA, antes do telegrafo do servidor.
+      // O encenar seguinte com o mesmo comando continua daqui (sem repetir); comando diferente ou
+      // recusa do servidor recua sozinho pelo temporizador abaixo — nunca trava a cena.
+      if (descartada || ocupada || escolha || antecipada) return;
+      const ator = atores.get(tel.comando.ator);
+      if (!ator) return;
+      const fam: FamiliaAnim = tel.anim && FAMILIAS[tel.anim.familia] ? tel.anim.familia : 'soco';
+      const def = FAMILIAS[fam];
+      const estilo = estiloDe(tel.elemento);
+      const telCheio = { ...tel, seq: 0, prazoMs: 0 } as Telegrafo;
+      const batidas = montarBatidas(telCheio, fam);
+      if (!batidas.length && tel.comando.tipo === 'tecnica') batidas.push({ indices: [], alvos: [ator] });
+      const alvoPrincipal = batidas.find((b) => b.alvos.length)?.alvos[0] ?? ator;
+      const no = tecnicaDe(tel.comando.no);
+      const grau = tel.grau ?? no?.grau ?? 1;
+      const apice = !!(tel.apice || tel.anim?.cutscene);
+      const inimigo = ator.lado === 'inimigos';
+      const estiloTxt = estiloForma(no);
+      const completa = !apice && batidas.length > 0 && (!!no?.numero || !!tel.anim?.cutin || grau >= 3);
+      const paraOnde = alvoPrincipal === ator ? frenteDe(ator) : alvoPrincipal.casa;
+      const chave = chaveComando(tel.comando);
+      antecipada = { chave };
+      acao = { ator };
+      marcador.visible = false;
+      // carga genérica imediata: câmera no rosto, pose de preparo, traços do elemento
+      cam.rosto(ator.corpo, paraOnde, completa || apice ? { dist: 1.6, baixo: true } : { dist: 2.1 });
+      tocar(ator.rig, apice ? 'conjurar' : def.preparo, completa || apice ? 0.7 : 1);
+      if (completa || apice) {
+        const pe = new THREE.Vector3(ator.rig.raiz.position.x, 0.02, ator.rig.raiz.position.z);
+        arena.escurecer(0.6);
+        pecas.tracos(pe, estilo.cor, { n: 8, raio: ator.raio * 2, alt: ator.rig.altura * 1.25, dur: 0.6 });
+        pecas.aura(() => ator.rig.raiz.position, estilo.cor, { raio: ator.raio * 1.5, alt: ator.rig.altura * 0.9, dur: 1.1, cor2: estilo.cor2 });
+        som(`fx/el-${tel.elemento}`, 0.35);
+        if (completa && tel.anim?.cutin) {
+          sobre.cutin({ cor: ator.cor, retrato: ator.retrato, inimigo });
+          som('fx/cutin', 0.8);
+        }
+      } else {
+        try {
+          ctx.ui.faixa(tel.nome, tel.elemento);
+        } catch (e) {
+          console.error(e);
+        }
+        som('fx/passo', 0.4);
+      }
+      if (completa) {
+        // título da forma sai já na antecipação (é o maior custo de espera percebida)
+        sobre.tituloForma({ kanji: tel.anim?.kanji ?? estilo.glifo, estilo: estiloTxt, nome: tel.nome, cor: estilo.cor, inimigo });
+        sobre.linhas(estilo.cor, 0.6);
+        som('fx/titulo-forma', 0.9);
+        marco('titulo');
+      }
+      marco('antecipado');
+      // recuo elegante: se o eco não chegar (comando recusado/perdido), a cena volta sozinha à formação
+      depois(2500, () => {
+        if (antecipada?.chave === chave) {
+          antecipada = null;
+          void finalizarAcao();
+        }
+      });
+    },
+
+    cancelarAntecipacao() {
+      // recusa do servidor (erro com o mesmo eco): recua a cena à formação na hora;
+      // o temporizador de `antecipar` fica só como rede de segurança para mensagem perdida
+      if (!antecipada) return;
+      antecipada = null;
+      void finalizarAcao();
     },
 
     async resultado(eventos, novo) {
