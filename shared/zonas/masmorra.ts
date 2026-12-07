@@ -10,8 +10,11 @@ const COLS = 4;
 const LINS = 3;
 const LOTE_L = 13;
 const LOTE_P = 11;
-const FRACOS = ['larva-de-hiruko', 'carnical', 'onryo'];
-const FORTES = ['acolito', 'oni-menor', 'kitsune-sombria', 'golem-de-selo'];
+// yokai da cripta: comuns nas salas da frente, elites no fundo, o Gashadokuro no estrado
+const FRACOS = ['oni-menor', 'nure-onna', 'tengu-caido', 'jorogumo'];
+const FORTES = ['oni-de-clava', 'onryo', 'tsuchigumo'];
+/** Chefe da cripta. */
+export const CHEFE_MASMORRA = 'gashadokuro';
 const ACHADOS = [
   'Ossos pequenos embrulhados em seda. Um selo de papel ainda morno.',
   'Um frasco de aura coagulada. Pulsa quando você chega perto.',
@@ -120,6 +123,8 @@ export function gerarMasmorra(semente: number): ZonaDef {
     } else if (!especial && s.l >= 7 && s.p >= 6 && rng() < 0.5) {
       t.ret(s.cx - 1, s.cz - 1, 2, 2, '~'); // poço
     }
+    // restos junto à parede (sem sorteio: não mexe na sequência do gerador)
+    if (s !== inicio) por('pedra', s.x0 + 0.9, z1 - 0.9, { escala: 0.9, rot: s.i * 1.3 });
     if (!especial && rng() < 0.45) por('cristal', x1 - 1.5, s.z0 + 1.5, { escala: 0.7 + rng() * 0.5 });
     if (!especial && s.viz.length === 1) {
       por('bau', s.cx + 0.5, s.z0 + 0.8, { texto: ACHADOS[baus++ % ACHADOS.length] });
@@ -131,6 +136,8 @@ export function gerarMasmorra(semente: number): ZonaDef {
   }
   por('portal', inicio.x0 + 1.5, inicio.z0 + 1.5, { destino: { ...VOLTA_FLORESTA } });
   por('placa', inicio.x0 + inicio.l - 1.5, inicio.z0 + 0.6, { texto: 'As tochas daqui não foram acesas por mãos vivas. Conte-as na ida. Conte de novo na volta.' });
+  // jizo de pedra atrás do estrado: quem selou a cripta deixou alguém de vigia
+  por('estatua', chefe.cx + 0.5, chefe.z0 + 1.1);
 
   const zona: ZonaDef = {
     id: `masmorra-${semente}`,
@@ -170,8 +177,8 @@ export function gerarMasmorra(semente: number): ZonaDef {
     }
   }
   inimigos.push({
-    id: `m${semente}-chefe`, def: 'satan-renascido', x: chefe.cx + 0.5, z: chefe.cz + 0.5,
-    grupo: ['satan-renascido', 'acolito', 'acolito'],
+    id: `m${semente}-chefe`, def: CHEFE_MASMORRA, x: chefe.cx + 0.5, z: chefe.cz + 0.5,
+    grupo: [CHEFE_MASMORRA, 'onryo', 'onryo'],
   });
   esquecerZona(zona);
   return zona;

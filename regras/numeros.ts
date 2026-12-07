@@ -52,13 +52,32 @@ export const N = {
 
   // ----- timing -----
   TIMING_PERFEITO: 1.25,
-  TIMING_BOM: 1.1,
+  TIMING_BOM: 1.0,
+  TIMING_FALHA: 0.8,
   APARAR_BOM: 0.5,
   ESQUIVAR_BOM: 0.7,
   APARO_LIMITE: 15,
   ESQUIVA_LIMITE: 8,
   ESQUIVA_ADIANTA: 10, // % de um turno
   CONTRA_ATAQUE_MULT: 1.5,
+
+  // ----- votos e choque -----
+  CT_VOTO: 30,
+  VOTO_MAX: 2,
+  /** força base do martelar por patente (IA); humano manda `forca` 0..1 */
+  CHOQUE_FORCA: { lacaio: 0.3, comum: 0.45, elite: 0.6, chefe: 0.75 } as Record<Patente, number>,
+  /** variação ±10% na força da IA */
+  CHOQUE_FORCA_VAR: 0.2,
+  /** teto do bônus do vencedor do Choque (margem relativa) */
+  CHOQUE_MARGEM_MAX: 0.5,
+  /** redução máxima do dano quando o alvo só resiste (martela sem técnica) */
+  CHOQUE_RESISTE: 0.5,
+  /** sem Choque: `forca` do ator rende até +15% de dano */
+  FORCA_SEM_CHOQUE: 0.15,
+  /** salto direto de estágio de forma (sem estar no N−1): custo × isto */
+  CUSTO_ESTAGIO: 1.5,
+  /** penalidade do Domínio Simples na disputa contra um Domínio verdadeiro */
+  DOMINIO_MENOR_PENAL: 30,
 
   // ----- quebra -----
   QUEBRA_FRAQUEZA: 10,
@@ -104,6 +123,7 @@ export const N = {
   IA_CURA_CHANCE: 0.85,
   IA_BUFF_CHANCE: 0.5,
   IA_BUFF_CHANCE_COM: 0.08,
+  IA_VOTO_CHANCE: 0.6,
   IA_FOCO_CHANCE: 0.65,
 
   // ----- ataque básico -----
@@ -116,10 +136,10 @@ export const N = {
  * É o botão principal da simulação (taxa de vitória e duração).
  */
 export const AJUSTE_PATENTE: Record<Patente, { hp: number; poder: number; quebra: number }> = {
-  lacaio: { hp: 0.7, poder: 2.9, quebra: 1 },
-  comum: { hp: 0.7, poder: 2.9, quebra: 1 },
-  elite: { hp: 0.8, poder: 1.6, quebra: 1 },
-  chefe: { hp: 0.45, poder: 1.3, quebra: 1 },
+  lacaio: { hp: 0.6, poder: 2.9, quebra: 1 },
+  comum: { hp: 0.5, poder: 2.9, quebra: 1 },
+  elite: { hp: 0.6, poder: 1.6, quebra: 1 },
+  chefe: { hp: 0.35, poder: 1.3, quebra: 1 },
 };
 
 /** Efeito numérico de cada condição. Campos ausentes = neutro. */

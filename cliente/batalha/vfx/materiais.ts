@@ -1,6 +1,7 @@
 // Materiais dos efeitos: shaders chapados de borda dura (2 tons + núcleo branco, recorte por discard, sem transparência suave),
 // cores chapadas em cache e texturas de canvas (glifos e círculo ritual).
 import * as THREE from 'three';
+import { descartarTinta } from './tinta';
 
 export type ModoFx = 'FAIXA' | 'RADIAL' | 'CHAMA' | 'GRADE';
 
@@ -25,6 +26,8 @@ uniform float uAfila;
 uniform float uAlt;
 uniform float uTempo;
 varying vec2 vUv;
+// traço de tinta na borda de toda peça (azul-noite quase preto, em linear)
+const vec3 TINTA = vec3(0.0035, 0.004, 0.0065);
 void main() {
   vec3 c = uCor;
 #ifdef FAIXA
@@ -36,7 +39,7 @@ void main() {
   float d = abs(vUv.x - 0.5);
   if (d > meia) discard;
   float q = d / max(meia, 0.0001);
-  c = q < uNucleo ? vec3(1.0) : (q < 0.72 ? uCor : uCor2);
+  c = q > 0.84 ? TINTA : (q < uNucleo ? vec3(1.0) : (q < 0.6 ? uCor : uCor2));
 #endif
 #ifdef RADIAL
   // disco/estrela/anel: borda serrilhada por uDentes, furo central por uFuro
@@ -47,7 +50,9 @@ void main() {
   float borda = 1.0 - uProf * dente;
   if (r > borda || r < uFuro * borda) discard;
   float q = r / borda;
-  c = q < uNucleo ? vec3(1.0) : (q < 0.7 ? uCor : uCor2);
+  // traço proporcional à espessura: num anel fino a tinta é só um fio de cada lado
+  float fx = (q - uFuro) / max(0.0001, 1.0 - uFuro);
+  c = (fx > 0.86 || (uFuro > 0.0 && fx < 0.14)) ? TINTA : (q < uNucleo ? vec3(1.0) : (q < 0.66 ? uCor : uCor2));
 #endif
 #ifdef CHAMA
   // casca de chama em cilindro aberto: topo em dentes que andam em passos (animação "em dois")
@@ -59,7 +64,7 @@ void main() {
   if (vUv.y > topo) discard;
   float q = vUv.y / max(topo, 0.0001);
   if (q > 0.3 && d2 > 0.8) discard;
-  c = q < uNucleo ? vec3(1.0) : (q < 0.6 ? uCor : uCor2);
+  c = q > 0.88 ? TINTA : (q < uNucleo ? vec3(1.0) : (q < 0.56 ? uCor : uCor2));
 #endif
 #ifdef GRADE
   // casca de domínio: treliça de faixas duras
@@ -221,4 +226,5 @@ export function descartarMateriaisFx(): void {
   chapados.clear();
   for (const t of texturas.values()) t.dispose();
   texturas.clear();
+  descartarTinta();
 }

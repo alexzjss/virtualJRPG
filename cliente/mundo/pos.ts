@@ -57,8 +57,11 @@ void main() {
   }
   vec3 cor = soma / peso;
   cor += texture2D(tBrilho, vUv).rgb * uBloom;
-  float v = smoothstep(0.42, 1.0, length((vUv - 0.5) * vec2(1.15, 1.3)) * 1.25);
-  cor = mix(cor, cor * vec3(0.3, 0.27, 0.45), v * uVinheta);
+  // vinheta de tinta azul-noite (sempre ligada) + sombras levemente puxadas para o índigo
+  float v = smoothstep(0.36, 1.0, length((vUv - 0.5) * vec2(1.15, 1.3)) * 1.25);
+  cor = mix(cor, cor * vec3(0.16, 0.16, 0.34), v * uVinheta);
+  float lum = dot(cor, vec3(0.3, 0.6, 0.1));
+  cor = mix(cor, cor * vec3(0.86, 0.9, 1.14), 1.0 - smoothstep(0.0, 0.35, lum));
   gl_FragColor = vec4(cor, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -92,7 +95,7 @@ export class PosProcesso {
     this.mFinal = mat(FRAG_FINAL, {
       tCor: { value: this.alvo.texture }, tProf: { value: this.alvo.depthTexture }, tBrilho: { value: this.brilhoA.texture },
       uPx: { value: new THREE.Vector2() }, uPerto: { value: 0.1 }, uLonge: { value: 100 }, uFoco: { value: 20 },
-      uRaio: { value: 6 }, uBloom: { value: 0.55 }, uVinheta: { value: 0.55 },
+      uRaio: { value: 6 }, uBloom: { value: 0.6 }, uVinheta: { value: 0.85 },
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mFinal);
     this.quad.frustumCulled = false;

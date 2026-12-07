@@ -1,11 +1,14 @@
-// Leque de tinta: comandos em pinceladas dispostas em arco, ancoradas ao personagem na tela.
-// Primeiro nível: Atacar, Técnicas, Defender, Passar, Fugir. "Técnicas" abre o segundo leque, agrupado por elemento.
-import type { EstadoBatalha, NoGrafo, OpcaoComando, TipoComando } from '../../shared/tipos';
+// Menu de comando em ARCO (Clair Obscur), ancorado ao ator na tela. O nome `leque` ficou do contrato.
+// Primeiro nível: entradas num arco, cada uma com a tecla num losango (J Atacar · K Técnicas · L Defender · I Votos ·
+// U Passar · O Fugir). Técnicas e Votos abrem uma coluna estreita agrupada por elemento; o cartão da técnica abre
+// para o lado oposto ao arco. Teclado e mouse completos: hover = foco, clique = confirmar, roda = rolar.
+import type { EstadoBatalha, NoGrafo, OpcaoComando } from '../../shared/tipos';
 import {
-  ICONE_ALVO, KANJI_ELEMENTO, NOME_ALVO, NOME_ELEMENTO, NOME_TIPO, type Teclado, classe, consultarTecnica, corElemento, div, ehBaixo,
-  ehCancelar, ehCima, ehConfirmar, ehDireita, ehEsquerda, el, limitar, paraRaiz,
+  KANJI_ELEMENTO, NOME_ALVO, NOME_ELEMENTO, NOME_SETOR, NOME_TIPO, SUAVE, type Teclado, classe, consultarTecnica, corElemento, criarDivisor,
+  criarTecla, div, ehBaixo, ehCancelar, ehCima, ehConfirmar, ehDireita, ehEsquerda, el, liberacaoExigida, limitar, nomeForma, paraRaiz, romano,
+  som,
 } from './base';
-import { descreverCusto, descreverNo } from './texto';
+import { descreverCusto, descreverMods, descreverNo, descreverRestricao } from './texto';
 
 export interface DadosLeque {
   ator: string;
@@ -18,313 +21,412 @@ export interface Leque {
   fechar(): void;
 }
 
-interface Item {
+type Sub = 'tecnicas' | 'votos';
+interface Entrada {
   rotulo: string;
+  /** letra do atalho (também o `code` KeyX) */
+  tecla: string;
   opcao?: OpcaoComando;
-  /** abre o segundo leque */
-  sub?: boolean;
+  sub?: Sub;
   usavel: boolean;
   motivo?: string;
-  tecla?: string;
+  nota?: string;
+  botao?: HTMLButtonElement;
+}
+interface Linha {
+  opcao: OpcaoComando;
   no?: NoGrafo;
-  elemento?: string;
-  /** primeiro item do seu grupo de elemento */
-  cabeca?: boolean;
+  elemento: string;
   botao?: HTMLButtonElement;
 }
 
-const BASE: { tipo: TipoComando; rotulo: string }[] = [
-  { tipo: 'atacar', rotulo: 'Atacar' },
-  { tipo: 'tecnica', rotulo: 'Técnicas' },
-  { tipo: 'defender', rotulo: 'Defender' },
-  { tipo: 'passar', rotulo: 'Passar' },
-  { tipo: 'fugir', rotulo: 'Fugir' },
-];
+const RAIO = 172;
+const SVG = 'http://www.w3.org/2000/svg';
 
 export function criarLeque(raiz: HTMLElement, teclado: Teclado): Leque {
-  const cont = div('vj-leque escondido');
-  const arco = div('vj-lq-arco');
-  const cartao = div('vj-lq-cartao escondido');
-  const dica = div('vj-lq-dica');
-  cont.append(arco, cartao, dica);
+  const cont = div('vj-arco escondido');
+  const linhaArco = document.createElementNS(SVG, 'svg');
+  linhaArco.setAttribute('class', 'vj-arco-linha');
+  const itens = div('vj-arco-itens');
+  const lista = div('vj-lista escondido');
+  const listaCab = div('vj-lista-cab');
+  const listaRolo = div('vj-lista-rolo');
+  lista.append(listaCab, listaRolo);
+  const cartao = div('vj-tec escondido');
+  const dica = div('vj-arco-dica');
+  cont.append(linhaArco, itens, lista, cartao, dica);
   raiz.append(cont);
 
   let resolver: ((o: OpcaoComando | null) => void) | null = null;
   let dados: DadosLeque | null = null;
-  let nivel: 'base' | 'tecnicas' = 'base';
-  let itens: Item[] = [];
-  let itensBase: Item[] = [];
-  let itensTec: Item[] = [];
+  let entradas: Entrada[] = [];
+  let linhas: Linha[] = [];
+  let sub: Sub | null = null;
   let sel = 0;
-  let selBase = 0;
+  let selLinha = 0;
   let esq = false;
   let quadro = 0;
   let ancora = { x: 0, y: 0 };
   let soltarTeclas: (() => void) | null = null;
-  let rodaAcum = 0;
-  let rodaTempo = 0;
 
-  function montarItens(d: DadosLeque): void {
+  // ---------- montagem ----------
+  function montar(d: DadosLeque): void {
     const tecnicas = d.opcoes.filter((o) => o.tipo === 'tecnica');
-    itensBase = BASE.map((b, i) => {
-      if (b.tipo === 'tecnica') {
-        const alguma = tecnicas.some((t) => t.usavel);
-        return {
-          rotulo: b.rotulo,
-          sub: true,
-          usavel: tecnicas.length > 0,
-          motivo: tecnicas.length === 0 ? 'Nenhuma técnica conhecida' : alguma ? undefined : 'Nenhuma técnica disponível agora',
-          tecla: `${i + 1}`,
-        };
-      }
-      const op = d.opcoes.find((o) => o.tipo === b.tipo);
+    const ehVoto = (o: OpcaoComando): boolean => consultarTecnica(o.no)?.tipo === 'voto';
+    const votos = tecnicas.filter(ehVoto);
+    const comuns = tecnicas.filter((o) => !ehVoto(o));
+    const basica = (tipo: OpcaoComando['tipo'], rotulo: string, tecla: string): Entrada => {
+      const op = d.opcoes.find((o) => o.tipo === tipo);
+      return { rotulo, tecla, opcao: op, usavel: !!op && op.usavel, motivo: op ? op.motivo : 'Indisponível' };
+    };
+    const grupo = (rotulo: string, tecla: string, qual: Sub, l: OpcaoComando[], vazio: string): Entrada => {
+      const n = l.filter((t) => t.usavel).length;
       return {
-        rotulo: b.rotulo,
-        opcao: op,
-        usavel: !!op && op.usavel,
-        motivo: op ? op.motivo : 'Indisponível',
-        tecla: `${i + 1}`,
+        rotulo, tecla, sub: qual, usavel: l.length > 0, nota: l.length ? `${n}/${l.length}` : undefined,
+        motivo: l.length === 0 ? vazio : n === 0 ? 'Nada disponível agora' : undefined,
       };
-    });
-    // agrupa por elemento, na ordem em que os elementos aparecem
-    const grupos = new Map<string, Item[]>();
-    for (const op of tecnicas) {
+    };
+    entradas = [
+      basica('atacar', 'Atacar', 'J'),
+      grupo('Técnicas', 'K', 'tecnicas', comuns, 'Nenhuma técnica conhecida'),
+      basica('defender', 'Defender', 'L'),
+    ];
+    if (votos.length) entradas.push(grupo('Votos', 'I', 'votos', votos, 'Nenhum Voto conhecido'));
+    entradas.push(basica('passar', 'Passar', 'U'), basica('fugir', 'Fugir', 'O'));
+  }
+
+  function linhasDe(qual: Sub): Linha[] {
+    if (!dados) return [];
+    const grupos = new Map<string, Linha[]>();
+    for (const op of dados.opcoes) {
+      if (op.tipo !== 'tecnica') continue;
       const no = consultarTecnica(op.no);
+      if ((no?.tipo === 'voto') !== (qual === 'votos')) continue;
       const elemento = no?.elemento ?? 'fis';
       const g = grupos.get(elemento) ?? [];
-      g.push({ rotulo: op.nome, opcao: op, usavel: op.usavel, motivo: op.motivo, no, elemento });
+      g.push({ opcao: op, no, elemento });
       grupos.set(elemento, g);
     }
-    itensTec = [];
-    for (const g of grupos.values()) {
-      g[0].cabeca = true;
-      itensTec.push(...g);
-    }
+    // dentro do elemento: formas numeradas primeiro e em ordem, depois por grau
+    const ordem = (l: Linha): number => (l.no?.numero ? l.no.numero : 100 + (l.no?.grau ?? 0) * 10);
+    return [...grupos.values()].flatMap((g) => g.sort((a, b) => ordem(a) - ordem(b)));
   }
 
-  function criarBotao(it: Item, i: number): HTMLButtonElement {
-    const b = el('button', 'vj-traco');
-    b.type = 'button';
-    b.style.setProperty('--i', `${i}`);
-    b.append(el('span', 'vj-tinta'), el('span', 'vj-ouro'));
-    if (it.tecla) b.append(el('kbd', '', it.tecla));
-    if (it.elemento) {
-      b.style.setProperty('--cor', corElemento(it.elemento));
-      b.append(el('span', 'vj-lq-el', KANJI_ELEMENTO[it.elemento as keyof typeof KANJI_ELEMENTO] ?? '技'));
-    }
-    b.append(el('b', '', it.rotulo));
-    const custo = descreverCusto(it.opcao?.custo);
-    if (custo) b.append(el('small', '', custo));
-    if (it.opcao && nivel === 'tecnicas') {
-      const alvo = el('i', 'vj-lq-alvo', ICONE_ALVO[it.opcao.alvo] ?? '');
-      alvo.title = `Alvo: ${NOME_ALVO[it.opcao.alvo] ?? it.opcao.alvo}`;
-      b.append(alvo);
-    }
-    if (it.sub) b.append(el('i', 'vj-lq-seta', '›'));
-    if (it.cabeca && it.elemento) {
-      b.append(el('span', 'vj-lq-grupo', NOME_ELEMENTO[it.elemento as keyof typeof NOME_ELEMENTO] ?? it.elemento));
-    }
-    classe(b, 'apagado', !it.usavel);
-    if (it.motivo) b.title = it.motivo;
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      sel = i;
-      posicionar();
-      confirmar();
+  // ---------- arco ----------
+  const angulo = (i: number): number => {
+    const n = entradas.length;
+    const passo = n > 5 ? 21 : 24;
+    return ((i - (n - 1) / 2) * passo * Math.PI) / 180;
+  };
+
+  function desenharArco(): void {
+    const n = entradas.length;
+    const a0 = angulo(0) - 0.16;
+    const a1 = angulo(n - 1) + 0.16;
+    const p = (a: number, r = RAIO) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
+    linhaArco.setAttribute('viewBox', `${-RAIO - 20} ${-RAIO - 20} ${RAIO * 2 + 40} ${RAIO * 2 + 40}`);
+    const losango = (a: number): string => {
+      const x = RAIO * Math.cos(a);
+      const y = RAIO * Math.sin(a);
+      return `<rect x="${(x - 3).toFixed(1)}" y="${(y - 3).toFixed(1)}" width="6" height="6" transform="rotate(45 ${x.toFixed(1)} ${y.toFixed(1)})"/>`;
+    };
+    linhaArco.innerHTML =
+      `<path class="fora" d="M ${p(a0)} A ${RAIO} ${RAIO} 0 0 1 ${p(a1)}"/>` +
+      `<path class="dentro" d="M ${p(a0 + 0.05, RAIO - 7)} A ${RAIO - 7} ${RAIO - 7} 0 0 1 ${p(a1 - 0.05, RAIO - 7)}"/>` +
+      losango(a0) + losango(a1);
+
+    itens.replaceChildren();
+    entradas.forEach((e, i) => {
+      const b = el('button', 'vj-arco-item');
+      b.type = 'button';
+      b.append(criarTecla(e.tecla), el('b', '', e.rotulo));
+      if (e.nota) b.append(el('small', '', e.nota));
+      if (e.sub) b.append(el('i', 'vj-arco-seta', '›'));
+      classe(b, 'apagado', !e.usavel);
+      if (e.motivo) b.title = e.motivo;
+      b.style.setProperty('--i', `${i}`);
+      b.addEventListener('pointerenter', () => {
+        if (!sub && sel !== i) {
+          sel = i;
+          som('fx/ui-foco', 0.5);
+          atualizar();
+        }
+      });
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (sub) fecharSub(false);
+        sel = i;
+        atualizar();
+        confirmar();
+      });
+      b.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        voltar();
+      });
+      e.botao = b;
+      itens.append(b);
+      b.animate(
+        { opacity: [0, 1], translate: [`${esq ? 26 : -26}px 0`, '0 0'] },
+        { duration: 180, delay: i * 28, easing: SUAVE, fill: 'backwards' },
+      );
     });
-    b.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      voltar();
-    });
-    it.botao = b;
-    return b;
+    atualizar();
   }
 
-  function desenhar(): void {
-    itens = nivel === 'base' ? itensBase : itensTec;
-    classe(cont, 'tecnicas', nivel === 'tecnicas');
-    arco.replaceChildren(...itens.map((it, i) => criarBotao(it, i)));
-    posicionar(true);
-  }
-
-  /** distância (com volta) do item i até o selecionado */
-  function desvio(i: number): number {
-    const n = itens.length;
-    let k = i - sel;
-    if (n >= 9) {
-      if (k > n / 2) k -= n;
-      if (k < -n / 2) k += n;
-    }
-    return k;
-  }
-
-  function posicionar(abrindo = false): void {
-    const tec = nivel === 'tecnicas';
-    const R = tec ? 560 : 250;
-    const passo = tec ? 4.6 : 14;
-    const visiveis = tec ? 4 : 9;
-    const folga = tec ? 64 : 70;
+  function atualizar(): void {
     const lado = esq ? -1 : 1;
-    itens.forEach((it, i) => {
-      const b = it.botao;
+    entradas.forEach((e, i) => {
+      const b = e.botao;
       if (!b) return;
-      const k = desvio(i);
-      const a = (k * passo * Math.PI) / 180;
-      const x = lado * (folga + R * (Math.cos(a) - 1) * (tec ? 1 : 1.4));
-      const y = R * Math.sin(a);
-      const rot = lado * k * passo * (tec ? 0.35 : 0.55);
-      const fora = Math.abs(k) > visiveis;
-      const escala = k === 0 ? 1 : tec ? 0.9 : 0.92;
-      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${esq ? '-100%' : '0'}, -50%) rotate(${rot.toFixed(2)}deg) scale(${escala})`;
-      b.style.opacity = fora ? '0' : `${it.usavel ? 1 - Math.min(0.45, Math.abs(k) * (tec ? 0.11 : 0.04)) : 0.5}`;
-      b.style.pointerEvents = fora ? 'none' : '';
-      b.style.zIndex = `${100 - Math.abs(k)}`;
-      classe(b, 'sel', k === 0);
-      b.tabIndex = k === 0 ? 0 : -1;
-      if (abrindo) {
-        b.classList.remove('vj-pinta');
-        b.style.setProperty('--i', `${Math.abs(k)}`);
-        void b.offsetWidth;
-        b.classList.add('vj-pinta');
-      }
+      const a = angulo(i);
+      const foco = i === sel;
+      const x = lado * RAIO * Math.cos(a);
+      const y = RAIO * Math.sin(a);
+      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${esq ? 'calc(-100% + 24px)' : '-24px'}, -50%) scale(${foco ? 1.14 : 0.94})`;
+      classe(b, 'sel', foco);
+      b.tabIndex = foco ? 0 : -1;
     });
-    atualizarCartao();
+    const e = entradas[sel];
+    dica.replaceChildren();
+    const it = sub ? linhas[selLinha] : undefined;
+    const motivo = sub ? (it && !it.opcao.usavel ? it.opcao.motivo ?? 'Indisponível' : '') : e && !e.usavel ? e.motivo ?? 'Indisponível' : '';
+    if (motivo) dica.append(el('b', 'vj-arco-motivo', motivo));
+    dica.append(el('span', '', sub ? 'W S escolher · A D elemento · J usar · Esc voltar' : 'W S escolher · tecla do losango = direto · Esc cancelar'));
   }
 
-  function atualizarCartao(): void {
-    const it = itens[sel];
-    const tec = nivel === 'tecnicas';
-    classe(cartao, 'escondido', !tec || !it);
-    const teclas = tec ? 'W/S girar · A/D elemento · Enter usar · Esc voltar' : 'W/S girar · 1–5 direto · Enter confirmar · Esc cancelar';
-    dica.replaceChildren();
-    if (it && !it.usavel && it.motivo) dica.append(el('b', 'vj-lq-motivo', it.motivo));
-    dica.append(el('span', '', teclas));
-    if (!tec || !it) return;
+  // ---------- coluna de técnicas ----------
+  function abrirSub(qual: Sub): void {
+    linhas = linhasDe(qual);
+    if (linhas.length === 0) return recusar();
+    sub = qual;
+    classe(cont, 'sub', true);
+    lista.classList.remove('escondido');
+    listaCab.replaceChildren(el('b', '', qual === 'votos' ? 'Votos' : 'Técnicas'), el('small', '', qual === 'votos' ? 'jurados até o fim da batalha' : `${linhas.length} conhecidas`));
+    listaRolo.replaceChildren();
+    let anterior = '';
+    linhas.forEach((l, i) => {
+      if (l.elemento !== anterior) {
+        anterior = l.elemento;
+        const g = div('vj-lista-grupo');
+        g.style.setProperty('--cor', corElemento(l.elemento));
+        g.append(el('i', '', (KANJI_ELEMENTO as Record<string, string>)[l.elemento] ?? '技'), el('span', '', (NOME_ELEMENTO as Record<string, string>)[l.elemento] ?? l.elemento));
+        listaRolo.append(g);
+      }
+      const b = el('button', 'vj-lista-item');
+      b.type = 'button';
+      b.style.setProperty('--cor', corElemento(l.elemento));
+      const marca = el('i', 'vj-lista-marca', l.no?.numero ? romano(l.no.numero) : l.no?.tipo === 'voto' ? '誓' : l.no?.limite ? '極' : '');
+      classe(marca, 'forma', !!l.no?.numero);
+      b.append(marca, el('b', '', l.opcao.nome));
+      const custo = descreverCusto(l.opcao.custo);
+      b.append(el('small', '', custo || (l.no?.limite ? 'Limite' : '—')));
+      classe(b, 'apagado', !l.opcao.usavel);
+      if (l.opcao.motivo) b.title = l.opcao.motivo;
+      b.addEventListener('pointermove', () => {
+        if (selLinha !== i) {
+          selLinha = i;
+          som('fx/ui-foco', 0.5);
+          marcarLinha(false);
+        }
+      });
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        selLinha = i;
+        marcarLinha(false);
+        confirmar();
+      });
+      b.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        voltar();
+      });
+      l.botao = b;
+      listaRolo.append(b);
+    });
+    const primeira = linhas.findIndex((l) => l.opcao.usavel);
+    selLinha = primeira >= 0 ? primeira : 0;
+    lista.animate({ opacity: [0, 1], translate: [`${esq ? 18 : -18}px 0`, '0 0'] }, { duration: 160, easing: SUAVE });
+    marcarLinha(true);
+  }
+
+  function fecharSub(comSom = true): void {
+    sub = null;
+    classe(cont, 'sub', false);
+    lista.classList.add('escondido');
+    cartao.classList.add('escondido');
+    if (comSom) som('fx/ui-voltar', 0.5);
+    atualizar();
+  }
+
+  function marcarLinha(rolar: boolean): void {
+    linhas.forEach((l, i) => l.botao && classe(l.botao, 'sel', i === selLinha));
+    const b = linhas[selLinha]?.botao;
+    if (b && rolar) {
+      // mantém o item à vista sem mexer no layout de fora
+      const topo = b.offsetTop - 34;
+      const base = b.offsetTop + b.offsetHeight + 10;
+      if (topo < listaRolo.scrollTop) listaRolo.scrollTop = topo;
+      else if (base > listaRolo.scrollTop + listaRolo.clientHeight) listaRolo.scrollTop = base - listaRolo.clientHeight;
+    }
+    desenharCartao();
+    atualizar();
+  }
+
+  // ---------- cartão da técnica ----------
+  function desenharCartao(): void {
+    const l = linhas[selLinha];
+    classe(cartao, 'escondido', !sub || !l);
+    if (!sub || !l) return;
+    const no = l.no;
     cartao.replaceChildren();
-    const no = it.no;
-    const cor = corElemento(it.elemento ?? 'fis');
-    cartao.style.setProperty('--cor', cor);
-    const topo = div('vj-lq-c-topo');
-    topo.append(el('span', 'vj-lq-c-kanji', no?.anim?.kanji ?? KANJI_ELEMENTO[(it.elemento ?? 'fis') as keyof typeof KANJI_ELEMENTO] ?? '技'));
-    const tit = div();
-    tit.append(el('b', '', it.rotulo));
-    const sub = [NOME_ELEMENTO[(it.elemento ?? 'fis') as keyof typeof NOME_ELEMENTO] ?? it.elemento ?? ''];
-    if (no) sub.push(NOME_TIPO[no.tipo] ?? no.tipo, `grau ${no.grau}`);
-    tit.append(el('small', '', sub.join(' · ')));
+    cartao.style.setProperty('--cor', corElemento(l.elemento));
+    const topo = div('vj-tec-topo');
+    topo.append(el('span', 'vj-tec-kanji', no?.anim?.kanji ?? (KANJI_ELEMENTO as Record<string, string>)[l.elemento] ?? '技'));
+    const tit = div('vj-tec-tit');
+    if (no?.numero) tit.append(el('em', '', `Estilo de ${NOME_SETOR[no.setor] ?? no.setor} · ${nomeForma(no.numero)}`));
+    tit.append(el('b', '', l.opcao.nome));
+    const subt = [(NOME_ELEMENTO as Record<string, string>)[l.elemento] ?? l.elemento];
+    if (no) subt.push(NOME_TIPO[no.tipo] ?? no.tipo);
+    const s = el('small', '', subt.join(' · '));
+    if (no) s.append(el('i', 'vj-grau', `${'◆'.repeat(no.grau)}${'◇'.repeat(Math.max(0, 6 - no.grau))}`));
+    tit.append(s);
     topo.append(tit);
     cartao.append(topo);
-    if (no?.desc) cartao.append(el('p', 'vj-lq-c-desc', no.desc));
-    const linhas = no ? descreverNo(no) : [];
+
+    const selos = div('vj-tec-selos');
+    const selo = (t: string, cls = ''): void => {
+      selos.append(el('span', cls, t));
+    };
+    if (no?.forma?.estagio) selo(`Estágio ${romano(no.forma.estagio)}`, 'ouro');
+    if (no?.limite) selo('Ápice de Limite', 'ouro');
+    if (no?.choque) selo('Choque');
+    if (no?.dupla) selo(no.dupla.parceiro2 ? 'Tripla' : 'Dupla');
+    if (no?.carga) selo(`Carga ${no.carga}`);
+    const tranca = liberacaoExigida(no?.id);
+    if (tranca) selo(`封 Linha de ${NOME_SETOR[tranca] ?? tranca}`, 'selo');
+    if (selos.children.length) cartao.append(selos);
+
+    if (no?.desc) cartao.append(el('p', 'vj-tec-desc', no.desc));
+    cartao.append(criarDivisor());
+
+    const linhasTxt = no ? descreverNo(no).filter((t) => !/^(Voto até|Restrição:|Linha selada|\S+ Forma do Estilo)/.test(t)) : [];
     if (!no) {
-      const custo = descreverCusto(it.opcao?.custo);
-      if (custo) linhas.push(`Custo: ${custo}`);
-      if (it.opcao) linhas.push(`Alvo: ${NOME_ALVO[it.opcao.alvo] ?? it.opcao.alvo}`);
+      const custo = descreverCusto(l.opcao.custo);
+      if (custo) linhasTxt.push(`Custo: ${custo}`);
+      linhasTxt.push(`Alvo: ${NOME_ALVO[l.opcao.alvo] ?? l.opcao.alvo}`);
     }
-    if (linhas.length) {
+    if (linhasTxt.length) {
       const ul = el('ul');
-      for (const l of linhas.slice(0, 8)) ul.append(el('li', '', l));
+      for (const t of linhasTxt.slice(0, 9)) ul.append(el('li', '', t));
       cartao.append(ul);
     }
-    if (!it.usavel) cartao.append(el('p', 'vj-lq-c-motivo', it.motivo ?? 'Indisponível'));
-  }
-
-  function girar(passos: number): void {
-    const n = itens.length;
-    if (n === 0) return;
-    sel = (((sel + passos) % n) + n) % n;
-    posicionar();
-  }
-
-  function pularGrupo(dir: number): void {
-    const n = itens.length;
-    if (n === 0) return;
-    if (dir > 0) {
-      for (let k = 1; k <= n; k++) {
-        const i = (sel + k) % n;
-        if (itens[i].cabeca) {
-          sel = i;
-          break;
-        }
-      }
-    } else {
-      // volta para a cabeça do grupo atual; se já está nela, para a do grupo anterior
-      for (let k = itens[sel].cabeca ? 1 : 0; k <= n; k++) {
-        const i = (((sel - k) % n) + n) % n;
-        if (itens[i].cabeca) {
-          sel = i;
-          break;
-        }
-      }
+    if (no?.voto) {
+      const v = div('vj-tec-voto');
+      const mods = descreverMods(no.voto.mods);
+      v.append(el('small', '', 'Juramento'), el('b', '', mods || 'Sem bônus direto'));
+      v.append(el('small', 'preco', 'Restrição'), el('b', 'preco', descreverRestricao(no.voto.restricao)));
+      cartao.append(v);
     }
-    posicionar();
+    if (!l.opcao.usavel) cartao.append(el('p', 'vj-tec-motivo', l.opcao.motivo ?? 'Indisponível'));
   }
 
-  function recusar(it: Item): void {
-    it.botao?.animate(
-      { translate: ['0 0', '-7px 0', '7px 0', '-4px 0', '0 0'] },
-      { duration: 180, easing: 'ease-out' },
-    );
-    atualizarCartao();
+  // ---------- ações ----------
+  function recusar(): void {
+    som('fx/ui-erro', 0.6);
+    const b = sub ? linhas[selLinha]?.botao : entradas[sel]?.botao;
+    b?.animate({ translate: ['0 0', '-6px 0', '6px 0', '-3px 0', '0 0'] }, { duration: 180, easing: 'ease-out' });
+    atualizar();
   }
 
   function confirmar(): void {
-    const it = itens[sel];
-    if (!it || !resolver) return;
-    if (it.sub) {
-      if (itensTec.length === 0) return recusar(it);
-      selBase = sel;
-      nivel = 'tecnicas';
-      const primeira = itensTec.findIndex((t) => t.usavel);
-      sel = primeira >= 0 ? primeira : 0;
-      desenhar();
-      return;
+    if (!resolver) return;
+    if (sub) {
+      const l = linhas[selLinha];
+      if (!l || !l.opcao.usavel) return recusar();
+      som('fx/ui-ok', 0.7);
+      return encerrar(l.opcao);
     }
-    if (!it.usavel || !it.opcao) return recusar(it);
-    encerrar(it.opcao);
+    const e = entradas[sel];
+    if (!e) return;
+    if (e.sub) {
+      if (!e.usavel) return recusar();
+      som('fx/ui-ok', 0.5);
+      return abrirSub(e.sub);
+    }
+    if (!e.usavel || !e.opcao) return recusar();
+    som('fx/ui-ok', 0.7);
+    encerrar(e.opcao);
   }
 
   function voltar(): void {
-    if (nivel === 'tecnicas') {
-      nivel = 'base';
-      sel = selBase;
-      desenhar();
-    } else {
+    if (sub) fecharSub();
+    else {
+      som('fx/ui-voltar', 0.5);
       encerrar(null);
     }
   }
 
-  function aoTecla(e: KeyboardEvent): boolean {
-    if (!resolver) return false;
-    if (ehCima(e)) girar(-1);
-    else if (ehBaixo(e)) girar(1);
-    else if (ehEsquerda(e) || ehDireita(e)) {
-      if (nivel === 'tecnicas') pularGrupo(ehDireita(e) !== esq ? 1 : -1);
-      else if (ehDireita(e) !== esq && itens[sel]?.sub && !e.repeat) confirmar();
-    } else if (ehConfirmar(e)) {
-      if (!e.repeat) confirmar();
-    } else if (ehCancelar(e)) {
-      if (!e.repeat) voltar();
-    } else if (nivel === 'base' && /^(Digit|Numpad)[1-5]$/.test(e.code)) {
-      if (!e.repeat) {
-        sel = Number(e.code.slice(-1)) - 1;
-        posicionar();
-        confirmar();
-      }
-    } else return false;
-    return true;
-  }
-
-  function aoRoda(e: WheelEvent): void {
-    if (!resolver) return;
-    rodaAcum += e.deltaY;
-    const agora = performance.now();
-    if (Math.abs(rodaAcum) >= 40 && agora - rodaTempo > 70) {
-      girar(rodaAcum > 0 ? 1 : -1);
-      rodaAcum = 0;
-      rodaTempo = agora;
+  function mover(passo: number): void {
+    if (sub) {
+      const n = linhas.length;
+      selLinha = (((selLinha + passo) % n) + n) % n;
+      som('fx/ui-foco', 0.5);
+      marcarLinha(true);
+    } else {
+      const n = entradas.length;
+      sel = (((sel + passo) % n) + n) % n;
+      som('fx/ui-foco', 0.5);
+      atualizar();
     }
   }
 
+  function pularGrupo(dir: number): void {
+    const n = linhas.length;
+    const cabeca = (i: number): boolean => i === 0 || linhas[i].elemento !== linhas[i - 1].elemento;
+    for (let k = dir > 0 || cabeca(selLinha) ? 1 : 0; k <= n; k++) {
+      const i = (((selLinha + dir * k) % n) + n) % n;
+      if (cabeca(i)) {
+        selLinha = i;
+        break;
+      }
+    }
+    som('fx/ui-foco', 0.5);
+    marcarLinha(true);
+  }
+
+  function aoTecla(e: KeyboardEvent): boolean {
+    if (!resolver) return false;
+    if (ehCima(e)) mover(-1);
+    else if (ehBaixo(e)) mover(1);
+    else if (ehConfirmar(e)) {
+      if (!e.repeat) confirmar();
+    } else if (ehCancelar(e)) {
+      if (!e.repeat) voltar();
+    } else if (sub) {
+      if (ehEsquerda(e) || ehDireita(e)) {
+        // a tecla que aponta de volta para o ator fecha a coluna quando já está no primeiro grupo
+        pularGrupo(ehDireita(e) !== esq ? 1 : -1);
+      } else if (e.code === 'KeyJ') {
+        if (!e.repeat) confirmar();
+      } else if (e.code === 'KeyK' || e.code === 'KeyI') {
+        if (!e.repeat) voltar();
+      } else return /^Key[LUO]$/.test(e.code); // segura as outras teclas do arco: a cena não as vê
+    } else if (ehEsquerda(e) || ehDireita(e)) {
+      if (ehDireita(e) !== esq && entradas[sel]?.sub && !e.repeat) confirmar();
+    } else {
+      const m = /^Key([A-Z])$/.exec(e.code);
+      const digito = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+      const i = m ? entradas.findIndex((x) => x.tecla === m[1]) : digito ? Number(digito[1]) - 1 : -1;
+      if (i < 0 || i >= entradas.length) return false;
+      if (!e.repeat) {
+        sel = i;
+        atualizar();
+        confirmar();
+      }
+    }
+    return true;
+  }
+
+  // ---------- posição ----------
   function seguir(): void {
     if (!dados) return;
     try {
@@ -335,16 +437,26 @@ export function criarLeque(raiz: HTMLElement, teclado: Teclado): Leque {
     }
     const l = raiz.clientWidth;
     const a = raiz.clientHeight;
-    const x = limitar(ancora.x, esq ? 330 : 20, esq ? l - 20 : Math.max(20, l - 330));
-    const y = limitar(ancora.y, 230, Math.max(230, a - 290));
+    const fora = RAIO + 190;
+    const x = limitar(ancora.x, esq ? fora : 110, esq ? l - 40 : Math.max(110, l - fora));
+    // fica acima da faixa do grupo (cartões no rodapé)
+    const y = limitar(ancora.y, RAIO + 30, Math.max(RAIO + 30, a - RAIO - 190));
     cont.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    // o cartão fica do lado de fora do leque; sem espaço passa para o outro lado da âncora, sempre dentro da tela
-    if (nivel === 'tecnicas') {
-      const fora = esq ? -470 - 300 : 470;
-      const oposto = esq ? 40 : -340;
-      const cabe = esq ? x + fora > 8 : x + fora + 300 < l - 8;
-      const cx = limitar(x + (cabe ? fora : oposto), 8, Math.max(8, l - 308));
-      const cy = limitar(y - 150, 8, Math.max(8, a - cartao.offsetHeight - 8));
+    if (sub) {
+      const lado = esq ? -1 : 1;
+      const larguraLista = 310;
+      const larguraCartao = 340;
+      // coluna do lado do arco
+      const lx = esq ? -(RAIO + 46) - larguraLista : RAIO + 46;
+      lista.style.left = `${limitar(x + lx, 8, Math.max(8, l - larguraLista - 8)) - x}px`;
+      const alturaLista = lista.offsetHeight;
+      lista.style.top = `${limitar(y - alturaLista / 2, 70, Math.max(70, a - alturaLista - 40)) - y}px`;
+      // cartão do lado oposto; sem espaço, vai para depois da coluna
+      const oposto = x - lado * 96 - (esq ? 0 : larguraCartao);
+      const cabe = esq ? oposto + larguraCartao < l - 12 : oposto > 96;
+      const depois = x + lx + (esq ? -larguraCartao - 14 : larguraLista + 14);
+      const cx = limitar(cabe ? oposto : depois, 12, Math.max(12, l - larguraCartao - 12));
+      const cy = limitar(y - cartao.offsetHeight / 2, 70, Math.max(70, a - cartao.offsetHeight - 30));
       cartao.style.left = `${(cx - x).toFixed(1)}px`;
       cartao.style.top = `${(cy - y).toFixed(1)}px`;
     }
@@ -355,12 +467,16 @@ export function criarLeque(raiz: HTMLElement, teclado: Teclado): Leque {
     const r = resolver;
     resolver = null;
     dados = null;
+    sub = null;
     cancelAnimationFrame(quadro);
     soltarTeclas?.();
     soltarTeclas = null;
-    window.removeEventListener('wheel', aoRoda);
     cont.classList.add('escondido');
-    arco.replaceChildren();
+    cont.classList.remove('sub');
+    lista.classList.add('escondido');
+    cartao.classList.add('escondido');
+    itens.replaceChildren();
+    listaRolo.replaceChildren();
     r?.(o);
   }
 
@@ -368,26 +484,22 @@ export function criarLeque(raiz: HTMLElement, teclado: Teclado): Leque {
     abrir(d) {
       encerrar(null);
       dados = d;
-      nivel = 'base';
-      montarItens(d);
-      const primeira = itensBase.findIndex((i) => i.usavel);
+      montar(d);
+      const primeira = entradas.findIndex((i) => i.usavel);
       sel = primeira >= 0 ? primeira : 0;
-      selBase = sel;
       try {
         const p = d.ancoraTela();
         ancora = paraRaiz(raiz, p.x, p.y);
       } catch {
         ancora = { x: raiz.clientWidth * 0.3, y: raiz.clientHeight * 0.5 };
       }
-      esq = ancora.x > raiz.clientWidth * 0.62;
+      esq = ancora.x > raiz.clientWidth * 0.6;
       classe(cont, 'esq', esq);
       cont.classList.remove('escondido');
       const ator = d.estado.combatentes.find((c) => c.id === d.ator);
-      cont.style.setProperty('--cor-ator', ator?.visual.cor ?? '#c9a56a');
-      desenhar();
+      cont.style.setProperty('--cor-ator', ator?.visual.cor ?? '#c8a45a');
+      desenharArco();
       soltarTeclas = teclado.registrar(50, aoTecla);
-      window.addEventListener('wheel', aoRoda, { passive: true });
-      rodaAcum = 0;
       cancelAnimationFrame(quadro);
       seguir();
       return new Promise<OpcaoComando | null>((resolve) => {
@@ -399,4 +511,3 @@ export function criarLeque(raiz: HTMLElement, teclado: Teclado): Leque {
     },
   };
 }
-

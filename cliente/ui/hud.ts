@@ -1,10 +1,12 @@
-// HUD de batalha (fila CTB, cartões do grupo, inimigos com Quebra, Domínio) e HUD de exploração.
+// HUD de batalha (fila de turnos em coluna, grupo, inimigos com Quebra, Votos ativos, Domínio) e HUD de exploração.
+// Estilo Clair Obscur: filetes finos, losangos, serifada em caixa alta; a cena fica com o centro da tela.
 // Tudo atualiza por diferença: os elementos são criados uma vez por combatente e só os valores mudam.
 import type { Combatente, CondAtiva, EstadoBatalha, Ficha } from '../../shared/tipos';
 import {
-  KANJI_ELEMENTO, NOME_COND, NOME_ELEMENTO, SIGLA_COND, classe, condBonus, consultarTecnica, corElemento, criarRetrato,
-  derivarFicha, div, el, limitar, texto,
+  KANJI_ELEMENTO, NOME_COND, NOME_ELEMENTO, SIGLA_COND, SUAVE, classe, condBonus, consultarTecnica, corElemento, criarRetrato,
+  criarTecla, derivarFicha, div, el, limitar, texto,
 } from './base';
+import { descreverMods, descreverRestricao } from './texto';
 
 // ---------- barra com rastro de dano ----------
 interface Barra { el: HTMLDivElement; definir(v: number, max: number): void }
@@ -61,6 +63,19 @@ function preencherSelos(alvo: HTMLElement, c: Combatente): void {
   for (const x of c.conds) alvo.append(criarSelo(x));
 }
 
+// ---------- Votos ativos ----------
+function preencherVotos(alvo: HTMLElement, c: Combatente): void {
+  alvo.replaceChildren();
+  for (const id of c.votos ?? []) {
+    const no = consultarTecnica(id);
+    const v = el('span', 'vj-voto');
+    v.append(el('i', '', '誓'), el('b', '', no?.nome ?? 'Voto'));
+    const mods = descreverMods(no?.voto?.mods);
+    v.title = `Voto: ${no?.nome ?? id}${mods ? ` · ${mods}` : ''}${no?.voto ? ` · ${descreverRestricao(no.voto.restricao)}` : ''}`;
+    alvo.append(v);
+  }
+}
+
 // ---------- cartão do grupo ----------
 interface Cartao {
   el: HTMLDivElement;
@@ -69,30 +84,33 @@ interface Cartao {
 function criarCartaoHeroi(c: Combatente): Cartao {
   const raiz = div('vj-cartao');
   raiz.style.setProperty('--cor', c.visual.cor || '#c9a56a');
-  const retrato = criarRetrato(c.nome, c.visual.cor, c.visual.sprites?.retrato);
+  const retrato = criarRetrato(c.nome, c.visual.cor, c.visual.sprites?.retrato, 'faixa');
   const corpo = div('vj-c-corpo');
   const topo = div('vj-c-topo');
   const nome = el('b', 'vj-c-nome', c.nome);
   const forma = el('span', 'vj-c-forma');
   topo.append(nome, forma);
   const hp = criarBarra('hp');
-  const hpNum = el('span', 'vj-num');
-  const linhaHp = div('vj-c-linha');
-  linhaHp.append(el('span', 'vj-rot', 'HP'), hp.el, hpNum);
+  const hpNum = el('span', 'vj-num grande');
+  const hpMax = el('small', 'vj-num-max');
+  const linhaHp = div('vj-c-linha hp');
+  linhaHp.append(hpNum, hpMax, hp.el);
   const aura = criarBarra('aura');
   const auraNum = el('span', 'vj-num');
   const san = criarBarra('san');
   const sanNum = el('span', 'vj-num');
   const linha2 = div('vj-c-linha fina');
-  linha2.append(el('span', 'vj-rot', 'AU'), aura.el, auraNum, el('span', 'vj-rot', 'SAN'), san.el, sanNum);
+  linha2.append(el('span', 'vj-rot', 'AURA'), aura.el, auraNum, el('span', 'vj-rot', 'SAN'), san.el, sanNum);
   const lim = criarBarra('limite');
   const limRot = el('span', 'vj-rot lim', 'LIMITE');
-  const linha3 = div('vj-c-linha fina');
+  const linha3 = div('vj-c-linha fina limite');
   linha3.append(limRot, lim.el);
+  const votos = div('vj-votos');
   const selos = div('vj-selos');
-  corpo.append(topo, linhaHp, linha2, linha3, selos);
+  corpo.append(topo, linhaHp, linha2, linha3, votos, selos);
   raiz.append(retrato, corpo);
   let conds = '';
+  let chaveVotos = '';
   return {
     el: raiz,
     atualizar(x, e, meuId) {
@@ -103,13 +121,19 @@ function criarCartaoHeroi(c: Combatente): Cartao {
       classe(raiz, 'limite-cheio', x.limite >= 100);
       classe(raiz, 'aflito', x.conds.some((k) => k.cond === 'aflicao'));
       hp.definir(x.hp, x.hpMax);
-      texto(hpNum, x.vivo ? `${Math.max(0, Math.round(x.hp))}/${x.hpMax}` : 'CAÍDO');
+      texto(hpNum, x.vivo ? `${Math.max(0, Math.round(x.hp))}` : 'Caído');
+      texto(hpMax, x.vivo ? `/ ${x.hpMax}` : '');
+      const kv = (x.votos ?? []).join(',');
+      if (kv !== chaveVotos) {
+        chaveVotos = kv;
+        preencherVotos(votos, x);
+      }
       aura.definir(x.aura, x.auraMax);
       texto(auraNum, `${Math.round(x.aura)}`);
       san.definir(x.san, x.sanMax);
       texto(sanNum, `${Math.round(x.san)}`);
       lim.definir(x.limite, 100);
-      texto(limRot, x.limite >= 100 ? 'LIMITE!' : 'LIMITE');
+      texto(limRot, x.limite >= 100 ? 'LIMITE PRONTO' : 'LIMITE');
       const nomeForma = x.forma ? `${consultarTecnica(x.forma.no)?.nome ?? 'Forma'} · ${x.forma.turnos}` : '';
       texto(forma, nomeForma);
       classe(forma, 'escondido', !nomeForma);
@@ -130,16 +154,20 @@ function criarPlacaInimigo(c: Combatente): Cartao {
   const patente = el('span', 'vj-i-patente');
   const controle = el('span', 'vj-i-controle', '師');
   controle.title = 'controlado pelo mestre';
-  topo.append(nome, patente, controle);
+  topo.append(controle, patente, nome);
   const hp = criarBarra('hp inimigo');
   const hpNum = el('span', 'vj-num');
   const linhaHp = div('vj-c-linha');
-  linhaHp.append(hp.el, hpNum);
+  linhaHp.append(hpNum, hp.el);
   const quebra = div('vj-quebra');
   const carimbo = el('span', 'vj-quebrado', 'QUEBRADO');
   const fraq = div('vj-fraq');
+  const votos = div('vj-votos');
   const selos = div('vj-selos');
-  raiz.append(topo, linhaHp, quebra, fraq, selos, carimbo);
+  const linhaQ = div('vj-i-linha');
+  linhaQ.append(fraq, quebra);
+  raiz.append(topo, linhaHp, linhaQ, votos, selos, carimbo);
+  let chaveVotos = '';
 
   const nSeg = c.quebraMax ? (c.quebraMax <= 10 ? Math.max(1, Math.round(c.quebraMax)) : 8) : 0;
   const segs: HTMLElement[] = [];
@@ -162,6 +190,12 @@ function criarPlacaInimigo(c: Combatente): Cartao {
       texto(nome, x.nome);
       texto(patente, x.patente && x.patente !== 'comum' ? x.patente.toUpperCase() : '');
       classe(raiz, 'chefe', x.patente === 'chefe');
+      classe(raiz, 'elite', x.patente === 'elite');
+      const kv = (x.votos ?? []).join(',');
+      if (kv !== chaveVotos) {
+        chaveVotos = kv;
+        preencherVotos(votos, x);
+      }
       classe(controle, 'escondido', x.controle !== 'mestre');
       classe(raiz, 'vez', x.id === e.daVez);
       classe(raiz, 'caido', !x.vivo);
@@ -183,9 +217,9 @@ function criarPlacaInimigo(c: Combatente): Cartao {
             const rot = (Math.random() - 0.5) * 240;
             seg.animate(
               [
-                { translate: '0 0', rotate: '0deg', opacity: 1, background: '#fff6dc' },
+                { translate: '0 0', rotate: '45deg', opacity: 1, background: '#f0d48a' },
                 { translate: `${dx}px ${dy}px`, rotate: `${rot}deg`, opacity: 0, offset: 0.8 },
-                { translate: '0 0', rotate: '0deg', opacity: 0 },
+                { translate: '0 0', rotate: '45deg', opacity: 0 },
               ],
               { duration: 520, easing: 'cubic-bezier(.2,.7,.3,1)' },
             );
@@ -200,7 +234,7 @@ function criarPlacaInimigo(c: Combatente): Cartao {
       if (kf !== fraquezas) {
         fraquezas = kf;
         fraq.replaceChildren();
-        if (x.fraquezas.length) fraq.append(el('span', 'vj-rot', 'FRACO'));
+        if (x.fraquezas.length) fraq.append(el('span', 'vj-rot', 'FRAQUEZA'));
         for (const f of x.fraquezas) {
           const chip = el('span', 'vj-elem', KANJI_ELEMENTO[f] ?? '?');
           chip.style.setProperty('--cor', corElemento(f));
@@ -229,8 +263,10 @@ export interface HudBatalha { atualizar(d: { estado: EstadoBatalha; fila: string
 
 export function criarHudBatalha(raiz: HTMLElement): HudBatalha {
   const painel = div('vj-bt escondido');
-  const topo = div('vj-bt-topo');
+  const topo = div('vj-bt-fila');
   const rodada = div('vj-rodada');
+  const rodadaN = el('i');
+  rodada.append(el('span', '', 'Rodada'), rodadaN);
   const fila = div('vj-fila');
   const dominio = div('vj-dominio escondido');
   topo.append(rodada, fila);
@@ -267,7 +303,7 @@ export function criarHudBatalha(raiz: HTMLElement): HudBatalha {
     const mudou = nova !== chaveFila;
     if (mudou) {
       const antes = new Map<string, number>();
-      for (const [k, f] of fichas) antes.set(k, f.getBoundingClientRect().left);
+      for (const [k, f] of fichas) antes.set(k, f.getBoundingClientRect().top);
       const usados = new Set(chaves);
       for (const [k, f] of fichas) {
         if (!usados.has(k)) {
@@ -293,8 +329,8 @@ export function criarHudBatalha(raiz: HTMLElement): HudBatalha {
       for (const [k, f] of fichas) {
         const x0 = antes.get(k);
         if (x0 === undefined) continue;
-        const dx = x0 - f.getBoundingClientRect().left;
-        if (Math.abs(dx) > 1) f.animate({ translate: [`${dx}px 0`, '0 0'] }, { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        const dy = x0 - f.getBoundingClientRect().top;
+        if (Math.abs(dy) > 1) f.animate({ translate: [`0 ${dy}px`, '0 0'] }, { duration: 240, easing: SUAVE });
       }
       if (chaveFila) for (const f of novos) f.animate({ scale: [0.3, 1], opacity: [0, 1] }, { duration: 200, easing: 'ease-out' });
       chaveFila = nova;
@@ -326,7 +362,7 @@ export function criarHudBatalha(raiz: HTMLElement): HudBatalha {
         limpar();
         batalhaId = e.id;
       }
-      texto(rodada, `RODADA ${e.rodada}`);
+      texto(rodadaN, `${e.rodada}`);
 
       const vivos = new Set<string>();
       for (const c of e.combatentes) {
@@ -359,10 +395,11 @@ export function criarHudBatalha(raiz: HTMLElement): HudBatalha {
           dominio.style.setProperty('--cor', corElemento(no?.elemento ?? 'oculto'));
           dominio.replaceChildren(
             el('span', 'vj-d-kanji', '域'),
+            el('small', '', 'Domínio'),
             el('b', '', no?.nome ?? 'Domínio'),
-            el('span', 'vj-d-dono', `${dono?.nome ?? dom.dono} · ${dom.turnos} turno(s)`),
+            el('span', 'vj-d-dono', `${dono?.nome ?? dom.dono} · ${dom.turnos === 1 ? '1 turno' : `${dom.turnos} turnos`}`),
           );
-          if (entrou) dominio.animate({ scale: [1.5, 1], opacity: [0, 1] }, { duration: 260, easing: 'ease-out' });
+          if (entrou) dominio.animate({ clipPath: ['inset(0 50% 0 50%)', 'inset(0 0 0 0)'], opacity: [0, 1] }, { duration: 260, easing: SUAVE });
         }
       }
     },
@@ -377,7 +414,8 @@ export function criarHudMundo(raiz: HTMLElement): HudMundo {
   const zona = div('vj-zona');
   const grupo = div('vj-mini-grupo');
   const dica = div('vj-dica escondido');
-  const tecla = el('kbd');
+  const tecla = criarTecla('E');
+  const teclaLetra = tecla.firstElementChild as HTMLElement;
   const dicaTexto = el('span');
   dica.append(tecla, dicaTexto);
   painel.append(zona, grupo, dica);
@@ -397,22 +435,22 @@ export function criarHudMundo(raiz: HTMLElement): HudMundo {
       }
       if (d.zona !== zonaAtual) {
         zonaAtual = d.zona;
-        texto(zona, d.zona);
-        // pincelada grande ao entrar na zona
+        zona.replaceChildren(el('i'), el('span', '', d.zona));
+        // título de capítulo (Metaphor): cartaz inclinado sobre uma pincelada, entra em corte diagonal
         const faixa = div('vj-zona-entrada');
-        faixa.append(el('span', '', d.zona));
+        faixa.append(el('small', '', 'Chegada'), el('span', '', d.zona), el('i'));
         raiz.append(faixa);
         const a = faixa.animate(
           [
-            { opacity: 0, clipPath: 'inset(0 100% 0 0)' },
-            { opacity: 1, clipPath: 'inset(0 0 0 0)', offset: 0.14 },
-            { opacity: 1, clipPath: 'inset(0 0 0 0)', offset: 0.8 },
-            { opacity: 0, clipPath: 'inset(0 0 0 100%)' },
+            { opacity: 0, clipPath: 'polygon(0 0, 0 0, -12% 100%, -12% 100%)' },
+            { opacity: 1, clipPath: 'polygon(0 0, 112% 0, 100% 100%, -12% 100%)', offset: 0.16 },
+            { opacity: 1, clipPath: 'polygon(0 0, 112% 0, 100% 100%, -12% 100%)', offset: 0.8 },
+            { opacity: 0, clipPath: 'polygon(112% 0, 112% 0, 100% 100%, 100% 100%)' },
           ],
-          { duration: 2200, easing: 'ease-out' },
+          { duration: 2400, easing: 'ease-out' },
         );
         a.onfinish = a.oncancel = () => faixa.remove();
-        zona.animate({ opacity: [0, 0, 1] }, { duration: 2200 });
+        zona.animate({ opacity: [0, 0, 1] }, { duration: 2400 });
       }
 
       const vistos = new Set<string>();
@@ -421,7 +459,7 @@ export function criarHudMundo(raiz: HTMLElement): HudMundo {
         let m = minis.get(f.id);
         if (!m) {
           const e = div('vj-mini');
-          e.style.setProperty('--cor', f.visual.cor || '#c9a56a');
+          e.style.setProperty('--cor', f.visual.cor || '#c8a45a');
           const nome = el('b', '', f.nome);
           const hp = criarBarra('hp');
           const aura = criarBarra('aura');
@@ -456,7 +494,7 @@ export function criarHudMundo(raiz: HTMLElement): HudMundo {
         if (nova) {
           // "E  Falar": o primeiro pedaço curto é a tecla
           const m = /^(\S{1,6})\s{2,}(.+)$|^([A-Z0-9])\s+(.+)$/.exec(nova.trim());
-          texto(tecla, m ? m[1] ?? m[3] : '');
+          texto(teclaLetra, m ? m[1] ?? m[3] : '');
           classe(tecla, 'escondido', !m);
           texto(dicaTexto, m ? m[2] ?? m[4] : nova);
           dica.animate({ translate: ['0 8px', '0 0'], opacity: [0, 1] }, { duration: 160, easing: 'ease-out' });

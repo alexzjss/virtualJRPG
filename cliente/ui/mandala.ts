@@ -1,9 +1,11 @@
 // Mandala do grafo de habilidades: tela cheia sobre o jogo, canvas 2D com pan e zoom, painel do nó e filtros.
-import { SETORES, type Ficha, type Grafo, type NoGrafo, type PosNo, type Relacao, type Setor, type TipoNo } from '../../shared/tipos';
+// Pensada para ~800 nós: opacidades calculadas uma vez por quadro, redesenho a 12 qps quando ninguém mexe,
+// linhas seladas (infusão de outro Vínculo) com o selo 封 e o nome do Vínculo, Formas numeradas em destaque.
+import { SETORES, type Ficha, type Grafo, type NoGrafo, type PosNo, type Relacao, type Setor, type TipoNo, type Vinculo } from '../../shared/tipos';
 import { motor } from '../../regras';
 import {
-  KANJI_SETOR, NOME_ATRIBUTO, NOME_ELEMENTO, NOME_REL, NOME_SETOR, NOME_TIPO, SETORES_ABERTOS, type Teclado, classe, corElemento, corSetor,
-  div, ehBaixo, ehCima, ehConfirmar, ehDireita, ehEsquerda, el, limitar, texto,
+  KANJI_SETOR, NOME_ATRIBUTO, NOME_REL, NOME_SETOR, NOME_TIPO, SETORES_ABERTOS, type Teclado, classe, corElemento, corSetor, criarDivisor,
+  div, ehBaixo, ehCima, ehConfirmar, ehDireita, ehEsquerda, el, liberacaoExigida, limitar, nomeForma, romano, som, temLiberacao, texto,
 } from './base';
 import { descreverCusto, descreverNo } from './texto';
 
@@ -16,17 +18,22 @@ export interface DadosMandala {
 }
 export interface Mandala { definir(d: DadosMandala | null): void }
 
-type Estado = 'aprendido' | 'aprendivel' | 'bloqueado' | 'trancado';
+/** trancado = setor de Vínculo alheio; selado = linha de infusão que pede a liberação do mestre */
+type Estado = 'aprendido' | 'aprendivel' | 'bloqueado' | 'trancado' | 'selado';
 interface Avaliacao { estado: Estado; motivo?: string; custo: number }
-type Forma = 'losango' | 'circulo' | 'hexagono' | 'quadrado' | 'selo' | 'estrela' | 'triangulo';
+type Forma = 'losango' | 'circulo' | 'hexagono' | 'quadrado' | 'selo' | 'estrela' | 'triangulo' | 'voto';
 interface Aresta { a: string; b: string; rel: Relacao; cor: string; um: boolean }
 
-const FUNDO = '#0d0f12';
-const PAPEL = '#efe6d4';
-const OURO = '#f3d48a';
-const TIPOS: TipoNo[] = ['ataque', 'mental', 'cura', 'suporte', 'forma', 'passiva', 'dominio'];
-const RELS: Relacao[] = ['raiz', 'evolucao', 'derivada', 'infusao', 'fusao', 'dupla', 'maestria'];
-const LARGURA_PAINEL = 360;
+const FUNDO = '#0b0d12';
+const PAPEL = '#e9e2d0';
+const OURO = '#f0d48a';
+const CARMESIM = '#e0314a';
+const CINZA = '#6b6f7a';
+const TIPOS: TipoNo[] = ['ataque', 'mental', 'cura', 'suporte', 'forma', 'passiva', 'dominio', 'voto'];
+const RELS: Relacao[] = ['raiz', 'evolucao', 'derivada', 'infusao', 'fusao', 'dupla', 'tripla', 'maestria'];
+const LARGURA_PAINEL = 380;
+const SERIFA = '"Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif';
+const MINCHO = '"Yu Mincho", "Hiragino Mincho ProN", "MS Mincho", serif';
 
 const semAcento = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -39,10 +46,11 @@ function formaDe(no: NoGrafo): Forma {
     case 'forma': return 'hexagono';
     case 'passiva': return 'quadrado';
     case 'dominio': return 'selo';
+    case 'voto': return 'voto';
     default: return 'triangulo';
   }
 }
-const RAIO_FORMA: Record<Forma, number> = { losango: 12, circulo: 10, hexagono: 12, quadrado: 6.5, selo: 19, estrela: 15, triangulo: 11 };
+const RAIO_FORMA: Record<Forma, number> = { losango: 12, circulo: 10, hexagono: 12, quadrado: 6.5, selo: 19, estrela: 15, triangulo: 11, voto: 12 };
 
 /** Layout próprio (setor em fatia, ramo em subfatia, grau no raio). Usado se `grafo.pos` faltar ou vier amontoado. */
 export function layoutMandala(nos: NoGrafo[]): Record<string, PosNo> {
@@ -101,6 +109,7 @@ function tracarForma(c: CanvasRenderingContext2D, f: Forma, x: number, y: number
   };
   switch (f) {
     case 'losango': poligono(4, -Math.PI / 2); break;
+    case 'voto': poligono(8, Math.PI / 8); break;
     case 'hexagono': poligono(6, 0); break;
     case 'quadrado': c.rect(x - r, y - r, r * 2, r * 2); break;
     case 'estrela': poligono(10, -Math.PI / 2, 0.45); break;
@@ -142,18 +151,27 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
   const fTipos = div('vj-md-filtros');
   const fRels = div('vj-md-filtros');
   const acoes = div('vj-md-acoes');
+  const fLinha = div('vj-md-filtros');
+  const selSetor = el('select');
+  selSetor.setAttribute('aria-label', 'Filtrar por setor');
+  const selRamo = el('select');
+  selRamo.setAttribute('aria-label', 'Filtrar por ramo');
+  const bFormas = el('button', 'vj-chip', 'Formas numeradas');
+  bFormas.type = 'button';
+  bFormas.setAttribute('aria-pressed', 'false');
+  fLinha.append(el('span', 'vj-rot', 'SETOR'), selSetor, el('span', 'vj-rot', 'RAMO'), selRamo, bFormas);
   const bPosso = el('button', 'vj-botao');
   const bVinculo = el('button', 'vj-botao', 'Meu Vínculo');
   const bTudo = el('button', 'vj-botao', 'Ver tudo');
   const bFechar = el('button', 'vj-botao perigo', 'Fechar · Esc');
   for (const b of [bPosso, bVinculo, bTudo, bFechar]) b.type = 'button';
   acoes.append(bPosso, bVinculo, bTudo, bFechar);
-  barra.append(titulo, buscaCx, fTipos, fRels, acoes);
+  barra.append(titulo, buscaCx, acoes, fLinha, fTipos, fRels);
   const legenda = div('vj-md-legenda');
   legenda.innerHTML =
-    '<b>Nós</b><span>◆ ataque</span><span>● suporte/cura</span><span>⬢ forma</span><span>■ passiva</span><span>▲ mental</span><span>◉ domínio</span><span>★ ápice de Limite</span>' +
+    '<b>Nós</b><span>◆ ataque</span><span>● suporte/cura</span><span>⬢ forma</span><span>■ passiva</span><span>▲ mental</span><span>◉ domínio</span><span>⯃ voto</span><span>★ ápice</span><span>Ⅲ forma numerada</span><span>封 linha selada</span>' +
     '<b>Linhas</b><span><i class="l cheia"></i>evolução</span><span><i class="l trac"></i>derivada</span><span><i class="l cor"></i>infusão</span>' +
-    '<span><i class="l dupla"></i>fusão</span><span><i class="l pont"></i>dupla</span><span><i class="l fina"></i>maestria</span>' +
+    '<span><i class="l dupla"></i>fusão</span><span><i class="l pont"></i>dupla/tripla</span><span><i class="l fina"></i>maestria</span>' +
     '<b>Teclas</b><span>setas/WASD navegar · Tab aprendíveis · Enter aprender · +/− zoom · 0 tudo</span>';
   const painel = div('vj-md-painel');
   tela.append(canvas, barra, legenda, painel);
@@ -181,6 +199,13 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
   const relsOn = new Set<Relacao>(RELS);
   let termo = '';
   let soPosso = false;
+  let soFormas = false;
+  let filtroSetor: Setor | '' = '';
+  let filtroRamo = '';
+  let ativoAte = 0;
+  let ultimoDesenho = 0;
+  let alfas: Record<string, number> = {};
+  let selados = new Map<string, Vinculo>();
   let armado = false;
   let indiceVinculo = 0;
   let quadro = 0;
@@ -224,8 +249,8 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
       const atual = f.attrs[a as keyof Ficha['attrs']] ?? 0;
       if (atual < (v ?? 0)) return { ok: false, custo, motivo: `Exige ${NOME_ATRIBUTO[a as keyof typeof NOME_ATRIBUTO] ?? a} ${v} (tem ${atual})` };
     }
-    if (no.dupla && !grupo.some((o) => o.id !== f.id && o.nos.includes(no.dupla!.parceiro))) {
-      return { ok: false, custo, motivo: `Precisa de um aliado com ${nome(no.dupla.parceiro)}` };
+    for (const par of [no.dupla?.parceiro, no.dupla?.parceiro2]) {
+      if (par && !grupo.some((o) => o.id !== f.id && o.nos.includes(par))) return { ok: false, custo, motivo: `Precisa de um aliado com ${nome(par)}` };
     }
     if (f.xp < custo) return { ok: false, custo, motivo: `XP insuficiente (faltam ${custo - f.xp})` };
     return { ok: true, custo };
@@ -236,6 +261,10 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     if (d.ficha.nos.includes(no.id)) return { estado: 'aprendido', custo: no.xp };
     const acessivel = SETORES_ABERTOS.includes(no.setor) || (d.ficha.vinculos as string[]).includes(no.setor);
     if (!acessivel) return { estado: 'trancado', custo: no.xp, motivo: `Setor trancado: só quem tem o Vínculo de ${NOME_SETOR[no.setor]}` };
+    const tranca = selados.get(no.id);
+    if (tranca && !temLiberacao(d.ficha, tranca)) {
+      return { estado: 'selado', custo: no.xp, motivo: `Linha selada: exige o Vínculo de ${NOME_SETOR[tranca]} ou a liberação do mestre` };
+    }
     let r: { ok: boolean; motivo?: string; custo: number } | null = null;
     if (!motorFalhou) {
       try {
@@ -255,6 +284,25 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     arestas = [];
     duplas = [];
     vizinhos = new Map();
+    selados = new Map();
+    for (const no of novo.nos) {
+      const v = no.requerLiberacao ?? liberacaoExigida(no.id);
+      if (v) selados.set(no.id, v);
+    }
+    // filtros de setor e ramo
+    selSetor.replaceChildren();
+    const todos = el('option', '', 'Todos');
+    todos.value = '';
+    selSetor.append(todos);
+    for (const st of SETORES) {
+      if (!novo.nos.some((n) => n.setor === st)) continue;
+      const o = el('option', '', NOME_SETOR[st]);
+      o.value = st;
+      selSetor.append(o);
+    }
+    filtroSetor = '';
+    filtroRamo = '';
+    preencherRamos();
     const ligar = (a: string, b: string) => {
       (vizinhos.get(a) ?? vizinhos.set(a, new Set()).get(a)!).add(b);
       (vizinhos.get(b) ?? vizinhos.set(b, new Set()).get(b)!).add(a);
@@ -272,9 +320,10 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
         arestas.push({ a: pai, b: no.id, rel: no.rel, cor, um: true });
         ligar(pai, no.id);
       }
-      const par = no.dupla?.parceiro;
-      if (par && pos[par]) {
-        const espelho = novo.porId[par]?.dupla?.parceiro === no.id;
+      for (const par of [no.dupla?.parceiro, no.dupla?.parceiro2]) {
+        if (!par || !pos[par]) continue;
+        const outro = novo.porId[par]?.dupla;
+        const espelho = outro?.parceiro === no.id || outro?.parceiro2 === no.id;
         if (!espelho || no.id < par) duplas.push({ a: no.id, b: par });
         ligar(no.id, par);
       }
@@ -309,6 +358,43 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     aneis = [...porGrau].map(([grau, v]) => ({ grau, raio: v.s / v.n })).sort((a, b) => a.grau - b.grau);
   }
 
+  function preencherRamos(): void {
+    selRamo.replaceChildren();
+    const todos = el('option', '', 'Todos');
+    todos.value = '';
+    selRamo.append(todos);
+    if (g && filtroSetor) {
+      for (const r of [...new Set(g.nos.filter((n) => n.setor === filtroSetor).map((n) => n.ramo))]) {
+        const o = el('option', '', r);
+        o.value = r;
+        selRamo.append(o);
+      }
+    }
+    selRamo.disabled = !filtroSetor;
+    selRamo.value = filtroRamo;
+  }
+  function enquadrarFiltro(): void {
+    if (!g) return;
+    const ids = g.nos.filter((n) => (!filtroSetor || n.setor === filtroSetor) && (!filtroRamo || n.ramo === filtroRamo) && (!soFormas || !!n.numero)).map((n) => n.id);
+    enquadrar(filtroSetor || soFormas ? ids : null);
+  }
+  selSetor.onchange = () => {
+    filtroSetor = selSetor.value as Setor | '';
+    filtroRamo = '';
+    preencherRamos();
+    enquadrarFiltro();
+  };
+  selRamo.onchange = () => {
+    filtroRamo = selRamo.value;
+    enquadrarFiltro();
+  };
+  bFormas.onclick = () => {
+    soFormas = !soFormas;
+    classe(bFormas, 'on', soFormas);
+    bFormas.setAttribute('aria-pressed', String(soFormas));
+    enquadrarFiltro();
+  };
+
   function reavaliar(): void {
     aval = new Map();
     if (!g) return;
@@ -316,9 +402,9 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     const n = [...aval.values()].filter((a) => a.estado === 'aprendivel').length;
     texto(bPosso, `Posso aprender (${n})`);
     if (d) {
-      texto(tNome, `Mandala · ${d.ficha.nome}`);
+      texto(tNome, d.ficha.nome);
       texto(tXp, `${d.ficha.xp} XP · ${d.ficha.nos.length}/${g.nos.length} nós`);
-      tela.style.setProperty('--cor', d.ficha.visual.cor || '#c9a56a');
+      tela.style.setProperty('--cor', d.ficha.visual.cor || '#c8a45a');
     }
   }
 
@@ -345,11 +431,12 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
 
   const passa = (no: NoGrafo): boolean =>
     tiposOn.has(no.tipo) && relsOn.has(no.rel) && (!termo || semAcento(no.nome).includes(termo)) &&
+    (!filtroSetor || no.setor === filtroSetor) && (!filtroRamo || no.ramo === filtroRamo) && (!soFormas || !!no.numero) &&
     (!soPosso || aval.get(no.id)?.estado === 'aprendivel');
 
   // ---------- vista ----------
   const centroX = (): number => Math.max(200, largura - (largura > 820 ? LARGURA_PAINEL : 0)) / 2;
-  const centroY = (): number => (largura > 820 ? altura / 2 : altura * 0.3) + 30;
+  const centroY = (): number => (largura > 820 ? altura / 2 + 12 : altura * 0.3 + 30);
   const telaX = (x: number): number => (x - vista.x) * vista.z + centroX();
   const telaY = (y: number): number => (y - vista.y) * vista.z + centroY();
 
@@ -365,8 +452,8 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
       x0 = y0 = -300;
       x1 = y1 = 300;
     }
-    const margem = ids ? 160 : 300;
-    const z = limitar(Math.min((centroX() * 2) / (x1 - x0 + margem), ((largura > 820 ? altura : altura * 0.6) - 120) / (y1 - y0 + margem)), 0.12, 2.2);
+    const margem = ids ? 160 : 240;
+    const z = limitar(Math.min((centroX() * 2) / (x1 - x0 + margem), ((largura > 820 ? altura - 230 : altura * 0.6 - 120)) / (y1 - y0 + margem)), 0.12, 2.2);
     const alvo = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z };
     if (animar) alvoVista = alvo;
     else {
@@ -377,6 +464,7 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
 
   function focar(id: string | null, centralizar = true): void {
     if (id && (!g || !g.porId[id])) return;
+    if (id && id !== foco) som('fx/ui-foco', 0.4);
     foco = id;
     armado = false;
     calcularCadeia();
@@ -416,6 +504,7 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     const cab = div('vj-md-cab');
     cab.append(el('span', 'vj-md-selo', no.anim?.kanji ?? KANJI_SETOR[no.setor] ?? '技'));
     const tit = div();
+    if (no.numero) tit.append(el('em', '', `Estilo de ${NOME_SETOR[no.setor] ?? no.setor} · ${nomeForma(no.numero)}`));
     tit.append(el('h3', '', no.nome), el('small', '', `${NOME_SETOR[no.setor] ?? no.setor} · ${no.ramo}`));
     cab.append(tit);
     painel.append(cab);
@@ -425,6 +514,10 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
       el('span', '', NOME_TIPO[no.tipo] ?? no.tipo),
       el('span', '', NOME_REL[no.rel] ?? no.rel),
     );
+    if (no.forma?.estagio) etiquetas.append(el('span', 'ouro', `Estágio ${romano(no.forma.estagio)}`));
+    if (no.choque) etiquetas.append(el('span', '', 'Choque'));
+    const tranca = selados.get(no.id);
+    if (tranca) etiquetas.append(el('span', temLiberacao(d.ficha, tranca) ? 'ouro' : 'selo', `封 ${NOME_SETOR[tranca]}${temLiberacao(d.ficha, tranca) ? ' · liberado' : ''}`));
     if (no.limite) etiquetas.append(el('span', 'ouro', 'Ápice de Limite'));
     if (no.atual) etiquetas.append(el('span', 'ouro', 'Técnica atual'));
     painel.append(etiquetas);
@@ -432,8 +525,28 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     const custo = descreverCusto(no.custo);
     painel.append(el('p', 'vj-md-custo', custo ? `Custo: ${custo}` : 'Sem custo de uso'));
     const ul = el('ul', 'vj-md-efeitos');
-    for (const l of descreverNo(no)) if (!l.startsWith('Custo:')) ul.append(el('li', '', l));
+    for (const l of descreverNo(no)) if (!/^(Custo:|Linha selada|\S+ Forma do Estilo)/.test(l)) ul.append(el('li', '', l));
     painel.append(ul);
+
+    // a linha (ramo) do nó: do que trata e como progride
+    const ramo = (g?.ramos ?? []).find((r) => r.setor === no.setor && r.ramo === no.ramo);
+    const cxRamo = div('vj-md-ramo');
+    const doRamo = g?.nos.filter((n) => n.setor === no.setor && n.ramo === no.ramo) ?? [];
+    const feitos = doRamo.filter((n) => d!.ficha.nos.includes(n.id)).length;
+    cxRamo.append(el('small', '', `Linha · ${feitos}/${doRamo.length} nós`), el('b', '', no.ramo));
+    if (ramo) cxRamo.append(el('p', '', ramo.tema), el('p', 'prog', ramo.progressao));
+    else cxRamo.append(el('p', 'prog', 'Linha ainda sem texto de tema.'));
+    const bRamo = el('button', 'vj-md-elo', 'Ver a linha inteira');
+    bRamo.type = 'button';
+    bRamo.onclick = () => {
+      filtroSetor = no.setor;
+      selSetor.value = no.setor;
+      filtroRamo = no.ramo;
+      preencherRamos();
+      enquadrarFiltro();
+    };
+    cxRamo.append(bRamo);
+    painel.append(criarDivisor(), cxRamo);
 
     const secao = (rotulo: string, ids: string[], extra = '') => {
       if (ids.length === 0) return;
@@ -444,7 +557,7 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     };
     secao('Pré-requisitos', no.requer);
     secao('Pré-requisitos', no.requerUm ?? [], ' (basta um)');
-    if (no.dupla) secao('Dupla com', [no.dupla.parceiro], ' (um aliado precisa ter)');
+    if (no.dupla) secao(no.dupla.parceiro2 ? 'Tripla com' : 'Dupla com', [no.dupla.parceiro, ...(no.dupla.parceiro2 ? [no.dupla.parceiro2] : [])], no.dupla.parceiro2 ? ' (dois aliados precisam ter)' : ' (um aliado precisa ter)');
     secao('Leva a', g?.filhos[no.id] ?? []);
     if (no.requer.length === 0 && !no.requerUm?.length) painel.append(el('p', 'vj-md-nota', 'Raiz: não tem pré-requisitos.'));
 
@@ -452,7 +565,7 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     const b = el('button', 'vj-botao aprender');
     b.type = 'button';
     if (a.estado === 'aprendido') {
-      pe.append(el('span', 'vj-md-carimbo', 'APRENDIDO'));
+      pe.append(el('span', 'vj-md-carimbo', 'Aprendido'));
     } else {
       texto(b, armado ? `Confirmar · ${a.custo} XP` : `Aprender · ${a.custo} XP`);
       classe(b, 'armado', armado);
@@ -475,6 +588,7 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
       return;
     }
     armado = false;
+    som('fx/ui-aprender', 0.8);
     d.aoAprender(foco);
   }
 
@@ -688,9 +802,17 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  const acordar = (): void => {
+    ativoAte = performance.now() + 500;
+  };
+  for (const ev of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'input', 'change', 'click'] as const) tela.addEventListener(ev, acordar, { passive: true });
+
   function desenhar(agora: number): void {
     quadro = requestAnimationFrame(desenhar);
     if (!g) return;
+    // parado, só o pulso dos aprendíveis se mexe: 12 quadros por segundo bastam (e é o passo de anime)
+    if (!alvoVista && !arrasto && agora > ativoAte && agora - ultimoDesenho < 83) return;
+    ultimoDesenho = agora;
     if (alvoVista) {
       vista.x += (alvoVista.x - vista.x) * 0.2;
       vista.y += (alvoVista.y - vista.y) * 0.2;
@@ -708,21 +830,20 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
 
     // anéis dos graus e raios entre setores
     c.lineWidth = 1;
-    c.font = '11px Georgia, serif';
+    c.font = `italic 12px ${SERIFA}`;
     c.textAlign = 'center';
     for (const a of aneis) {
-      c.strokeStyle = 'rgba(201,165,106,.13)';
+      c.strokeStyle = 'rgba(200,164,90,.12)';
       c.beginPath();
       c.arc(ox, oy, a.raio * z, 0, Math.PI * 2);
       c.stroke();
       if (z > 0.45) {
-        c.fillStyle = 'rgba(201,165,106,.45)';
+        c.fillStyle = 'rgba(200,164,90,.5)';
         c.fillText(`grau ${a.grau}`, ox, oy - a.raio * z - 4);
       }
     }
-    c.fillStyle = 'rgba(201,165,106,.35)';
-    c.beginPath();
-    c.arc(ox, oy, Math.max(3, 9 * z), 0, Math.PI * 2);
+    c.fillStyle = 'rgba(200,164,90,.45)';
+    tracarForma(c, 'losango', ox, oy, Math.max(4, 11 * z));
     c.fill();
 
     // rótulos dos setores
@@ -732,19 +853,20 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
       const x = telaX(Math.cos(s.ang) * s.raio);
       const y = telaY(Math.sin(s.ang) * s.raio);
       const aberto = SETORES_ABERTOS.includes(s.setor) || meus.has(s.setor);
-      const cor = aberto ? corSetor(s.setor) : '#77756f';
+      const cor = aberto ? corSetor(s.setor) : CINZA;
       const t = limitar(44 * z, 20, 58);
-      c.font = `${t}px "Yu Mincho","Hiragino Mincho ProN","MS Mincho",serif`;
+      c.font = `${t}px ${MINCHO}`;
       c.lineWidth = 4;
       c.strokeStyle = FUNDO;
       c.strokeText(KANJI_SETOR[s.setor], x, y);
       c.fillStyle = cor;
       c.fillText(KANJI_SETOR[s.setor], x, y);
-      c.font = `italic 600 ${limitar(15 * z, 11, 18)}px Georgia, serif`;
-      c.strokeText(NOME_SETOR[s.setor], x, y + t * 0.78);
-      c.fillStyle = aberto ? PAPEL : '#8a8780';
-      c.fillText(NOME_SETOR[s.setor], x, y + t * 0.78);
-      if (!aberto) desenharCadeado(c, x + t * 0.75, y - t * 0.2, t * 0.3, '#8a8780');
+      c.font = `600 ${limitar(14 * z, 11, 17)}px ${SERIFA}`;
+      const rot = NOME_SETOR[s.setor].toUpperCase().split('').join('\u200a');
+      c.strokeText(rot, x, y + t * 0.78);
+      c.fillStyle = aberto ? PAPEL : '#8a8d96';
+      c.fillText(rot, x, y + t * 0.78);
+      if (!aberto) desenharCadeado(c, x + t * 0.75, y - t * 0.2, t * 0.3, '#8a8d96');
       else if (meus.has(s.setor)) {
         c.strokeStyle = OURO;
         c.lineWidth = 2;
@@ -757,14 +879,16 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
 
     const temCadeia = cadeia.size > 1;
     const peso = limitar(z, 0.6, 1.6);
-    const alfaNo = (id: string): number => {
-      const no = g!.porId[id];
-      const a = aval.get(id);
-      let v = a?.estado === 'aprendido' || a?.estado === 'aprendivel' ? 1 : a?.estado === 'trancado' ? 0.45 : 0.8;
-      if (no && !passa(no)) v *= 0.14;
-      if (temCadeia && !cadeia.has(id)) v *= 0.55;
-      return v;
-    };
+    // opacidade de cada nó, uma vez por quadro (arestas e nós consultam a mesma tabela)
+    alfas = {};
+    for (const no of g.nos) {
+      const e = aval.get(no.id)?.estado;
+      let v = e === 'aprendido' || e === 'aprendivel' ? 1 : e === 'trancado' ? 0.42 : e === 'selado' ? 0.6 : 0.8;
+      if (!passa(no)) v *= 0.12;
+      if (temCadeia && !cadeia.has(no.id)) v *= 0.55;
+      alfas[no.id] = v;
+    }
+    const alfaNo = (id: string): number => alfas[id] ?? 0.5;
 
     // arestas
     c.lineCap = 'round';
@@ -780,9 +904,10 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
       let alfa = Math.min(alfaNo(ar.a), alfaNo(ar.b)) * (feita ? 1 : 0.75);
       if (naCadeia) alfa = Math.max(alfa, 0.95);
       c.globalAlpha = alfa;
-      c.strokeStyle = eb === 'trancado' ? '#6f6d68' : feita && ar.rel !== 'infusao' ? OURO : ar.cor;
+      c.strokeStyle = eb === 'trancado' ? CINZA : feita && ar.rel !== 'infusao' ? OURO : ar.cor;
+      const selada = eb === 'selado';
       let lw = (ar.rel === 'maestria' ? 0.8 : ar.rel === 'raiz' ? 1.2 : 2) * peso + (naCadeia ? 1 : 0);
-      c.setLineDash(ar.um ? [2 * peso, 5 * peso] : ar.rel === 'derivada' ? [7 * peso, 5 * peso] : []);
+      c.setLineDash(selada ? [1.5 * peso, 4 * peso] : ar.um ? [2 * peso, 5 * peso] : ar.rel === 'derivada' ? [7 * peso, 5 * peso] : []);
       c.beginPath();
       c.moveTo(x1, y1);
       c.lineTo(x2, y2);
@@ -816,8 +941,8 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     c.setLineDash([]);
 
     // nós
-    const pulso = 0.5 + 0.5 * Math.sin(agora / 260);
-    const rotulos: { x: number; y: number; t: string; forte: boolean; alfa: number }[] = [];
+    const pulso = 0.5 + 0.5 * Math.sin((Math.floor(agora / 83) * 83) / 260);
+    const rotulos: { x: number; y: number; t: string; forte: boolean; alfa: number; cor?: string }[] = [];
     for (const no of g.nos) {
       const p = pos[no.id];
       if (!p) continue;
@@ -828,7 +953,8 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
       const r = Math.max(RAIO_FORMA[forma] * z, forma === 'quadrado' ? 2.2 : 3);
       const a = aval.get(no.id);
       const estado = a?.estado ?? 'bloqueado';
-      const cor = estado === 'trancado' ? '#77756f' : corSetor(no.setor);
+      const tranca = selados.get(no.id);
+      const cor = estado === 'trancado' ? CINZA : tranca ? corElemento(tranca) : corSetor(no.setor);
       const alfa = alfaNo(no.id);
       c.globalAlpha = alfa;
       if (estado === 'aprendivel' && alfa > 0.5) {
@@ -840,11 +966,49 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
         c.globalAlpha = alfa;
       }
       tracarForma(c, forma, x, y, r);
-      c.fillStyle = estado === 'aprendido' ? cor : estado === 'trancado' ? '#17181a' : '#12151a';
+      c.fillStyle = estado === 'aprendido' ? cor : estado === 'trancado' ? '#101218' : '#14171f';
       c.fill();
+      if (estado === 'selado') c.setLineDash([2, 2.5]);
       c.lineWidth = estado === 'aprendido' ? 1.6 : estado === 'aprendivel' ? 2.4 : 1.4;
       c.strokeStyle = estado === 'aprendido' ? PAPEL : cor;
       c.stroke();
+      c.setLineDash([]);
+      if (no.numero) {
+        // Forma numerada: aro dourado e o número romano dentro
+        c.strokeStyle = OURO;
+        c.lineWidth = 1;
+        tracarForma(c, forma, x, y, r + 3.5);
+        c.stroke();
+        if (r > 6.5) {
+          c.font = `italic 700 ${Math.round(r * 0.95)}px ${SERIFA}`;
+          c.fillStyle = estado === 'aprendido' ? FUNDO : OURO;
+          c.fillText(romano(no.numero), x, y + 1);
+        }
+      }
+      if (forma === 'voto' && r > 7) {
+        c.font = `${Math.round(r * 1.05)}px ${MINCHO}`;
+        c.fillStyle = estado === 'aprendido' ? FUNDO : cor;
+        c.fillText('誓', x, y + 1);
+      }
+      if (estado === 'selado') {
+        // selo de papel no canto; na cabeça da linha, o nome do Vínculo exigido
+        const t = Math.max(7, 8 * z);
+        c.fillStyle = FUNDO;
+        c.strokeStyle = CARMESIM;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.rect(x + r * 0.55, y - r - t * 0.75, t * 1.15, t * 1.5);
+        c.fill();
+        c.stroke();
+        if (t >= 8) {
+          c.font = `${Math.round(t)}px ${MINCHO}`;
+          c.fillStyle = CARMESIM;
+          c.fillText('封', x + r * 0.55 + t * 0.575, y - r + 1);
+        }
+        if (no.requerLiberacao && z >= 0.32 && alfa > 0.3) {
+          rotulos.push({ x, y: y - r - 15, t: `封 ${NOME_SETOR[no.requerLiberacao]}`, forte: false, alfa: 1, cor: CARMESIM });
+        }
+      }
       if (forma === 'selo') {
         // selo: moldura interna em losango e o kanji de domínio
         tracarForma(c, 'losango', x, y, r * 0.86);
@@ -852,24 +1016,23 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
         c.strokeStyle = estado === 'aprendido' ? FUNDO : cor;
         c.stroke();
         if (r > 9) {
-          c.font = `${Math.round(r * 0.8)}px "Yu Mincho","MS Mincho",serif`;
+          c.font = `${Math.round(r * 0.8)}px ${MINCHO}`;
           c.fillStyle = estado === 'aprendido' ? FUNDO : cor;
           c.fillText('域', x, y + 1);
         }
       }
-      if (estado === 'aprendivel') {
+      if (estado === 'aprendivel' && !no.numero && forma !== 'voto') {
         c.fillStyle = cor;
         c.beginPath();
         c.arc(x, y, Math.max(1.5, r * 0.28), 0, Math.PI * 2);
         c.fill();
       }
-      if (estado === 'trancado' && z > 0.75) desenharCadeado(c, x + r * 0.9, y - r * 0.9, Math.max(5, 6 * z), '#9a978f');
+      if (estado === 'trancado' && z > 0.75) desenharCadeado(c, x + r * 0.9, y - r * 0.9, Math.max(5, 6 * z), '#8a8d96');
       c.globalAlpha = 1;
       if (no.id === foco || no.id === sobre) {
         c.strokeStyle = no.id === foco ? OURO : PAPEL;
-        c.lineWidth = no.id === foco ? 2.5 : 1.5;
-        c.beginPath();
-        c.arc(x, y, r + 7, 0, Math.PI * 2);
+        c.lineWidth = no.id === foco ? 1.5 : 1;
+        tracarForma(c, 'losango', x, y, r + 11);
         c.stroke();
       }
       const destaque = no.id === foco || no.id === sobre || (z >= 0.5 && temCadeia && cadeia.has(no.id)) || (z >= 0.35 && !!termo && passa(no));
@@ -882,11 +1045,11 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
     c.lineJoin = 'round';
     for (const r of rotulos) {
       c.globalAlpha = r.alfa;
-      c.font = r.forte ? '600 13px Georgia, serif' : `${limitar(11 * z, 10, 13)}px Georgia, serif`;
+      c.font = r.forte ? `600 15px ${SERIFA}` : `${limitar(12.5 * z, 11, 14)}px ${SERIFA}`;
       c.lineWidth = 3.5;
       c.strokeStyle = FUNDO;
       c.strokeText(r.t, r.x, r.y);
-      c.fillStyle = r.forte ? '#fff6dc' : PAPEL;
+      c.fillStyle = r.cor ?? (r.forte ? OURO : PAPEL);
       c.fillText(r.t, r.x, r.y);
     }
     c.globalAlpha = 1;
@@ -926,6 +1089,7 @@ export function criarMandala(raiz: HTMLElement, teclado: Teclado): Mandala {
       const trocouGrafo = g !== novo.grafo;
       d = novo;
       if (!estavaAberta) abrir();
+      acordar();
       if (trocouGrafo) prepararGrafo(novo.grafo);
       reavaliar();
       if (trocouGrafo || !estavaAberta) enquadrar(null, false);

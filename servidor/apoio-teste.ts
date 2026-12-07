@@ -70,8 +70,9 @@ export const motorFalso: MotorRegras = {
     return {
       comando: cmd, nome: cmd.tipo, elemento: 'fis',
       anim: { familia: 'soco', cutscene: cmd.no === 'tec-cutscene' || undefined },
-      golpes: alvos.map((alvo, i) => ({ alvo, i })),
+      golpes: alvos.map((alvo, i) => ({ alvo, i, defesa: 'aparar' as const })),
       esperaDe: [...new Set(humanos)],
+      grau: 1,
     };
   },
   resolver(e, cmd, respostas) {
@@ -125,6 +126,7 @@ export const motorFalso: MotorRegras = {
   },
   podeAprender(f, no) {
     if (no === 'no-proibido') return { ok: false, motivo: 'vínculo trancado', custo: 0 };
+    if (no === 'no-trancado' && !(f.liberados ?? []).includes('indra')) return { ok: false, motivo: 'Requer liberação do mestre: indra', custo: 0 };
     if (no === 'no-caro') return { ok: true, custo: 999 };
     if (f.nos.includes(no)) return { ok: false, motivo: 'já aprendido', custo: 0 };
     return { ok: true, custo: 15 };

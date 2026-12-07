@@ -70,7 +70,7 @@ describe('montarGrafo: índices', () => {
   });
 
   it('aguenta grafo vazio, setor vazio, id repetido e ciclo', () => {
-    expect(montarGrafo([])).toEqual({ nos: [], porId: {}, pos: {}, filhos: {} });
+    expect(montarGrafo([])).toEqual({ ramos: [], nos: [], porId: {}, pos: {}, filhos: {} });
     const nos = [
       no('indra-a', { nome: 'primeiro' }), no('indra-a', { nome: 'segundo' }),
       filho('indra-x', ['indra-z']), filho('indra-y', ['indra-x']), filho('indra-z', ['indra-y']),

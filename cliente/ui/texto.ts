@@ -1,6 +1,6 @@
 // Texto legível das regras: transforma efeitos e nós do grafo em frases em português.
-import type { AlvoFx, Condicao, Efeito, Mods, NoGrafo, Gatilho } from '../../shared/tipos';
-import { NOME_ALVO, NOME_ATRIBUTO, NOME_COND, NOME_ELEMENTO, NOME_RECURSO, consultarTecnica } from './base';
+import type { AlvoFx, Condicao, Efeito, Mods, NoGrafo, Gatilho, Restricao } from '../../shared/tipos';
+import { NOME_ALVO, NOME_ATRIBUTO, NOME_COND, NOME_ELEMENTO, NOME_RECURSO, NOME_SETOR, NOME_TIPO, consultarTecnica, liberacaoExigida, nomeForma } from './base';
 
 const EM: Record<AlvoFx, string> = { alvo: 'no alvo', self: 'em si', aliados: 'nos aliados', inimigos: 'nos inimigos' };
 const em = (a?: AlvoFx): string => (a && a !== 'alvo' ? ` ${EM[a]}` : '');
@@ -62,6 +62,12 @@ export function descreverEfeito(e: Efeito): string {
       return 'Concede um turno extra';
     case 'invocar':
       return `Invoca ${consultarTecnica(e.id)?.nome ?? e.id.replace(/-/g, ' ')}`;
+    case 'golpe': {
+      const alvo = e.em === 'inimigos' ? 'em todos os inimigos' : e.em === 'alvo' ? 'no alvo' : 'em quem atacou';
+      return `Golpe automático ${alvo} (poder ${e.poder}${e.elemento ? `, ${NOME_ELEMENTO[e.elemento] ?? e.elemento}` : ''})`;
+    }
+    case 'uniao':
+      return `União: +${e.pct}% de poder por aliado de pé${e.aura ? ` que pague ${e.aura} de Aura` : ''}`;
     default: {
       // se o contrato ganhar um tipo novo, o TypeScript acusa aqui
       const nunca: never = e;
@@ -93,6 +99,25 @@ export function descreverMods(m: Mods | undefined): string {
   return partes.join(', ');
 }
 
+/** A restrição de um Voto em uma frase: o preço do juramento. */
+export function descreverRestricao(r: Restricao): string {
+  switch (r.t) {
+    case 'semDefender': return 'Não defende, não apara, não esquiva';
+    case 'semCura': return 'Não usa nem recebe cura';
+    case 'semFugir': return 'Não foge';
+    case 'soElemento': return `Só técnicas de ${NOME_ELEMENTO[r.elemento] ?? r.elemento} (e Atacar)`;
+    case 'soTipo': return `Só técnicas de ${(NOME_TIPO[r.tipo] ?? r.tipo).toLowerCase()} (e Atacar)`;
+    case 'semTipo': return `Abre mão das técnicas de ${(NOME_TIPO[r.tipo] ?? r.tipo).toLowerCase()}`;
+    case 'alvoJurado': return 'Alvo jurado: só ataca o primeiro inimigo que ferir, até ele cair';
+    case 'hpAbaixo': return `Os bônus só valem com HP abaixo de ${r.pct}%`;
+    case 'preco': return `Paga ${r.v} de ${NOME_RECURSO[r.rec]} a cada turno próprio`;
+    default: {
+      const nunca: never = r;
+      return String((nunca as { t?: string }).t ?? 'restrição');
+    }
+  }
+}
+
 const NOME_GATILHO: Record<Gatilho, string> = {
   inicio: 'No início da batalha', turno: 'A cada turno', hpBaixo: 'Com HP baixo', abate: 'Ao abater um inimigo',
   critico: 'Ao acertar um crítico', fraqueza: 'Ao acertar uma fraqueza', ferido: 'Ao ser ferido', golpeFatal: 'Ao sofrer um golpe fatal',
@@ -121,6 +146,7 @@ export function descreverCusto(c: { aura?: number; san?: number; hpPct?: number 
 export function descreverNo(no: NoGrafo): string[] {
   const l: string[] = [];
   const numeros: string[] = [];
+  if (no.numero) l.push(`${nomeForma(no.numero)} do Estilo de ${NOME_SETOR[no.setor] ?? no.setor}`);
   if (no.poder) numeros.push(`Poder ${no.poder}${no.golpes && no.golpes > 1 ? ` em ${no.golpes} golpes` : ''}`);
   else if (no.golpes && no.golpes > 1) numeros.push(`${no.golpes} golpes`);
   if (no.attr) numeros.push(`usa ${NOME_ATRIBUTO[no.attr]}`);
@@ -134,11 +160,22 @@ export function descreverNo(no: NoGrafo): string[] {
   if (no.limite) l.push('Ápice: exige o Limite cheio e o consome inteiro');
   if (no.naForma) l.push(`Só na forma ${consultarTecnica(no.naForma)?.nome ?? no.naForma}`);
   if (no.infusao) l.push(`Infusão de ${NOME_ELEMENTO[no.infusao] ?? no.infusao}`);
+  if (no.choque) l.push('Choque: disputa feixe contra feixe (martelar L)');
+  if (no.dupla) {
+    const p = [no.dupla.parceiro, no.dupla.parceiro2].filter((x): x is string => !!x).map((x) => consultarTecnica(x)?.nome ?? x);
+    l.push(no.dupla.parceiro2 ? `Tripla: dois aliados de pé, com ${p.join(' e ')}` : `Dupla: um aliado de pé com ${p[0]}`);
+  }
   for (const e of no.efeitos ?? []) l.push(descreverEfeito(e));
+  if (no.voto) {
+    const mods = descreverMods(no.voto.mods);
+    l.push(`Voto até o fim da batalha${mods ? `: ${mods}` : ''}`);
+    l.push(`Restrição: ${descreverRestricao(no.voto.restricao)}`);
+  }
 
   if (no.forma) {
     const mods = descreverMods(no.forma.mods);
-    l.push(`Forma por ${turnos(no.forma.turnos)}${mods ? `: ${mods}` : ''}`);
+    l.push(`${no.forma.estagio ? `Estágio ${no.forma.estagio}` : 'Forma'} por ${turnos(no.forma.turnos)}${mods ? `: ${mods}` : ''}`);
+    if (no.forma.estagio && no.forma.estagio > 1) l.push(`Substitui o estágio ${no.forma.estagio - 1}; ativado direto, custa ×1,5`);
     if (no.forma.dreno) l.push(`Dreno: ${no.forma.dreno.v} de ${NOME_RECURSO[no.forma.dreno.rec]} por turno`);
     for (const e of no.forma.fim ?? []) l.push(`Ao acabar: ${descreverEfeito(e)}`);
   }
@@ -174,5 +211,7 @@ export function descreverNo(no: NoGrafo): string[] {
     if (req.length) l.push(`Exige ${req.join(', ')}`);
   }
   if (no.despertar) l.push('Exige o Despertar do patrono');
+  const tranca = liberacaoExigida(no.id);
+  if (tranca) l.push(`Linha selada: exige o Vínculo de ${NOME_SETOR[tranca] ?? tranca} ou a liberação do mestre`);
   return l;
 }

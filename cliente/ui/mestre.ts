@@ -1,7 +1,7 @@
 // Painel do mestre: gaveta lateral recolhível. Cada ação vira uma MsgCliente entregue a `enviar`.
 import { VINCULOS, type Vinculo } from '../../shared/tipos';
 import type { MsgCliente, Sessao } from '../../shared/protocolo';
-import { NOME_SETOR, classe, div, el, texto } from './base';
+import { KANJI_SETOR, NOME_SETOR, classe, corSetor, div, el, som, texto } from './base';
 
 export interface DadosMestre {
   sessao: Sessao;
@@ -18,7 +18,9 @@ function botao(rotulo: string, cls = ''): HTMLButtonElement {
 
 export function criarPainelMestre(raiz: HTMLElement): PainelMestre {
   const gaveta = div('vj-mestre escondido');
-  const aba = botao('師 Mestre', 'vj-ms-aba');
+  const aba = el('button', 'vj-ms-aba');
+  aba.type = 'button';
+  aba.append(el('i', '', '師'), el('span', '', 'Mestre'));
   aba.title = 'Abrir ou recolher o painel do mestre';
   const corpo = div('vj-ms-corpo');
   gaveta.append(aba, corpo);
@@ -30,6 +32,7 @@ export function criarPainelMestre(raiz: HTMLElement): PainelMestre {
     aberta = !aberta;
     classe(gaveta, 'recolhida', !aberta);
     aba.setAttribute('aria-expanded', String(aberta));
+    som(aberta ? 'fx/ui-ok' : 'fx/ui-voltar', 0.4);
   };
   const enviar = (m: MsgCliente) => d?.enviar(m);
 
@@ -48,7 +51,10 @@ export function criarPainelMestre(raiz: HTMLElement): PainelMestre {
 
   // ----- fichas (linhas reaproveitadas para não perder o que está digitado) -----
   const sFichas = secao('Fichas');
-  interface LinhaFicha { el: HTMLElement; nome: HTMLElement; info: HTMLElement; despertar: HTMLSelectElement; chaveDesp: string }
+  interface LinhaFicha {
+    el: HTMLElement; nome: HTMLElement; info: HTMLElement; despertar: HTMLSelectElement; chaveDesp: string;
+    liberar: HTMLSelectElement; bLiberar: HTMLButtonElement; liberados: HTMLElement; chaveLib: string; jaLiberados: Set<string>;
+  }
   const linhasFicha = new Map<string, LinhaFicha>();
 
   function criarLinhaFicha(id: string): LinhaFicha {
@@ -75,8 +81,25 @@ export function criarPainelMestre(raiz: HTMLElement): PainelMestre {
     };
     const acoes = div('vj-ms-acoes');
     acoes.append(xp, dar, despertar, conceder);
-    linha.append(cab, acoes);
-    return { el: linha, nome, info, despertar, chaveDesp: '' };
+    // linhas de infusão de outro Vínculo: o mestre libera ou tranca o elemento para esta ficha
+    const liberar = el('select');
+    liberar.setAttribute('aria-label', 'Elemento de outro Vínculo');
+    const bLiberar = botao('Liberar');
+    const jaLiberados = new Set<string>();
+    const rotular = () => {
+      const tem = jaLiberados.has(liberar.value);
+      texto(bLiberar, tem ? 'Trancar' : 'Liberar');
+      classe(bLiberar, 'perigo', tem);
+    };
+    liberar.onchange = rotular;
+    bLiberar.onclick = () => {
+      if (liberar.value) enviar({ t: 'mestre.liberar', ficha: id, elemento: liberar.value, liberar: !jaLiberados.has(liberar.value) });
+    };
+    const acoes2 = div('vj-ms-acoes');
+    acoes2.append(el('span', 'vj-rot', 'ELEMENTO'), liberar, bLiberar);
+    const liberados = div('vj-ms-liberados');
+    linha.append(cab, acoes, acoes2, liberados);
+    return { el: linha, nome, info, despertar, chaveDesp: '', liberar, bLiberar, liberados, chaveLib: '', jaLiberados };
   }
 
   // ----- zona -----
@@ -185,7 +208,7 @@ export function criarPainelMestre(raiz: HTMLElement): PainelMestre {
       }
       texto(l.nome, f.nome);
       const desp = f.despertares.length ? ` · despertos: ${f.despertares.map((v) => NOME_SETOR[v] ?? v).join(', ')}` : '';
-      texto(l.info, `${f.xp} XP livres · ${f.nos.length} nós${desp}`);
+      texto(l.info, `${f.xp} XP · ${f.nos.length} nós${desp}`);
       // primeiro os Vínculos da ficha que ainda não despertaram, depois os demais
       const ordem: Vinculo[] = [...f.vinculos.filter((v) => !f.despertares.includes(v)), ...VINCULOS.filter((v) => !f.vinculos.includes(v))];
       const kd = ordem.join(',');
@@ -199,6 +222,34 @@ export function criarPainelMestre(raiz: HTMLElement): PainelMestre {
           l.despertar.append(o);
         }
         if (ordem.includes(antes as Vinculo)) l.despertar.value = antes;
+      }
+      // liberação de elemento: só os Vínculos que a ficha não tem
+      const alheios = VINCULOS.filter((v) => !f.vinculos.includes(v));
+      const lib = (f.liberados ?? []).filter((v) => alheios.includes(v));
+      const kl = `${alheios.join(',')}|${lib.join(',')}`;
+      if (kl !== l.chaveLib) {
+        l.chaveLib = kl;
+        const antes = l.liberar.value;
+        l.jaLiberados.clear();
+        for (const v of lib) l.jaLiberados.add(v);
+        l.liberar.replaceChildren();
+        for (const v of alheios) {
+          const o = el('option', '', `${NOME_SETOR[v] ?? v}${lib.includes(v) ? ' · liberado' : ''}`);
+          o.value = v;
+          l.liberar.append(o);
+        }
+        if (alheios.includes(antes as Vinculo)) l.liberar.value = antes;
+        l.liberar.onchange?.(new Event('change'));
+        l.liberados.replaceChildren();
+        for (const v of lib) {
+          const chip = el('button', 'vj-ms-chip');
+          chip.type = 'button';
+          chip.style.setProperty('--cor', corSetor(v));
+          chip.title = `Trancar ${NOME_SETOR[v] ?? v}`;
+          chip.append(el('i', '', KANJI_SETOR[v] ?? '封'), el('span', '', NOME_SETOR[v] ?? v), el('b', '', '×'));
+          chip.onclick = () => enviar({ t: 'mestre.liberar', ficha: f.id, elemento: v, liberar: false });
+          l.liberados.append(chip);
+        }
       }
     }
     for (const [id, l] of linhasFicha) {

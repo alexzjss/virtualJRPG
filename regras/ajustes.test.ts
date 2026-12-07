@@ -23,7 +23,7 @@ describe('ajustes de regras (regras-ajustes.md)', () => {
     expect(Math.abs(dCom - dSem * 0.5)).toBeLessThanOrEqual(1);
   });
 
-  it('2. campo `dominio` em nó de outro tipo = domínio menor (mesmo mecanismo, sempre perde a disputa)', () => {
+  it('2. campo `dominio` em nó de outro tipo = domínio menor (mesmo mecanismo; disputa com −30 contra Domínio verdadeiro)', () => {
     const [menor, real] = tecs(
       { id: 'aj-dom-menor', nome: 'Domínio Menor', tipo: 'suporte', elemento: 'oculto', alvo: 'self', dominio: { turnos: 3, aliados: { def: 25 } } },
       { id: 'aj-dom-real', nome: 'Domínio Real', tipo: 'dominio', elemento: 'oculto', alvo: 'self', dominio: { turnos: 5 } },
@@ -37,7 +37,7 @@ describe('ajustes de regras (regras-ajustes.md)', () => {
     agir(e, usar('x-1', real));
     expect(e.dominio?.no).toBe(real);
     expect(e.dominio?.dono).toBe('x-1');
-    // e perde automaticamente a disputa contra um Domínio verdadeiro
+    // e a disputa contra um Domínio verdadeiro leva −30 na rolagem (com stats iguais e dado empatado, perde)
     const ev2 = agir(e, usar('h', menor));
     expect(e.dominio?.no).toBe(real);
     expect(evs(ev2, 'dominio')).toContainEqual({ t: 'dominio', dono: 'h', no: menor, ativo: false });
@@ -247,10 +247,11 @@ describe('ajustes de regras (regras-ajustes.md)', () => {
 describe('varredura do grafo real', () => {
   const boneco = () => def('boneco', { hpMax: 99999, quebraMax: 9999, arma: { nome: 'pena', cat: 'corte', poder: 1 }, attrs: { ...ATTRS_50, FOR: 5 } });
 
-  /** h conhece só o nó testado; 'vivo' conhece tudo (cobre pares `dupla`); 'morto' começa caído (alvo de `reviver`). */
+  /** h conhece só o nó testado; 'vivo'/'vivo2' conhecem tudo (cobre pares `dupla` e `tripla`, que exigem aliados distintos); 'morto' começa caído (alvo de `reviver`). */
   function cenaPara(no: NoGrafo): EstadoBatalha {
+    const todos = grafo.nos.map((n) => n.id);
     const e = batalha(
-      [ficha('h', { nos: [no.id] }), ficha('vivo', { nos: grafo.nos.map((n) => n.id) }), ficha('morto')],
+      [ficha('h', { nos: [no.id] }), ficha('vivo', { nos: todos }), ficha('vivo2', { nos: todos }), ficha('morto')],
       [boneco()],
       rngSemeado(3),
     ).e;
@@ -289,7 +290,7 @@ describe('varredura do grafo real', () => {
       }
     }
     expect(quebrados).toEqual([]);
-  });
+  }, 20000);
 
   it('passivas: aplicadas a um combatente numa batalha de 3 rodadas sem erro', () => {
     const quebrados: string[] = [];
@@ -311,5 +312,5 @@ describe('varredura do grafo real', () => {
       }
     }
     expect(quebrados).toEqual([]);
-  });
+  }, 20000);
 });

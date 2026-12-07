@@ -40,8 +40,8 @@ describe('condições', () => {
     const grito = sup([{ t: 'cond', cond: 'atkUp', turnos: 1 }]);
     const e = cena([grito]);
     agir(e, usar('h', grito));
-    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([20]); // 20 × 1,25 − 5
-    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([15]);
+    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([15]); // 20 × 1,25 × 0,8 − 5
+    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([11]);
   });
   it('multiplicadores: fraco, exposto, defUp; molhado amplia raio; maldição corta cura', () => {
     const raio = atk([], { elemento: 'indra' });
@@ -53,10 +53,10 @@ describe('condições', () => {
       c(e, quem).conds = [];
       return d;
     };
-    expect(com('h', 'fraco')).toEqual([10]);
-    expect(com('x-1', 'exposto')).toEqual([19]);
-    expect(com('x-1', 'defUp')).toEqual([11]);
-    expect(com('x-1', 'molhado', raio)).toEqual([20]); // 15 × 1,3
+    expect(com('h', 'fraco')).toEqual([7]);
+    expect(com('x-1', 'exposto')).toEqual([14]);
+    expect(com('x-1', 'defUp')).toEqual([8]);
+    expect(com('x-1', 'molhado', raio)).toEqual([14]); // 11 × 1,3
     c(e, 'amigo').hp = 10;
     expect(evs(agir(e, usar('h', cura, 'amigo')), 'cura')[0]).toMatchObject({ alvo: 'amigo', v: 20, rec: 'hp' });
     c(e, 'amigo').conds = [{ cond: 'maldicao', turnos: 9 }];
@@ -127,11 +127,11 @@ describe('efeitos de técnica', () => {
     const e = cena([peste, muita]);
     expect(evs(agir(e, usar('h', peste)), 'cond')[0]).toMatchObject({ cond: 'doenca', turnos: 5, aplicada: true });
     expect(c(e, 'h').hpMax).toBe(100); // 105 × 0,95
-    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([17]); // 20 × 1,08 − 5
+    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([12]); // 20 × 0,8 × 1,08 − 5
     agir(e, usar('h', muita));
     expect(c(e, 'h').conds.find((k) => k.cond === 'doenca')!.n).toBe(20);
     expect(c(e, 'h').hpMax).toBe(84);
-    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([21]); // 20 × 1,32 − 5
+    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([16]); // 20 × 0,8 × 1,32 − 5
   });
   it('empurrar atrasa o alvo e acelerar adianta o usuário (em % de um turno)', () => {
     const empurra = atk([{ t: 'empurrar', v: 50 }]);
@@ -157,16 +157,16 @@ describe('efeitos de técnica', () => {
     const hp = c(e, 'x-1').hp;
     const ev = agir(e, usar('h', estouro, 'x-1'));
     expect(evs(ev, 'selo')).toEqual([{ t: 'selo', alvo: 'x-1', detonou: true, v: 15 }]); // selo 10 + extra 10 − 5
-    expect(c(e, 'x-1').hp).toBe(hp - 15 - 15);
+    expect(c(e, 'x-1').hp).toBe(hp - 11 - 15);
     expect(evs(agir(e, usar('h', estouro, 'x-1')), 'selo')).toHaveLength(0);
   });
   it('detonar condição: consome e causa dano extra', () => {
     const explode = atk([{ t: 'detonar', oque: 'queimadura', poder: 10 }]);
     const e = cena([explode]);
-    expect(danos(agir(e, usar('h', explode, 'x-1')))).toEqual([15]);
+    expect(danos(agir(e, usar('h', explode, 'x-1')))).toEqual([11]);
     c(e, 'x-1').conds = [{ cond: 'queimadura', turnos: 3 }];
     const ev = agir(e, usar('h', explode, 'x-1'));
-    expect(danos(ev)).toEqual([15, 5]);
+    expect(danos(ev)).toEqual([11, 5]);
     expect(evs(ev, 'condFim')).toContainEqual({ t: 'condFim', alvo: 'x-1', cond: 'queimadura' });
   });
   it('drenar: devolve parte do dano como HP, ou rouba Aura do alvo', () => {
@@ -174,12 +174,12 @@ describe('efeitos de técnica', () => {
     const sifao = atk([{ t: 'drenar', rec: 'aura', pct: 50 }]);
     const e = cena([vampiro, sifao]);
     c(e, 'h').hp = 50;
-    expect(evs(agir(e, usar('h', vampiro, 'x-1')), 'cura')[0]).toMatchObject({ alvo: 'h', v: 8, rec: 'hp' });
-    expect(c(e, 'h').hp).toBe(58);
+    expect(evs(agir(e, usar('h', vampiro, 'x-1')), 'cura')[0]).toMatchObject({ alvo: 'h', v: 6, rec: 'hp' });
+    expect(c(e, 'h').hp).toBe(56);
     c(e, 'h').aura = 10;
     agir(e, usar('h', sifao, 'x-1'));
-    expect(c(e, 'x-1').aura).toBe(42);
-    expect(c(e, 'h').aura).toBe(18);
+    expect(c(e, 'x-1').aura).toBe(44);
+    expect(c(e, 'h').aura).toBe(16);
   });
   it('ganhar, perder, escudo', () => {
     const sopro = sup([{ t: 'ganhar', rec: 'aura', v: 5 }, { t: 'ganhar', rec: 'limite', v: 20 }, { t: 'ganhar', rec: 'hp', v: 10, em: 'aliados' }, { t: 'escudo', v: 20 }]);
@@ -191,8 +191,8 @@ describe('efeitos de técnica', () => {
     expect(c(e, 'amigo').hp).toBe(60);
     expect(evs(ev, 'recurso')).toContainEqual({ t: 'recurso', id: 'h', rec: 'aura', delta: 5 });
     const golpe = agir(e, usar('x-1', GOLPE, 'h'));
-    expect(evs(golpe, 'dano')[0]).toMatchObject({ v: 15, emEscudo: 15 });
-    expect(c(e, 'h')).toMatchObject({ hp: 60, escudo: 5 });
+    expect(evs(golpe, 'dano')[0]).toMatchObject({ v: 11, emEscudo: 11 });
+    expect(c(e, 'h')).toMatchObject({ hp: 60, escudo: 9 });
     agir(e, usar('h', seca, 'x-1'));
     expect(c(e, 'x-1').aura).toBe(40);
   });
@@ -225,32 +225,34 @@ describe('efeitos de técnica', () => {
     const contra = atk([{ t: 'contra', cond: 'marcado', mult: 2 }]);
     const furia = atk([{ t: 'furia', mult: 2 }]);
     const e = cena([fura, executa, contra, furia]);
-    expect(danos(agir(e, usar('h', fura, 'x-1')))).toEqual([20]);
-    expect(danos(agir(e, usar('h', executa, 'x-1')))).toEqual([15]);
-    expect(danos(agir(e, usar('h', contra, 'x-1')))).toEqual([15]);
-    expect(danos(agir(e, usar('h', furia, 'x-1')))).toEqual([15]);
+    expect(danos(agir(e, usar('h', fura, 'x-1')))).toEqual([16]);
+    expect(danos(agir(e, usar('h', executa, 'x-1')))).toEqual([11]);
+    expect(danos(agir(e, usar('h', contra, 'x-1')))).toEqual([11]);
+    expect(danos(agir(e, usar('h', furia, 'x-1')))).toEqual([11]);
     c(e, 'x-1').hp = 100;
-    expect(danos(agir(e, usar('h', executa, 'x-1')))).toEqual([35]);
+    expect(danos(agir(e, usar('h', executa, 'x-1')))).toEqual([27]);
     c(e, 'x-1').conds = [{ cond: 'marcado', turnos: 5 }];
-    expect(danos(agir(e, usar('h', contra, 'x-1')))).toEqual([35]);
+    expect(danos(agir(e, usar('h', contra, 'x-1')))).toEqual([27]);
     c(e, 'x-1').conds = [];
     c(e, 'h').hp = 21; // falta 80% do HP: ×1,8
-    expect(danos(agir(e, usar('h', furia, 'x-1')))).toEqual([31]);
+    expect(danos(agir(e, usar('h', furia, 'x-1')))).toEqual([24]);
   });
   it('ricochete salta para outros inimigos com poder decrescente', () => {
     const salto = atk([{ t: 'ricochete', n: 2, mult: 0.5 }]);
     const e = cena([salto], [], 3);
     vez(e, 'h');
-    expect(motor.telegrafar(e, usar('h', salto, 'x-1')).golpes).toEqual([{ alvo: 'x-1', i: 0 }, { alvo: 'x-2', i: 1 }, { alvo: 'x-3', i: 2 }]);
+    expect(motor.telegrafar(e, usar('h', salto, 'x-1')).golpes).toEqual([
+      { alvo: 'x-1', i: 0, defesa: 'aparar' }, { alvo: 'x-2', i: 1, defesa: 'aparar' }, { alvo: 'x-3', i: 2, defesa: 'aparar' },
+    ]);
     const ev = agir(e, usar('h', salto, 'x-1'));
-    expect(evs(ev, 'dano').map((d) => [d.alvo, d.v])).toEqual([['x-1', 15], ['x-2', 5], ['x-3', 1]]);
+    expect(evs(ev, 'dano').map((d) => [d.alvo, d.v])).toEqual([['x-1', 11], ['x-2', 3], ['x-3', 1]]);
   });
   it('eco repete o golpe com pct% no próximo turno do usuário', () => {
     const eco = atk([{ t: 'eco', pct: 50 }]);
     const e = cena([eco]);
-    expect(danos(agir(e, usar('h', eco, 'x-1')))).toEqual([15]);
+    expect(danos(agir(e, usar('h', eco, 'x-1')))).toEqual([11]);
     const ev = passar(e, 'h');
-    expect(evs(ev, 'dano')[0]).toMatchObject({ ator: 'h', alvo: 'x-1', v: 5 });
+    expect(evs(ev, 'dano')[0]).toMatchObject({ ator: 'h', alvo: 'x-1', v: 3 });
     expect(danos(passar(e, 'h'))).toEqual([]);
   });
   it('quebra: dano extra na barra de Quebra', () => {
@@ -263,7 +265,7 @@ describe('efeitos de técnica', () => {
     const e = cena([guarda]);
     agir(e, usar('h', guarda, 'amigo'));
     vez(e, 'x-1');
-    expect(motor.telegrafar(e, usar('x-1', GOLPE, 'amigo')).golpes).toEqual([{ alvo: 'h', i: 0 }]);
+    expect(motor.telegrafar(e, usar('x-1', GOLPE, 'amigo')).golpes).toEqual([{ alvo: 'h', i: 0, defesa: 'aparar' }]);
     const ev = agir(e, usar('x-1', GOLPE, 'amigo'));
     expect(evs(ev, 'dano')[0].alvo).toBe('h');
     expect(c(e, 'amigo').hp).toBe(105);
@@ -318,14 +320,14 @@ describe('formas', () => {
     vez(e, 'h');
     expect(motor.opcoes(e, 'h').find((o) => o.no === forma)).toMatchObject({ usavel: false, motivo: 'Forma já ativa' });
     const t1 = agir(e, usar('h', soNaForma, 'x-1'));
-    expect(danos(t1)).toEqual([35]); // 20 × 2 − 5
+    expect(danos(t1)).toEqual([27]); // 20 × 2 × 0,8 − 5
     expect(evs(t1, 'recurso')).toContainEqual({ t: 'recurso', id: 'h', rec: 'aura', delta: -5 });
     const t2 = agir(e, usar('h', GOLPE, 'x-1'));
     expect(evs(t2, 'forma')).toEqual([{ t: 'forma', id: 'h', no: forma, ativa: false }]);
     expect(evs(t2, 'cond')[0]).toMatchObject({ alvo: 'h', cond: 'exausto', aplicada: true });
     expect(c(e, 'h').forma).toBeUndefined();
     expect(c(e, 'h').aura).toBe(20);
-    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([15]);
+    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([11]);
   });
   it('uma por vez: a nova encerra a antiga; sem recurso para o dreno, a forma cai', () => {
     const e = cena([forma, outra]);
@@ -352,13 +354,13 @@ describe('Domínio', () => {
     expect(e.dominio).toMatchObject({ no: dom, dono: 'h', turnos: 2 });
     const t1 = agir(e, usar('h', GOLPE, 'x-1'));
     expect(evs(t1, 'rolagem')[0].chance).toBe(80); // AGI do inimigo −20
-    expect(danos(t1)).toEqual([35]);
+    expect(danos(t1)).toEqual([27]);
     expect(c(e, 'x-1').aura).toBe(45); // pulso
-    expect(danos(agir(e, usar('amigo', GOLPE, 'x-1')))).toEqual([35]);
+    expect(danos(agir(e, usar('amigo', GOLPE, 'x-1')))).toEqual([27]);
     const t2 = agir(e, { ator: 'h', tipo: 'passar' });
     expect(evs(t2, 'dominio')).toEqual([{ t: 'dominio', dono: 'h', no: dom, ativo: false }]);
     expect(e.dominio).toBeUndefined();
-    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([15]);
+    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([11]);
   });
   it('novo Domínio disputa (INT+SAB+Aura) com o atual', () => {
     const e = cena([dom], [dom]);

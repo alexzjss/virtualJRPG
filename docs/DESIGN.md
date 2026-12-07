@@ -74,18 +74,49 @@ Números são ponto de partida; o agente de lógica ajusta com simulação e doc
   Poder por grau (golpe único, um alvo): 8–12, 13–18, 19–26, 27–36, 38–50, 55+. Área: −30%. Custos de Aura: 3–5, 5–8, 8–12, 12–16, 16–22.
 
 ## Grafo de habilidades
-- Cada setor exporta `export const <SETOR>: NoGrafo[]` em `grafo/setores/<setor>.ts`. Ids `setor-slug`.
+- Cada setor exporta `export const <SETOR>: NoGrafo[]` e `export const RAMOS_<SETOR>: RamoInfo[]` em `grafo/setores/<setor>.ts`.
+  Ids `setor-slug`. `grafo/index.ts` junta tudo em `NOS`, `RAMOS` e `grafo` (`Grafo.ramos` alimenta o painel da mandala).
 - Toda técnica de `docs/conceitos/kit-atual.json` existe no grafo com **o mesmo nome**, `atual: true` e grau 1–3 (são o começo
   da progressão, não o topo). O resto do setor nasce delas: cada técnica atual é raiz ou elo de uma **cadeia** com pelo menos
   uma evolução e uma derivada; as mais marcantes puxam cadeias de 4 a 6 elos até um ápice ou domínio.
-- Vínculo sem técnica atual (Kagutsuchi, Susanoo, Atlas, Amaterasu, Shukketsu; Tsukuyomi próprio) nasce de 3 ou 4 raízes novas.
-- Por setor de Vínculo: ~36–40 nós em 4 a 5 ramos; proporção alvo: 40% ataques, 15% suporte/cura, 12% formas, 20% passivas/maestrias,
-  o resto mental/domínio. Um **Domínio** (grau 6, `despertar`) e um **ápice de Limite** por Vínculo.
-- **Infusões** (rel `infusao`): técnica + sistema aberto (aura, oculto, frio, fis). Ex.: Canhão de Aura + frio = Canhão de Aura Gélido.
-  Infusão com elemento de OUTRO Vínculo não existe sozinha: vira **dupla**.
+- **Tamanho:** 60 a 70 nós por setor (meta 62–68; ~780 no total), em ramos de 5 a 14 nós. Proporção alvo por Vínculo: 40% ataques,
+  15% suporte/cura, 12% formas, 20% passivas/maestrias, o resto mental/domínio/voto. Um **Domínio** (grau 6, `despertar`) e um
+  **ápice de Limite** por Vínculo.
+- **Lógica de linha:** cada ramo é uma linha com começo, meio e fim, descrita no seu `RamoInfo` (`tema`: do que trata;
+  `progressao`: como evolui do primeiro ao último nó). Cada nó herda o gesto do pai e acrescenta UMA coisa (golpes, alcance,
+  efeito, elemento ou função); a `desc` do filho deixa ver o pai. Nenhum nó solto, nenhum par de nós que faz o mesmo. O grau
+  sobe no máximo 1 por elo (única exceção: a tripla, grau 5, pode nascer de um nó de grau 3).
+- Peças de todo **setor de Vínculo**:
+  - **Formas numeradas** (`numero` 1..N, N de 7 a 10): o "Estilo" do Vínculo. Sem buraco nem repetição; o grau não diminui com
+    o número; a última é ápice; todas com `anim.kanji`. A cena mostra "Estilo de <Vínculo> · Nª Forma".
+  - **Escala de magia:** uma linha de 3 graus do mesmo feitiço + a versão em área, derivada do 2º grau.
+  - **Transformação em estágios:** 3 formas em cadeia de `evolucao` com `forma.estagio` 1, 2, 3, dreno de **Sanidade** e `fim`
+    com sequela; 1 a 2 técnicas `naForma`.
+  - **Voto** (`tipo: 'voto'`, campo `voto`: mods + `Restricao`; sem poder, sem alvo) e **Reação** (1 a 2 passivas com gatilho
+    `aparoPerfeito`/`esquivaPerfeita` e efeito `golpe`; `golpe` só existe dentro de gatilho).
+  - **Choque** (`choque: true`): 1 feixe/onda de ataque, alvo único, grau ≥ 3.
+  - **Tripla** (rel `tripla`, grau 5): três espelhos, um em cada setor do trio, com o mesmo nome, poder e custo;
+    `dupla.parceiro` e `parceiro2` apontam os outros dois; `requer` um nó de grau 3–4 do próprio setor. Trios e ids fixos:
+    indra/fuhaku/hiruko `<setor>-tripla-juramento-dos-tres` · kagutsuchi/susanoo/atlas `<setor>-tripla-nascimento-da-ilha` ·
+    amaterasu/tsukuyomi/shukketsu `<setor>-tripla-eclipse-de-sangue` · marcial/aura/oculto `<setor>-tripla-formacao-do-triangulo`.
+- **Infusões** (rel `infusao`): técnica + sistema aberto (aura, oculto, frio, fis) é livre. Ex.: Canhão de Aura + frio = Canhão Gélido.
+- **Linhas de infusão trancadas:** infusão com o elemento de OUTRO Vínculo abre uma linha paralela à do molde: o primeiro nó tem
+  `rel: 'infusao'`, `infusao: X`, `requerLiberacao: X`, `requer: [molde]`, nome "<Molde> <qualidade do elemento>" (Trovejante, de
+  Brasa, Abissal, Titânico, Solar, Lunar, Rubro, Pestilento, de Vendaval), o efeito típico de X e pelo menos 1 evolução que
+  continua a linha. Os descendentes herdam a tranca pelo `requer` (não precisam repetir o campo). Só aprende quem tem o Vínculo X
+  ou recebeu a liberação do mestre (`Ficha.liberados`, mensagem `mestre.liberar`). Cada Vínculo tem pelo menos 3 linhas, a partir de 2 moldes; a linha
+  normal do molde continua existindo ao lado. Na mandala, as linhas trancadas ficam em colunas na borda do ramo do molde.
 - **Duplas** (rel `dupla`): nó no setor A com `dupla.parceiro` = id de um nó do setor B, e o espelho em B apontando para A.
   Cada Vínculo tem 2 a 3 duplas com vizinhos temáticos. Indra×Fuhaku×Hiruko (os três da campanha) têm duplas entre si.
 - **Fusões** (rel `fusao`): `requer` com nós de dois ramos do mesmo setor, ou de um Vínculo + Marcial/Aura/Oculto.
+- **Setores abertos** (sem Formas numeradas nem estágios de Sanidade): **Aura** tem a matriz do Canhão de Aura (uma linha trancada
+  por Vínculo, 9 ao todo), o ramo Frio livre, transformação em 3 estágios com dreno de Aura, Canhões com `choque`, técnicas
+  `uniao` (carga de grupo) e 1 Voto. **Marcial** tem os Portões em 5 estágios (dreno de HP, sequela no fim), a Liberação da arma,
+  a linha de Reações, 2 Votos e infusões trancadas de Golpe Pesado e Fio Afiado. **Oculto** tem o ramo de Votos e Restrições
+  (5 a 6 Votos, um por tipo de `Restricao`), a escala de maldições e o Contrato de Azazel.
+- **Validação** (`npx vitest run grafo`, `npx tsx grafo/relatorio.ts [--curto]`): erros para estrutura (ids, pais, ciclos, graus,
+  XP, espelhos de dupla e tripla, Voto, tranca, numeração, estágios, choque, `golpe` fora de gatilho, ramo sem `RamoInfo`, tamanho
+  de setor e de ramo, nó órfão); avisos para proporções e peças obrigatórias que faltam.
 - Casos especiais do kit atual: "Mundo do Tsukuyomi" e "Passo do Cão-de-Caça" (elemento tsukuyomi, concedidos pelo contrato de
   Azazel) moram no setor **Oculto**, ramo "Contrato de Azazel". "Cólera", "Kai", "Clareza", "Inconsciência", "Intuição", "Carregar",
   "Golpe Pesado", "Alvo na Mira", "Fio Afiado", "Soco da Dualidade", "Lâmina da Irmandade" moram no **Marcial**.

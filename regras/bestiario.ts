@@ -1,6 +1,7 @@
 // Bestiário: inimigos e suas técnicas próprias (ids `inimigo-<slug>`). Números ajustados por `regras/sim.ts`.
 import type { AnimSpec, Atributo, DefInimigo, Elemento, NoGrafo, Setor } from '../shared/tipos';
 import { AJUSTE_PATENTE } from './numeros';
+import { TECNICAS_YOKAI, YOKAI } from './bestiario-yokai';
 
 const SETOR_DE: Partial<Record<Elemento, Setor>> = { fis: 'marcial', frio: 'aura' };
 
@@ -22,17 +23,6 @@ function attrs(FOR: number, CON: number, DES: number, AGI: number, INT: number, 
 }
 
 const TECNICAS: NoGrafo[] = [
-  // ----- onryo -----
-  tec({
-    id: 'inimigo-lamento-do-afogado', nome: 'Lamento do Afogado', tipo: 'mental', elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo',
-    poder: 12, custo: { aura: 3 }, efeitos: [{ t: 'cond', cond: 'medo', turnos: 2, chance: 25 }],
-    desc: 'O grito de quem morreu sem ser ouvido. Entra pelo ouvido e fica.', anim: a('onda', 'aproximacao'),
-  }),
-  tec({
-    id: 'inimigo-toque-sem-pulso', nome: 'Toque Sem Pulso', tipo: 'ataque', elemento: 'frio', attr: 'INT', alvo: 'inimigo',
-    poder: 9, efeitos: [{ t: 'cond', cond: 'lento', turnos: 2, chance: 30 }],
-    desc: 'Dedos que atravessam a carne e esfriam o sangue por dentro.', anim: a('agarrao', 'ombro'),
-  }),
   // ----- larva de hiruko -----
   tec({
     id: 'inimigo-mordida-podre', nome: 'Mordida Podre', tipo: 'ataque', elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo',
@@ -92,27 +82,6 @@ const TECNICAS: NoGrafo[] = [
     custo: { aura: 3 }, ct: 70, efeitos: [{ t: 'cond', cond: 'defUp', turnos: 3 }, { t: 'cond', cond: 'provocar', turnos: 2 }],
     desc: 'Os selos do peito acendem. Tudo que ataca é puxado para ele.', anim: a('buff', 'orbita'),
   }),
-  // ----- oni menor -----
-  tec({
-    id: 'inimigo-clava-em-brasa', nome: 'Clava em Brasa', tipo: 'ataque', elemento: 'kagutsuchi', attr: 'FOR', alvo: 'inimigo',
-    poder: 22, efeitos: [{ t: 'cond', cond: 'queimadura', turnos: 2, chance: 40 }],
-    desc: 'Ferro que nunca esfriou desde a forja. O golpe cheira a cabelo queimado.', anim: a('soco', 'ombro'),
-  }),
-  tec({
-    id: 'inimigo-bafo-do-inferno', nome: 'Bafo do Inferno', tipo: 'ataque', elemento: 'kagutsuchi', attr: 'INT', alvo: 'inimigos',
-    poder: 15, custo: { aura: 6 }, efeitos: [{ t: 'cond', cond: 'queimadura', turnos: 2, chance: 25 }],
-    desc: 'Ele ri, e o riso sai em chamas baixas que lambem o chão.', anim: a('rajada', 'aerea'),
-  }),
-  tec({
-    id: 'inimigo-furia-do-oni', nome: 'Fúria do Oni', tipo: 'forma', elemento: 'kagutsuchi', alvo: 'self',
-    custo: { aura: 5 }, ct: 60, forma: { turnos: 3, mods: { atk: 25, def: -15, agi: 8 }, fim: [{ t: 'cond', cond: 'exausto', turnos: 2 }] },
-    desc: 'A pele racha e a brasa de dentro aparece. Bate mais forte e esquece de se guardar.', anim: a('forma', 'orbita', { cutin: true, kanji: '鬼' }),
-  }),
-  tec({
-    id: 'inimigo-esmagar', nome: 'Esmagar', tipo: 'ataque', elemento: 'fis', attr: 'FOR', alvo: 'inimigo',
-    poder: 34, carga: 1, ct: 120, efeitos: [{ t: 'cond', cond: 'atordoado', turnos: 1, chance: 35 }, { t: 'perfurar', pct: 50 }],
-    desc: 'Ergue a clava com as duas mãos e espera. Quem ainda estiver ali quando ela descer, fica.', anim: a('soco', 'aerea', { cutin: true, kanji: '砕' }),
-  }),
   // ----- kitsune sombria -----
   tec({
     id: 'inimigo-fogo-fatuo', nome: 'Fogo-Fátuo', tipo: 'ataque', elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo',
@@ -161,14 +130,6 @@ const TECNICAS: NoGrafo[] = [
 
 const LISTA: DefInimigo[] = [
   {
-    id: 'onryo', nome: 'Onryō', patente: 'lacaio', elemento: 'tsukuyomi',
-    attrs: attrs(25, 20, 40, 50, 45, 40, 30, 30), hpMax: 30, auraMax: 12, quebraMax: 14,
-    fraquezas: ['amaterasu', 'aura', 'indra'], resistencias: ['fis', 'tsukuyomi'],
-    nos: ['inimigo-lamento-do-afogado', 'inimigo-toque-sem-pulso'],
-    arma: { nome: 'unhas', cat: 'desarmado', poder: 6 },
-    visual: { nome: 'Onryō', cor: '#9db4d8', forma: 'espectro', escala: 1, arma: 'garras' }, xp: 2,
-  },
-  {
     id: 'larva-de-hiruko', nome: 'Larva de Hiruko', patente: 'lacaio', elemento: 'hiruko',
     attrs: attrs(40, 30, 30, 35, 20, 25, 10, 30), hpMax: 36, auraMax: 8, quebraMax: 14,
     fraquezas: ['kagutsuchi', 'frio', 'fuhaku'], resistencias: ['hiruko'],
@@ -199,14 +160,6 @@ const LISTA: DefInimigo[] = [
     nos: ['inimigo-punho-de-lapide', 'inimigo-selo-de-peso', 'inimigo-muralha-selada'],
     arma: { nome: 'punhos de pedra', cat: 'impacto', poder: 9 },
     visual: { nome: 'Golem de Selo', cor: '#8a8474', forma: 'colosso', escala: 1.5, arma: 'nenhuma' }, xp: 5,
-  },
-  {
-    id: 'oni-menor', nome: 'Oni Menor', patente: 'elite', elemento: 'kagutsuchi',
-    attrs: attrs(65, 55, 40, 40, 40, 35, 30, 40), hpMax: 190, auraMax: 30, quebraMax: 50,
-    fraquezas: ['susanoo', 'frio', 'fuhaku'], resistencias: ['kagutsuchi'],
-    nos: ['inimigo-clava-em-brasa', 'inimigo-bafo-do-inferno', 'inimigo-furia-do-oni', 'inimigo-esmagar'],
-    arma: { nome: 'clava de ferro', cat: 'impacto', poder: 11 },
-    visual: { nome: 'Oni Menor', cor: '#c8402a', forma: 'colosso', escala: 1.6, arma: 'nenhuma' }, xp: 12,
   },
   {
     id: 'kitsune-sombria', nome: 'Kitsune Sombria', patente: 'elite', elemento: 'tsukuyomi',
@@ -276,9 +229,9 @@ const LISTA_INVOCACOES: DefInimigo[] = [
 export const INVOCACOES: Record<string, DefInimigo> = Object.fromEntries(LISTA_INVOCACOES.map((d) => [d.id, d]));
 
 // ----- ajuste por patente (regras/numeros.ts) + validação: erros de dados falham alto, já na carga do módulo -----
-const porId: Record<string, NoGrafo> = Object.fromEntries(TECNICAS.map((t) => [t.id, t]));
+const porId: Record<string, NoGrafo> = Object.fromEntries([...TECNICAS, ...TECNICAS_YOKAI].map((t) => [t.id, t]));
 const ajustadas: Record<string, NoGrafo> = {};
-const FINAIS: DefInimigo[] = LISTA.map((d) => {
+const FINAIS: DefInimigo[] = [...LISTA, ...YOKAI].map((d) => {
   const aj = AJUSTE_PATENTE[d.patente];
   for (const id of d.nos) {
     const t = porId[id];
@@ -294,7 +247,7 @@ const FINAIS: DefInimigo[] = LISTA.map((d) => {
     arma: { ...d.arma, poder: Math.round(d.arma.poder * aj.poder) },
   };
 });
-for (const t of TECNICAS) if (!ajustadas[t.id]) throw new Error(`bestiário: técnica '${t.id}' não pertence a nenhum inimigo`);
+for (const t of [...TECNICAS, ...TECNICAS_YOKAI]) if (!ajustadas[t.id]) throw new Error(`bestiário: técnica '${t.id}' não pertence a nenhum inimigo`);
 
 for (const t of TEC_INVOCACOES) {
   if (ajustadas[t.id]) throw new Error(`bestiário: técnica de invocação '${t.id}' repete um id`);

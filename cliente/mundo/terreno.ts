@@ -14,13 +14,13 @@ interface Paleta {
 }
 const PALETAS: Record<string, Paleta> = {
   vila: {
-    chao: ['#93bd6a', '#86b160', '#a0c777'], caminho: ['#d2bf96', '#c6b288', '#dccba4'], capim: ['#7fae58', '#76a552', '#88b660'],
-    degrau: ['#b9b6c4', '#aeabba'], paredeTopo: ['#8fae6c', '#83a363', '#9ab877'], paredeLado: ['#9b8f84', '#8d8279'],
-    terra: '#8a6f55', fundo: '#5e4d48', agua: ['#3f8fc2', '#5fb0d8', '#bfeaf5', '#f4fdff'], capimBase: '#4f8a44', capimPonta: '#a9d86e',
+    chao: ['#6f9460', '#648a5a', '#7a9d66'], caminho: ['#b3a184', '#a8967b', '#bcab8e'], capim: ['#5f8654', '#587e50', '#68905a'],
+    degrau: ['#b9b6c4', '#aeabba'], paredeTopo: ['#5f7f5a', '#567553', '#688862'], paredeLado: ['#6f6a74', '#625e6a'],
+    terra: '#5f4d48', fundo: '#3a3038', agua: ['#2f5f8a', '#4a80a8', '#a6cfe6', '#e6f4fb'], capimBase: '#3f6b48', capimPonta: '#86b06a',
   },
   floresta: {
-    chao: ['#5f8c5c', '#557f55', '#6b9765'], caminho: ['#93825f', '#877757', '#9f8e6c'], capim: ['#4f7c52', '#48744d', '#57855a'],
-    degrau: ['#9a98ac', '#8c8aa0'], paredeTopo: ['#3d6650', '#375d4b', '#447058'], paredeLado: ['#55504f', '#4a4648'],
+    chao: ['#4a6f58', '#426652', '#54795e'], caminho: ['#7d7260', '#736958', '#877c68'], capim: ['#3f654f', '#395d49', '#476e55'],
+    degrau: ['#9a98ac', '#8c8aa0'], paredeTopo: ['#2a4a44', '#25423e', '#30524a'], paredeLado: ['#34303a', '#2c2934'],
     terra: '#5a4a44', fundo: '#3a3038', agua: ['#2f6f8a', '#4a93a8', '#a6dfe0', '#e6fbf7'], capimBase: '#2f6148', capimPonta: '#8fc46a',
   },
   masmorra: {
@@ -55,9 +55,12 @@ function ruido(x: number, z: number, escala: number, semente: number): number {
 class Malha {
   pos: number[] = [];
   cor: number[] = [];
+  uv: number[] = [];
   private c = new THREE.Color();
   quad(a: number[], b: number[], c: number[], d: number[], hex: string, tom = 1): void {
     this.pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    // uv em metros de mundo (a textura de pinceladas atravessa as células e quebra a grade)
+    for (const v of [a, b, c, a, c, d]) this.uv.push((v[0] + v[1] * 0.37) * 0.085, (v[2] + v[1] * 0.61) * 0.085);
     this.c.set(hex).multiplyScalar(tom);
     for (let i = 0; i < 6; i++) this.cor.push(this.c.r, this.c.g, this.c.b);
   }
@@ -79,6 +82,7 @@ class Malha {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.cor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.computeVertexNormals();
     return g;
   }
@@ -231,7 +235,7 @@ export function criarTerreno(zona: ZonaDef, kit: KitMateriais): Terreno {
             const z0 = cz + j / 2;
             const n = lajota || c === '^'
               ? acaso2(cx, cz, sem + 11)
-              : ruido(x0 + 0.25, z0 + 0.25, c === '=' ? 1.3 : 2.6, sem + 13) * 0.75 + acaso2(Math.floor(x0 * 2), Math.floor(z0 * 2), sem) * 0.25;
+              : ruido(x0 + 0.25, z0 + 0.25, c === '=' ? 1.6 : 3.4, sem + 13) * 0.86 + ruido(x0 + 0.25, z0 + 0.25, 0.9, sem + 17) * 0.14;
             chao.topo(x0, z0, x0 + 0.5, z0 + 0.5, y, escolha(lista, n));
           }
         }
@@ -297,7 +301,7 @@ export function criarTerreno(zona: ZonaDef, kit: KitMateriais): Terreno {
       fog: true,
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-        uTempo: kit.u.uTempo, uLuz: kit.u.uLuz,
+        uTempo: kit.u.uTempo, uLuz: kit.u.uLuz, uLua: kit.u.uLua, uJogador,
         uFundo: { value: new THREE.Color(pal.agua[0]) }, uRaso: { value: new THREE.Color(pal.agua[1]) },
         uBrilho: { value: new THREE.Color(pal.agua[2]) }, uEspuma: { value: new THREE.Color(pal.agua[3]) },
       },
@@ -312,7 +316,7 @@ export function criarTerreno(zona: ZonaDef, kit: KitMateriais): Terreno {
           ${NEVOA.v}
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uTempo; uniform vec3 uLuz, uFundo, uRaso, uBrilho, uEspuma;
+        uniform float uTempo, uLua; uniform vec3 uLuz, uFundo, uRaso, uBrilho, uEspuma, uJogador;
         varying vec2 vP; varying float vMargem;
         ${NEVOA.parsF}
         void main() {
@@ -324,7 +328,12 @@ export function criarTerreno(zona: ZonaDef, kit: KitMateriais): Terreno {
           c = mix(c, uBrilho, step(0.86, n));
           float esp = vMargem + 0.13 * sin(t * 1.4 + vP.x * 3.1 + vP.y * 2.7);
           c = mix(c, uEspuma, step(0.87, esp));
-          gl_FragColor = vec4(c * uLuz, 1.0);
+          c *= uLuz;
+          // lua refletida: disco de papel partido pelas ondas, sempre um pouco à frente e à direita de quem anda
+          vec2 dl = vP - (uJogador.xz + vec2(4.5, -4.0));
+          float lua = step(length(dl * vec2(1.0, 0.8)) + n * 0.55, 1.7) * step(-0.35, sin(vP.y * 7.0 + n * 3.0 - t * 0.8));
+          c = mix(c, vec3(0.91, 0.89, 0.82), lua * uLua);
+          gl_FragColor = vec4(c, 1.0);
           ${NEVOA.f}
         }`,
     });

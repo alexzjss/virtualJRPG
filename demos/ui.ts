@@ -1,10 +1,13 @@
 // Demo da UI: cada peça exercitada com dados de exemplo sobre um fundo 2D que imita uma cena de batalha.
+// `?ver=arco|tecnicas|votos|qte|sequencia|apice|martelar|defesa|resultado|derrota|mestre|mundo|dialogo|numeros|dado`
+// abre a peça direto (usado nas capturas).
 // Não usa WebGL nem servidor: só `criarUI` e um canvas 2D com "câmera" balançando (o leque segue a âncora).
 import type { Combatente, Elemento, EstadoBatalha, Ficha, NoGrafo, OpcaoComando } from '../shared/tipos';
 import type { MsgCliente, Sessao } from '../shared/protocolo';
 import { fichasExemplo } from '../shared/exemplos';
 import { grafo } from '../grafo';
 import { criarUI, registrarTecnicas } from '../cliente/ui';
+import type { PassoQTE, TeclaQTE } from '../cliente/nucleo/contratos';
 
 const canvas = document.getElementById('cena') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
@@ -20,17 +23,21 @@ function tec(id: string, nome: string, elemento: Elemento, grau: NoGrafo['grau']
 }
 const TECNICAS: NoGrafo[] = [
   tec('demo-faisca', 'Faísca', 'indra', 1, { poder: 8, attr: 'INT', alvo: 'inimigo', ct: 70, custo: { aura: 3 }, desc: 'Um estalo elétrico que salta da mão para o inimigo.', efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 15 }], anim: { familia: 'raio', kanji: '雷' } }),
-  tec('demo-lamina', 'Lâmina de Indra', 'indra', 2, { poder: 16, attr: 'INT', alvo: 'inimigo', custo: { aura: 6 }, desc: 'Eletricidade estável na forma de um fio que corta antes do trovão.', efeitos: [{ t: 'quebra', v: 8 }, { t: 'perfurar', pct: 20 }] }),
-  tec('demo-manto', 'Manto da Tempestade', 'indra', 2, { tipo: 'forma', alvo: 'self', custo: { aura: 4 }, desc: 'O corpo envolto em Indra, energizado e difícil de acertar.', forma: { turnos: 3, mods: { agi: 10, acerto: 5 }, dreno: { rec: 'aura', v: 2 } } }),
+  tec('demo-lamina', 'Lâmina de Indra', 'indra', 2, { numero: 2, anim: { familia: 'corte', kanji: '刃' }, poder: 16, attr: 'INT', alvo: 'inimigo', custo: { aura: 6 }, desc: 'Eletricidade estável na forma de um fio que corta antes do trovão.', efeitos: [{ t: 'quebra', v: 8 }, { t: 'perfurar', pct: 20 }] }),
+  tec('demo-manto', 'Manto da Tempestade', 'indra', 2, { tipo: 'forma', alvo: 'self', custo: { aura: 4 }, desc: 'O corpo envolto em Indra, energizado e difícil de acertar.', forma: { turnos: 3, estagio: 1, mods: { agi: 10, acerto: 5 }, dreno: { rec: 'san', v: 2 }, fim: [{ t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }] } }),
+  tec('demo-trovao', 'Trovão que Parte o Céu', 'indra', 3, { numero: 3, choque: true, poder: 24, attr: 'INT', alvo: 'inimigo', custo: { aura: 10 }, desc: 'A mesma lâmina, agora solta: o raio atravessa o campo e quem estiver no caminho.', efeitos: [{ t: 'quebra', v: 10 }], anim: { familia: 'raio', cutin: true, kanji: '轟' } }),
   tec('demo-julgamento', 'Julgamento do Céu', 'indra', 5, { poder: 46, alvo: 'inimigos', limite: true, desc: 'O céu inteiro desce num único golpe. Depois, silêncio.', efeitos: [{ t: 'certeiro' }, { t: 'cond', cond: 'atordoado', turnos: 1, chance: 50 }] }),
-  tec('demo-corte', 'Corte de Vento', 'fuhaku', 1, { poder: 10, golpes: 2, attr: 'DES', alvo: 'inimigo', custo: { aura: 4 }, desc: 'Dois cortes que chegam antes do som.', efeitos: [{ t: 'empurrar', v: 15 }] }),
+  tec('demo-corte', 'Corte de Vento', 'fuhaku', 1, { numero: 1, poder: 10, golpes: 2, attr: 'DES', alvo: 'inimigo', custo: { aura: 4 }, desc: 'Dois cortes que chegam antes do som.', efeitos: [{ t: 'empurrar', v: 15 }] }),
   tec('demo-vendaval', 'Vendaval Cortante', 'fuhaku', 3, { poder: 20, golpes: 4, alvo: 'inimigos', custo: { aura: 10 }, desc: 'O ar vira lâmina e ninguém à frente fica de pé.', efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 3, chance: 40 }] }),
+  tec('demo-wakaze-trovejante', 'Wakaze Trovejante', 'fuhaku', 3, { rel: 'infusao', infusao: 'indra', requerLiberacao: 'indra', poder: 22, golpes: 2, attr: 'DES', alvo: 'inimigo', custo: { aura: 9 }, desc: 'O mesmo corte de vento, agora com o trovão preso na lâmina.', efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 30 }] }),
   tec('demo-ten', 'Ten', 'aura', 1, { tipo: 'suporte', alvo: 'self', custo: { aura: 3 }, desc: 'A aura fecha os poros e envolve o corpo como uma segunda pele.', efeitos: [{ t: 'escudo', v: 12 }, { t: 'cond', cond: 'defUp', turnos: 3, em: 'self' }] }),
-  tec('demo-canhao', 'Canhão de Aura', 'aura', 3, { poder: 24, attr: 'INT', alvo: 'inimigo', carga: 1, custo: { aura: 9 }, desc: 'Toda a aura num só ponto, e então o disparo.', efeitos: [{ t: 'quebra', v: 12 }] }),
+  tec('demo-canhao', 'Canhão de Aura', 'aura', 3, { choque: true, poder: 24, attr: 'INT', alvo: 'inimigo', carga: 1, custo: { aura: 9 }, desc: 'Toda a aura num só ponto, e então o disparo.', efeitos: [{ t: 'quebra', v: 12 }] }),
   tec('demo-ko', 'Ko', 'aura', 4, { poder: 34, attr: 'FOR', alvo: 'inimigo', custo: { aura: 14, hpPct: 5 }, desc: 'Cem por cento da aura no punho. O resto do corpo fica nu.', efeitos: [{ t: 'furia', mult: 1.5 }, { t: 'cond', cond: 'exposto', turnos: 1, em: 'self' }] }),
   tec('demo-pacto', 'Pacto de Sangue', 'oculto', 2, { tipo: 'mental', poder: 14, attr: 'SAB', alvo: 'inimigo', custo: { san: 3 }, desc: 'Um nome sussurrado ao contrário. Algo responde.', efeitos: [{ t: 'cond', cond: 'maldicao', turnos: 3 }, { t: 'drenar', rec: 'san', pct: 30 }] }),
   tec('demo-selo', 'Selo de Cinzas', 'kagutsuchi', 2, { poder: 6, alvo: 'inimigo', custo: { aura: 5 }, desc: 'Marca o alvo com brasa viva. A conta chega depois.', efeitos: [{ t: 'selo', turnos: 2, poder: 22 }, { t: 'cond', cond: 'queimadura', turnos: 2, chance: 60 }] }),
   tec('demo-cura', 'Sopro Restaurador', 'fuhaku', 2, { tipo: 'cura', alvo: 'aliados', custo: { aura: 7 }, desc: 'Um vento morno que fecha feridas e leva embora o cheiro de sangue.', efeitos: [{ t: 'ganhar', rec: 'hp', v: 18, em: 'aliados' }, { t: 'purificar', em: 'aliados' }] }),
+  tec('demo-voto-folego', 'Voto do Último Fôlego', 'fis', 2, { tipo: 'voto', alvo: 'self', ct: 30, desc: 'Jura não recuar. A guarda fica no chão, junto com o medo.', voto: { mods: { atk: 8, crit: 10 }, restricao: { t: 'semDefender' } }, anim: { familia: 'selo', kanji: '誓' } }),
+  tec('demo-voto-alvo', 'Voto do Nome Marcado', 'oculto', 3, { tipo: 'voto', alvo: 'self', ct: 30, custo: { san: 2 }, desc: 'Diz um nome em voz baixa. Até ele cair, não existe outro.', voto: { mods: { acerto: 15, atk: 5 }, restricao: { t: 'alvoJurado' } }, anim: { familia: 'selo', kanji: '誓' } }),
 ];
 registrarTecnicas(TECNICAS);
 
@@ -57,10 +64,11 @@ function novoEstado(): EstadoBatalha {
   const herois = fichas.map(heroi);
   herois[0].conds.push({ cond: 'atkUp', turnos: 2 });
   herois[0].forma = { no: 'demo-manto', turnos: 3 };
+  if (herois[1]) herois[1].votos = ['demo-voto-folego'];
   if (herois[2]) herois[2].conds.push({ cond: 'doenca', turnos: 9, n: 6 }, { cond: 'veneno', turnos: 2 });
   const inimigos = [
-    inimigo('oni', 'Oni de Cinzas', 'chefe', 260, 60, '#ff5a2a', ['susanoo', 'indra']),
-    inimigo('lacaio', 'Sombra Faminta', 'lacaio', 70, 8, '#7a5cff', ['amaterasu']),
+    inimigo('oni', 'Shuten-dōji', 'chefe', 260, 60, '#c2412a', ['susanoo', 'indra']),
+    inimigo('lacaio', 'Hitodama', 'lacaio', 70, 8, '#7a6cc8', ['amaterasu']),
   ];
   inimigos[0].selos.push({ poder: 20, turnos: 2, elemento: 'kagutsuchi', origem: 'shinkai' });
   return { id: `demo-${Date.now()}`, rodada: 1, combatentes: [...herois, ...inimigos], daVez: herois[0].id, cenario: 'floresta' };
@@ -120,19 +128,19 @@ function desenharCena(t: number): void {
   const l = innerWidth;
   const a = innerHeight;
   const ceu = ctx.createLinearGradient(0, 0, 0, a);
-  ceu.addColorStop(0, '#1b2440');
-  ceu.addColorStop(0.5, '#7a4a5a');
-  ceu.addColorStop(0.68, '#e39a5a');
-  ceu.addColorStop(0.69, '#2f3b2c');
-  ceu.addColorStop(1, '#141a14');
+  ceu.addColorStop(0, '#0b0d12');
+  ceu.addColorStop(0.45, '#27345e');
+  ceu.addColorStop(0.68, '#6b5a78');
+  ceu.addColorStop(0.69, '#1a2030');
+  ceu.addColorStop(1, '#0b0d12');
   ctx.fillStyle = ceu;
   ctx.fillRect(0, 0, l, a);
-  ctx.fillStyle = '#ffe7b0';
+  ctx.fillStyle = '#e9e2d0';
   ctx.beginPath();
-  ctx.arc(l * 0.72 + camX * 0.2, a * 0.42, 46, 0, Math.PI * 2);
+  ctx.arc(l * 0.56 + camX * 0.2, a * 0.3, 70, 0, Math.PI * 2);
   ctx.fill();
   for (let k = 0; k < 2; k++) {
-    ctx.fillStyle = k ? '#263040' : '#3a3a55';
+    ctx.fillStyle = k ? '#141a2a' : '#222b48';
     ctx.beginPath();
     ctx.moveTo(-40, a * 0.69);
     for (let x = -40; x <= l + 40; x += 40) {
@@ -243,7 +251,7 @@ async function abrirLeque(): Promise<void> {
   mostrarHud();
   const idAtor = ator.id;
   const op = await ui.leque({ ator: idAtor, opcoes: opcoes(ator), estado, ancoraTela: () => posTela(idAtor) });
-  if (!op) return ui.aviso('Leque cancelado (resolveu null)');
+  if (!op) return ui.aviso('Arco cancelado (resolveu null)');
   const no = TECNICAS.find((t) => t.id === op.no);
   if (op.tipo === 'defender' || op.tipo === 'passar') {
     if (op.tipo === 'defender') ator.conds.push({ cond: 'defUp', turnos: 1 });
@@ -255,6 +263,10 @@ async function abrirLeque(): Promise<void> {
     ator.san = Math.max(0, ator.san - (no.custo?.san ?? 0));
     if (no.limite) ator.limite = 0;
     ui.faixa(no.nome, no.elemento);
+  }
+  if (no?.tipo === 'voto') {
+    ator.votos = [...(ator.votos ?? []), no.id].slice(-2);
+    return passarVez();
   }
   if (no?.tipo === 'forma') {
     ator.forma = { no: no.id, turnos: no.forma?.turnos ?? 3 };
@@ -295,28 +307,30 @@ async function abrirLeque(): Promise<void> {
   passarVez();
 }
 
-// anel de timing: mede o erro entre o Espaço e o fim da duração
-let anelFim = 0;
-let anelPonto = { x: 0, y: 0 };
-function abrirAnel(tipo: 'ataque' | 'defesa'): void {
-  const alvo = tipo === 'ataque' ? 'oni' : eu() ?? '';
-  anelPonto = posTela(alvo, 0.55);
-  const duracaoMs = 700 + Math.round(Math.random() * 700);
-  anelFim = performance.now() + duracaoMs;
-  ui.anelTiming({ ...anelPonto, duracaoMs, tipo });
-  ui.aviso(`Anel de ${tipo}: aperte Espaço quando o aro encostar (${duracaoMs} ms)`);
+// ---------- QTE estilo Storm ----------
+const TECLAS: TeclaQTE[] = ['w', 'a', 's', 'd', 'j', 'k', 'l'];
+function sequencia(n: number, primeiroMs: number, passoMs: number, teclas: TeclaQTE[] = TECLAS): PassoQTE[] {
+  const passos: PassoQTE[] = [];
+  for (let i = 0; i < n; i++) {
+    let t = sorteio(teclas);
+    // nunca a mesma tecla 3 vezes seguidas
+    while (i >= 2 && passos[i - 1].tecla === t && passos[i - 2].tecla === t) t = sorteio(teclas);
+    passos.push({ tecla: t, emMs: primeiroMs + i * passoMs });
+  }
+  return passos;
 }
-addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.repeat || !anelFim) return;
-  const erro = Math.round(performance.now() - anelFim);
-  anelFim = 0;
-  if (erro > 600) return; // o anel já sumiu faz tempo
-  e.preventDefault();
-  ui.anelTiming(null);
-  const abs = Math.abs(erro);
-  ui.numero({ ...anelPonto, texto: abs <= 50 ? 'PERFEITO' : abs <= 130 ? 'BOM' : 'FALHA', tipo: abs <= 130 ? 'timing' : 'errou' });
-  ui.aviso(`Erro de timing: ${erro > 0 ? '+' : ''}${erro} ms (${erro < 0 ? 'adiantado' : 'atrasado'})`);
-});
+async function qteDemo(modo: 'ataque' | 'defesa' | 'apice', passos: PassoQTE[], alvo?: string): Promise<void> {
+  const ancora = alvo ? () => posTela(alvo, 0.55) : undefined;
+  const janela = modo === 'defesa' ? { perfeitoMs: 80, bomMs: 170 } : {};
+  const r = await ui.qte({ modo, passos, ancora, ...janela });
+  const estrelas = (r.reduce((s, q) => s + (q === 'perfeito' ? 1 : q === 'bom' ? 0.5 : 0), 0) / r.length) * 5;
+  ui.aviso(`qte resolveu: ${r.join(' · ')}${modo === 'apice' ? ` — ${estrelas.toFixed(1)} estrelas${estrelas >= 5 ? ' (final secreto)' : ''}` : ''}`);
+}
+async function martelarDemo(): Promise<void> {
+  ui.fala('Shuten-dōji', 'Empurre. Eu também já acreditei que bastava.');
+  const f = await ui.martelar({ tecla: 'l', duracaoMs: 2600, rival: 0.6, rotulo: 'MARTELE!' });
+  ui.aviso(`martelar resolveu: força ${f.toFixed(2)} (${f > 0.6 ? 'venceu' : 'perdeu'} contra 0,60)`);
+}
 
 async function dialogoDemo(): Promise<void> {
   await ui.dialogo('Vocês demoraram. A névoa já desceu até o santuário, e o que anda dentro dela não tem mais nome.', 'Anciã Hotaru');
@@ -340,8 +354,9 @@ function abrirMestre(): void {
   ui.mestre({
     sessao,
     inimigos: [
-      { id: 'oni-cinzas', nome: 'Oni de Cinzas' }, { id: 'sombra-faminta', nome: 'Sombra Faminta' }, { id: 'lobo-palido', nome: 'Lobo Pálido' },
-      { id: 'monge-oco', nome: 'Monge Oco' }, { id: 'kappa', nome: 'Kappa do Brejo' },
+      { id: 'hitodama', nome: 'Hitodama' }, { id: 'kappa-do-brejo', nome: 'Kappa do Brejo' }, { id: 'oni-menor', nome: 'Oni Menor' },
+      { id: 'nure-onna', nome: 'Nure-onna' }, { id: 'tengu-caido', nome: 'Tengu Caído' }, { id: 'onryo', nome: 'Onryō' },
+      { id: 'gashadokuro', nome: 'Gashadokuro' }, { id: 'shuten-doji', nome: 'Shuten-dōji' },
     ],
     enviar: aoMestre,
   });
@@ -351,6 +366,13 @@ function aoMestre(m: MsgCliente): void {
   if (m.t === 'mestre.xp') fichas = fichas.map((f) => (f.id === m.ficha ? { ...f, xp: f.xp + m.v } : f));
   if (m.t === 'mestre.despertar') {
     fichas = fichas.map((f) => (f.id === m.ficha && !f.despertares.includes(m.vinculo as never) ? { ...f, despertares: [...f.despertares, m.vinculo as never] } : f));
+  }
+  if (m.t === 'mestre.liberar') {
+    fichas = fichas.map((f) => {
+      if (f.id !== m.ficha) return f;
+      const atuais = (f.liberados ?? []).filter((v) => v !== m.elemento);
+      return { ...f, liberados: m.liberar ? [...atuais, m.elemento as never] : atuais };
+    });
   }
   if (m.t === 'mestre.assumir') {
     const x = c(m.combatente);
@@ -393,9 +415,18 @@ function grupo(titulo: string, itens: [string, () => void][]): void {
   controles.append(h, d);
 }
 controles.innerHTML = '<h1>Demo da UI</h1><p>Clique na cena para soltar números. <a href="./mandala.html">Mandala →</a></p>';
-grupo('Leque', [
-  ['Abrir leque', () => void abrirLeque()],
+grupo('Menu em arco', [
+  ['Abrir arco', () => void abrirLeque()],
   ['Fechar (fecharLeque)', () => ui.fecharLeque()],
+]);
+grupo('QTE', [
+  ['1 botão', () => void qteDemo('ataque', sequencia(1, 900, 0, ['j']), 'oni')],
+  ['Sequência curta', () => void qteDemo('ataque', sequencia(3, 900, 470), 'oni')],
+  ['Ápice (estrelas)', () => void qteDemo('apice', sequencia(6, 1100, 480))],
+  ['Martelar', () => void martelarDemo()],
+  ['Defesa', () => void qteDemo('defesa', sequencia(2, 1000, 700, ['j', 'k']), eu())],
+  ['Cancelar (cancelarQTE)', () => ui.cancelarQTE()],
+  ['Fala', () => ui.fala('Shuten-dōji', sorteio(['Bebam comigo. Ninguém mais bebe.', 'Eu tinha um nome. Você o conhece?', 'A montanha lembra. Eu não.']))],
 ]);
 grupo('HUD de batalha', [
   ['Golpe no grupo', () => {
@@ -461,8 +492,6 @@ grupo('Dado e efeitos', [
     const t = sorteio(TECNICAS);
     ui.faixa(t.nome, t.elemento);
   }],
-  ['Anel de ataque', () => abrirAnel('ataque')],
-  ['Anel de defesa', () => abrirAnel('defesa')],
   ['Aviso', () => ui.aviso(sorteio(['Thomas entrou na sessão', 'Portão do santuário aberto', 'Estilo: procedural']))],
 ]);
 grupo('Telas', [
@@ -486,4 +515,72 @@ grupo('Telas', [
 ]);
 
 mostrarHud();
-void abrirLeque();
+
+// ---------- abertura direta por URL (capturas) ----------
+const ver = new URLSearchParams(location.search).get('ver') ?? 'arco';
+const tecla = (code: string): void => {
+  dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+};
+/** aperta a tecla no instante exato (contado de agora), por requestAnimationFrame: aba sem foco atrasa o setTimeout */
+const noInstante = (ms: number, code: string): void => {
+  const alvo = performance.now() + ms;
+  const passo = (): void => {
+    if (performance.now() < alvo - 8) requestAnimationFrame(passo);
+    else tecla(code);
+  };
+  requestAnimationFrame(passo);
+};
+const PARADO: PassoQTE[] = [{ tecla: 'j', emMs: 60_000 }];
+// espera a página assentar (primeiros quadros são lentos) para os QTE de exemplo não vencerem antes de aparecer
+const abrirVer = (): void => {
+switch (ver) {
+  case 'tecnicas':
+    void abrirLeque();
+    setTimeout(() => {
+      tecla('KeyK');
+      for (let i = 0; i < 3; i++) tecla('KeyS');
+    }, 300);
+    break;
+  case 'votos':
+    void abrirLeque();
+    setTimeout(() => tecla('KeyI'), 300);
+    break;
+  case 'qte': void ui.qte({ modo: 'ataque', passos: [{ tecla: 'j', emMs: 1500 }, ...PARADO], ancora: () => posTela('oni', 0.55) }); break;
+  case 'sequencia': void ui.qte({ modo: 'ataque', passos: [{ tecla: 'd', emMs: 400 }, { tecla: 'j', emMs: 1900 }, { tecla: 'k', emMs: 60_000 }], ancora: () => posTela('oni', 0.55) }); noInstante(400, 'KeyD'); break;
+  case 'defesa': void ui.qte({ modo: 'defesa', passos: [{ tecla: 'j', emMs: 1500 }, { tecla: 'k', emMs: 60_000 }], ancora: () => posTela(eu() ?? '', 0.55), perfeitoMs: 80, bomMs: 170 }); break;
+  case 'apice': {
+    void ui.qte({ modo: 'apice', passos: [{ tecla: 'w', emMs: 300 }, { tecla: 'j', emMs: 600 }, { tecla: 'a', emMs: 900 }, { tecla: 'k', emMs: 2400 }, { tecla: 'd', emMs: 60_000 }, { tecla: 'l', emMs: 60_500 }, { tecla: 'j', emMs: 61_000 }] });
+    noInstante(300, 'KeyW');
+    noInstante(600, 'KeyJ');
+    noInstante(1010, 'KeyA');
+    break;
+  }
+  case 'martelar': {
+    void ui.martelar({ tecla: 'l', duracaoMs: 60_000, rival: 0.55 });
+    ui.fala('Shuten-dōji', 'Empurre. Eu também já acreditei que bastava.');
+    setInterval(() => tecla('KeyL'), 95);
+    break;
+  }
+  case 'resultado': ui.batalha(null); void ui.resultado({ vitoria: true, xp: 120 }); break;
+  case 'derrota': ui.batalha(null); void ui.resultado({ vitoria: false, xp: 0 }); break;
+  case 'mestre': painelMestre = true; fichas[1] = { ...fichas[1], liberados: ['indra', 'kagutsuchi'] }; abrirMestre(); break;
+  case 'mundo': modo = 'mundo'; mostrarHud(); break;
+  case 'dialogo': modo = 'mundo'; mostrarHud(); void dialogoDemo(); break;
+  case 'numeros':
+    TIPOS_NUM.forEach((tipo, i) => ui.numero({ x: innerWidth * (0.22 + i * 0.07), y: innerHeight * (0.4 + (i % 2) * 0.12), texto: tipo === 'cura' ? '+30' : tipo === 'timing' ? 'PERFEITO' : ['dano', 'critico', 'fraqueza'].includes(tipo) ? `${23 + i * 9}` : '', tipo }));
+    break;
+  case 'dado': void ui.dado({ d100: 7, chance: 72, res: 'critico', quem: 'Shinkai' }); break;
+  case 'nada': break;
+  default: void abrirLeque();
+}
+};
+let quadrosEspera = 20;
+const esperar = (): void => {
+  if (--quadrosEspera > 0) requestAnimationFrame(esperar);
+  else abrirVer();
+};
+requestAnimationFrame(esperar);
+// `&limpo=1` esconde os botões da demo (capturas)
+if (new URLSearchParams(location.search).has('limpo')) controles.classList.add('oculto');
+// gancho de depuração no console
+(window as unknown as { __ui: typeof ui }).__ui = ui;

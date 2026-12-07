@@ -1,7 +1,8 @@
 // Setor Oculto — rituais abertos a todos os personagens. Tudo aqui cobra Sanidade (custo.san) ou Sanidade máxima (mods.sanMax).
-// Ramos: Vidência, Exorcismo, Maldição (rituais por círculo, 1 a 4) e Contrato de Azazel (elemento tsukuyomi: Mundo do
-// Tsukuyomi e Passo do Cão-de-Caça, até o Domínio pleno). Convenções em .devin/skills/grafo-habilidades.
-import type { NoGrafo } from '../../shared/tipos';
+// Ramos: Vidência, Exorcismo, Maldição (escala Gota → Fio → Torrente, área na Poça), Icor Alheio (linhas trancadas),
+// Votos e Restrições (um voto por tipo de restrição), Ritos de Luto (ápice de Limite: Hyakki Yagyō) e Contrato de Azazel
+// (elemento tsukuyomi, até o Domínio pleno). Convenções em .devin/skills/grafo-habilidades.
+import type { NoGrafo, RamoInfo } from '../../shared/tipos';
 
 export const OCULTO: NoGrafo[] = [
   // ===================== VIDÊNCIA =====================
@@ -155,8 +156,8 @@ export const OCULTO: NoGrafo[] = [
   },
   {
     id: 'oculto-ritual-poca-de-icor', nome: 'Ritual: Poça de Icor', setor: 'oculto', ramo: 'Maldição', tipo: 'ataque',
-    desc: 'Terceiro círculo. O fio se espalha pelo chão sob a linha inimiga e ferve. Ninguém ali sai com os pés limpos.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['oculto-ritual-fio-de-icor'],
+    desc: 'Terceiro círculo. O fio não aperta mais um alvo só: se espalha pelo chão sob a linha inimiga e ferve. Ninguém ali sai com os pés limpos.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['oculto-ritual-fio-de-icor'],
     elemento: 'oculto', attr: 'INT', alvo: 'inimigos', poder: 15, ct: 110, custo: { aura: 10, san: 3 },
     efeitos: [{ t: 'cond', cond: 'maldicao', turnos: 3, em: 'inimigos' }],
     anim: { familia: 'area', camera: 'aerea' },
@@ -310,5 +311,281 @@ export const OCULTO: NoGrafo[] = [
       ],
     },
     anim: { familia: 'dominio', camera: 'orbita', cutin: true, cutscene: true, kanji: '月読' },
+  },
+
+  // ===================== MALDIÇÃO: terceiro grau do feitiço de alvo único (entra em Choque) =====================
+  {
+    id: 'oculto-ritual-torrente-de-icor', nome: 'Ritual: Torrente de Icor', setor: 'oculto', ramo: 'Maldição', tipo: 'ataque', choque: true,
+    desc: 'Terceiro círculo. O fio engrossa até virar jorro, apontado com as duas mãos para um alvo só. Pode ser respondido de frente; quem o sustenta ouve o icor chamar pelo próprio nome.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['oculto-ritual-fio-de-icor'],
+    elemento: 'oculto', attr: 'INT', alvo: 'inimigo', poder: 23, ct: 105, custo: { aura: 9, san: 3 },
+    efeitos: [{ t: 'cond', cond: 'maldicao', turnos: 3 }, { t: 'cond', cond: 'fraco', turnos: 2 }],
+    anim: { familia: 'rajada', camera: 'ombro', kanji: '呪' },
+  },
+
+  // ===================== VOTOS E RESTRIÇÕES (um voto por tipo de restrição) =====================
+  {
+    id: 'oculto-ritual-palavra-empenhada', nome: 'Ritual: Palavra Empenhada', setor: 'oculto', ramo: 'Votos e Restrições', tipo: 'suporte',
+    desc: 'Primeiro círculo. Uma promessa pequena dita em voz alta, com o outro lado de testemunha. Cumprir dá força por um instante. O outro lado anota tudo.',
+    grau: 1, xp: 12, rel: 'raiz', requer: [],
+    elemento: 'oculto', attr: 'SAB', alvo: 'self', ct: 60, custo: { san: 1 },
+    efeitos: [{ t: 'cond', cond: 'atkUp', turnos: 2, em: 'self' }, { t: 'ganhar', rec: 'limite', v: 5, em: 'self' }],
+    anim: { familia: 'ritual', camera: 'aproximacao' },
+  },
+  {
+    id: 'oculto-voto-da-ponte-queimada', nome: 'Voto da Ponte Queimada', setor: 'oculto', ramo: 'Votos e Restrições', tipo: 'voto',
+    desc: 'A palavra empenhada vale agora pela luta inteira: não há retirada. Quem jura deixa de olhar para trás, e o ápice chega mais cedo.',
+    grau: 2, xp: 25, rel: 'derivada', requer: ['oculto-ritual-palavra-empenhada'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'self', ct: 30, custo: { san: 1 },
+    voto: { mods: { atk: 8, limiteGanho: 15 }, restricao: { t: 'semFugir' } },
+    anim: { familia: 'selo', camera: 'aproximacao', kanji: '橋' },
+  },
+  {
+    id: 'oculto-voto-do-jejum', nome: 'Voto do Jejum', setor: 'oculto', ramo: 'Votos e Restrições', tipo: 'voto',
+    desc: 'A palavra empenhada recusa remédio, reza e mão alheia até o fim da luta. O corpo que sabe que ninguém vai consertá-lo bate e aguenta mais.',
+    grau: 2, xp: 25, rel: 'derivada', requer: ['oculto-ritual-palavra-empenhada'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'self', ct: 30, custo: { san: 2 },
+    voto: { mods: { atk: 10, def: 4 }, restricao: { t: 'semCura' } },
+    anim: { familia: 'selo', camera: 'aproximacao', kanji: '断' },
+  },
+  {
+    id: 'oculto-voto-da-mao-unica', nome: 'Voto da Mão Única', setor: 'oculto', ramo: 'Votos e Restrições', tipo: 'voto',
+    desc: 'Quem queimou a ponte abre mão também do resto: nada de proteger, curar ou preparar. Só ferir. A mão que sobra faz uma coisa só, e a faz melhor.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['oculto-voto-da-ponte-queimada'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'self', ct: 30, custo: { san: 2 },
+    voto: { mods: { atk: 15, crit: 5 }, restricao: { t: 'soTipo', tipo: 'ataque' } },
+    anim: { familia: 'selo', camera: 'aproximacao', kanji: '片' },
+  },
+  {
+    id: 'oculto-voto-do-cordeiro', nome: 'Voto do Cordeiro', setor: 'oculto', ramo: 'Votos e Restrições', tipo: 'voto',
+    desc: 'Quem recusou a cura para si a entrega aos outros: jura não usar técnica que fira. As mãos que não atacam curam muito mais, e o corpo fica de pé por mais tempo para continuar curando.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['oculto-voto-do-jejum'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'self', ct: 30, custo: { san: 2 },
+    voto: { mods: { cura: 30, def: 8 }, restricao: { t: 'semTipo', tipo: 'ataque' } },
+    anim: { familia: 'selo', camera: 'aproximacao', kanji: '羊' },
+  },
+  {
+    id: 'oculto-voto-da-beira', nome: 'Voto da Beira', setor: 'oculto', ramo: 'Votos e Restrições', tipo: 'voto',
+    desc: 'Sem ponte para voltar, o juramento vai morar na beira: a força só vem quando resta pouco sangue. Inteiro, o corpo não recebe nada. Quase morto, recebe muito.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['oculto-voto-da-ponte-queimada'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'self', ct: 30, custo: { san: 3 },
+    voto: { mods: { atk: 25, crit: 10 }, restricao: { t: 'hpAbaixo', pct: 35 } },
+    anim: { familia: 'selo', camera: 'aproximacao', kanji: '際' },
+  },
+  {
+    id: 'oculto-voto-do-pavio', nome: 'Voto do Pavio', setor: 'oculto', ramo: 'Votos e Restrições', tipo: 'voto',
+    desc: 'O voto da beira deixa de esperar a ferida: a força vem desde já, e a lucidez queima um pouco a cada turno, como pavio. Não há como apagar antes do fim da luta.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['oculto-voto-da-beira'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'self', ct: 30, custo: { san: 3 },
+    voto: { mods: { atk: 12, danoAura: 22, acerto: 6 }, restricao: { t: 'preco', rec: 'san', v: 2 } },
+    anim: { familia: 'selo', camera: 'aproximacao', cutin: true, kanji: '芯' },
+  },
+  {
+    id: 'oculto-corpo-de-restricao', nome: 'Corpo de Restrição', setor: 'oculto', ramo: 'Votos e Restrições', tipo: 'passiva',
+    desc: 'Depois de jurar só ferir ou nunca ferir, a marca do juramento não sai mais da pele. O corpo aprende a viver apertado: bate e aguenta um pouco mais, sempre. A cabeça nunca mais descansa inteira.',
+    grau: 4, xp: 70, rel: 'maestria', requer: [], requerUm: ['oculto-voto-da-mao-unica', 'oculto-voto-do-cordeiro'],
+    elemento: 'oculto', attr: 'SAB',
+    passiva: { mods: { atk: 4, def: 4, sanMax: -4 } },
+  },
+
+  // ===================== CONTRATO DE AZAZEL: reação e aditivo =====================
+  {
+    id: 'oculto-dentes-no-rastro', nome: 'Dentes no Rastro', setor: 'oculto', ramo: 'Contrato de Azazel', tipo: 'passiva',
+    desc: 'O Rastro de Sombra deixa de ser só esconderijo. Depois de uma esquiva perfeita, o que ficou no lugar do corpo morde quem atacou. A sombra guarda mais um pedaço de quem a usa.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['oculto-rastro-de-sombra'],
+    elemento: 'tsukuyomi', attr: 'AGI',
+    passiva: {
+      mods: { sanMax: -2 },
+      gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'golpe', poder: 10, elemento: 'tsukuyomi' }] },
+    },
+  },
+  {
+    id: 'oculto-aditivo-ao-contrato', nome: 'Aditivo ao Contrato', setor: 'oculto', ramo: 'Contrato de Azazel', tipo: 'suporte',
+    desc: 'Com a fresta aberta uma vez, dá para renegociar pela mesma porta: sangue no lugar de lucidez. Azazel aceita a troca e devolve um pouco da mente. A taxa de câmbio é dele.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['oculto-mundo-do-tsukuyomi'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'self', ct: 60, custo: { hpPct: 12 },
+    efeitos: [{ t: 'ganhar', rec: 'san', v: 5, em: 'self' }],
+    anim: { familia: 'ritual', camera: 'aproximacao' },
+  },
+
+  // ===================== ICOR ALHEIO (linhas trancadas da Gota de Icor: tsukuyomi, shukketsu, hiruko) =====================
+  {
+    id: 'oculto-ritual-gota-de-icor-lunar', nome: 'Ritual: Gota de Icor Lunar', setor: 'oculto', ramo: 'Icor Alheio', tipo: 'ataque',
+    desc: 'Segundo círculo. A gota de icor é deixada uma noite sob a lua antes de cair. Além da maldição, ela pesa nas pálpebras de quem toca.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'tsukuyomi', requerLiberacao: 'tsukuyomi', requer: ['oculto-ritual-gota-de-icor'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 13, ct: 100, custo: { aura: 5, san: 2 },
+    efeitos: [{ t: 'cond', cond: 'maldicao', turnos: 2 }, { t: 'cond', cond: 'sono', turnos: 1, chance: 40 }],
+    anim: { familia: 'ritual', camera: 'ombro', kanji: '月' },
+  },
+  {
+    id: 'oculto-ritual-fio-de-icor-lunar', nome: 'Ritual: Fio de Icor Lunar', setor: 'oculto', ramo: 'Icor Alheio', tipo: 'ataque',
+    desc: 'Terceiro círculo. A gota lunar vira fio, riscado em volta do alvo como um halo pálido. O sono vem mais fácil, e o que ele sonha lá dentro lhe custa a mente.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['oculto-ritual-gota-de-icor-lunar'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 20, ct: 100, custo: { aura: 8, san: 3 },
+    efeitos: [{ t: 'cond', cond: 'maldicao', turnos: 3 }, { t: 'cond', cond: 'sono', turnos: 1, chance: 60 }, { t: 'drenar', rec: 'san', pct: 15 }],
+    anim: { familia: 'ritual', camera: 'ombro', kanji: '朧' },
+  },
+  {
+    id: 'oculto-ritual-gota-de-icor-rubro', nome: 'Ritual: Gota de Icor Rubro', setor: 'oculto', ramo: 'Icor Alheio', tipo: 'ataque',
+    desc: 'Segundo círculo. A gota de icor é misturada a uma gota do próprio sangue antes de cair. Além da maldição, abre no alvo uma ferida que não estanca.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'shukketsu', requerLiberacao: 'shukketsu', requer: ['oculto-ritual-gota-de-icor'],
+    elemento: 'shukketsu', attr: 'INT', alvo: 'inimigo', poder: 14, ct: 100, custo: { aura: 4, san: 1, hpPct: 4 },
+    efeitos: [{ t: 'cond', cond: 'maldicao', turnos: 2 }, { t: 'cond', cond: 'sangramento', turnos: 2 }],
+    anim: { familia: 'ritual', camera: 'ombro', kanji: '血' },
+  },
+  {
+    id: 'oculto-ritual-fio-de-icor-rubro', nome: 'Ritual: Fio de Icor Rubro', setor: 'oculto', ramo: 'Icor Alheio', tipo: 'ataque',
+    desc: 'Terceiro círculo. A gota rubra vira fio, e o fio liga as duas feridas: a do alvo e a da mão que traçou. O sangue que ele perde volta em parte por ali.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['oculto-ritual-gota-de-icor-rubro'],
+    elemento: 'shukketsu', attr: 'INT', alvo: 'inimigo', poder: 21, ct: 100, custo: { aura: 7, san: 2, hpPct: 6 },
+    efeitos: [{ t: 'cond', cond: 'maldicao', turnos: 3 }, { t: 'cond', cond: 'sangramento', turnos: 3 }, { t: 'drenar', rec: 'hp', pct: 25 }],
+    anim: { familia: 'ritual', camera: 'ombro', kanji: '紅' },
+  },
+  {
+    id: 'oculto-ritual-gota-de-icor-pestilento', nome: 'Ritual: Gota de Icor Pestilento', setor: 'oculto', ramo: 'Icor Alheio', tipo: 'ataque',
+    desc: 'Segundo círculo. A gota de icor é guardada num frasco fechado até criar véu por cima. Além da maldição, ela planta a Doença onde cai.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'hiruko', requerLiberacao: 'hiruko', requer: ['oculto-ritual-gota-de-icor'],
+    elemento: 'hiruko', attr: 'INT', alvo: 'inimigo', poder: 12, ct: 100, custo: { aura: 5, san: 2 },
+    efeitos: [{ t: 'cond', cond: 'maldicao', turnos: 2 }, { t: 'acumular', cond: 'doenca', n: 1 }],
+    anim: { familia: 'ritual', camera: 'ombro', kanji: '病' },
+  },
+  {
+    id: 'oculto-ritual-fio-de-icor-pestilento', nome: 'Ritual: Fio de Icor Pestilento', setor: 'oculto', ramo: 'Icor Alheio', tipo: 'ataque',
+    desc: 'Terceiro círculo. A gota pestilenta vira fio, e o fio não para de escorrer. A Doença pega duas vezes, e o que escorre envenena.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['oculto-ritual-gota-de-icor-pestilento'],
+    elemento: 'hiruko', attr: 'INT', alvo: 'inimigo', poder: 19, ct: 100, custo: { aura: 8, san: 3 },
+    efeitos: [{ t: 'cond', cond: 'maldicao', turnos: 3 }, { t: 'acumular', cond: 'doenca', n: 2 }, { t: 'cond', cond: 'veneno', turnos: 2 }],
+    anim: { familia: 'ritual', camera: 'ombro', kanji: '疫' },
+  },
+
+  // ===================== RITOS DE LUTO (incenso, sino e os nomes dos que caíram) =====================
+  {
+    id: 'oculto-ritual-incenso-aos-mortos', nome: 'Ritual: Incenso aos Mortos', setor: 'oculto', ramo: 'Ritos de Luto', tipo: 'cura',
+    desc: 'Primeiro círculo. Três varetas acesas e três nomes ditos baixo. A fumaça fecha devagar as feridas do grupo. Quem acende precisa lembrar de alguém que perdeu.',
+    grau: 1, xp: 12, rel: 'raiz', requer: [],
+    elemento: 'oculto', attr: 'SAB', alvo: 'aliados', ct: 100, custo: { aura: 3, san: 1 },
+    efeitos: [{ t: 'cond', cond: 'regen', turnos: 2, em: 'aliados' }],
+    anim: { familia: 'ritual', camera: 'aerea' },
+  },
+  {
+    id: 'oculto-ritual-emprestar-o-folego', nome: 'Ritual: Emprestar o Fôlego', setor: 'oculto', ramo: 'Ritos de Luto', tipo: 'cura',
+    desc: 'Segundo círculo. Em vez de fumaça para todos, a boca do ritualista sobre a ferida de um só. A carne fecha de uma vez, e o fôlego que a fechou sai do peito de quem deu.',
+    grau: 2, xp: 28, rel: 'evolucao', requer: ['oculto-ritual-incenso-aos-mortos'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'aliado', poder: 17, ct: 100, custo: { aura: 5, san: 1, hpPct: 8 },
+    anim: { familia: 'cura', camera: 'aproximacao' },
+  },
+  {
+    id: 'oculto-ritual-dividir-a-ferida', nome: 'Ritual: Dividir a Ferida', setor: 'oculto', ramo: 'Ritos de Luto', tipo: 'cura',
+    desc: 'Terceiro círculo. O fôlego emprestado passa de boca em boca pelo círculo inteiro. Todos fecham um pouco, e o ritualista abre no próprio corpo o que tirou dos outros.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['oculto-ritual-emprestar-o-folego'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'aliados', poder: 15, ct: 110, custo: { aura: 9, san: 3, hpPct: 12 },
+    anim: { familia: 'cura', camera: 'aerea' },
+  },
+  {
+    id: 'oculto-nome-na-tabuleta', nome: 'Nome na Tabuleta', setor: 'oculto', ramo: 'Ritos de Luto', tipo: 'passiva',
+    desc: 'Quem acende incenso aos mortos carrega tabuletas em branco. Quando um aliado cai, o nome dele é escrito antes que esfrie. A mão que escreve bate mais forte e fica mais perto do ápice; a lista só cresce.',
+    grau: 2, xp: 25, rel: 'derivada', requer: ['oculto-ritual-incenso-aos-mortos'],
+    elemento: 'oculto', attr: 'SAB',
+    passiva: {
+      mods: { sanMax: -1 },
+      gatilho: { em: 'aliadoCai', efeitos: [{ t: 'cond', cond: 'atkUp', turnos: 3, em: 'self' }, { t: 'ganhar', rec: 'limite', v: 20, em: 'self' }] },
+    },
+  },
+  {
+    id: 'oculto-luto-fechado', nome: 'Luto Fechado', setor: 'oculto', ramo: 'Ritos de Luto', tipo: 'passiva',
+    desc: 'O nome escrito na tabuleta passa a ser vestido. Quando um aliado cai, além da força, o luto cobre o ritualista como um manto e segura os primeiros golpes. Quem veste luto fechado não tira mais.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['oculto-nome-na-tabuleta'],
+    elemento: 'oculto', attr: 'SAB',
+    passiva: {
+      mods: { sanMax: -2 },
+      gatilho: { em: 'aliadoCai', efeitos: [{ t: 'escudo', v: 18, em: 'self' }, { t: 'cond', cond: 'foco', turnos: 2, em: 'self' }] },
+    },
+  },
+  {
+    id: 'oculto-ritual-sino-de-vigilia', nome: 'Ritual: Sino de Vigília', setor: 'oculto', ramo: 'Ritos de Luto', tipo: 'mental',
+    desc: 'Segundo círculo. O sino que acompanha o incenso nos enterros, tocado uma vez no meio da luta. Quem ouve lembra de um morto seu e perde a palavra por um instante. O ritualista também ouve.',
+    grau: 2, xp: 25, rel: 'derivada', requer: ['oculto-ritual-incenso-aos-mortos'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'inimigos', poder: 9, ct: 100, custo: { aura: 6, san: 2 },
+    efeitos: [{ t: 'cond', cond: 'silencio', turnos: 1, chance: 50, em: 'inimigos' }],
+    anim: { familia: 'ritual', camera: 'aerea' },
+  },
+  {
+    id: 'oculto-ritual-seis-batidas', nome: 'Ritual: Seis Batidas', setor: 'oculto', ramo: 'Ritos de Luto', tipo: 'mental',
+    desc: 'Terceiro círculo. O sino de vigília tocado seis vezes, como no toque fúnebre. O silêncio dura mais, e entre uma batida e outra entra o medo de ser o próximo.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['oculto-ritual-sino-de-vigilia'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'inimigos', poder: 15, ct: 110, custo: { aura: 10, san: 3 },
+    efeitos: [{ t: 'cond', cond: 'silencio', turnos: 2, chance: 60, em: 'inimigos' }, { t: 'cond', cond: 'medo', turnos: 1, chance: 40, em: 'inimigos' }],
+    anim: { familia: 'ritual', camera: 'aerea' },
+  },
+  {
+    id: 'oculto-ritual-cortejo-dos-sem-nome', nome: 'Ritual: Cortejo dos Sem-Nome', setor: 'oculto', ramo: 'Ritos de Luto', tipo: 'mental',
+    desc: 'Quarto círculo. As seis batidas chamam quem não teve enterro. Eles atravessam a linha inimiga em fila, sem rosto, e cada um deixa uma maldição ao passar. O ritualista esquece um nome que sabia.',
+    grau: 4, xp: 80, rel: 'evolucao', requer: ['oculto-ritual-seis-batidas'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'inimigos', poder: 24, ct: 120, custo: { aura: 14, san: 6 },
+    efeitos: [
+      { t: 'cond', cond: 'silencio', turnos: 2, chance: 60, em: 'inimigos' }, { t: 'cond', cond: 'medo', turnos: 2, chance: 60, em: 'inimigos' },
+      { t: 'cond', cond: 'maldicao', turnos: 2, em: 'inimigos' },
+    ],
+    anim: { familia: 'ritual', camera: 'travelling', cutin: true, kanji: '葬' },
+  },
+  {
+    id: 'oculto-hyakki-yagyo', nome: 'Hyakki Yagyō', setor: 'oculto', ramo: 'Ritos de Luto', tipo: 'mental', limite: true,
+    desc: 'A Parada Noturna dos Cem Demônios. O cortejo dos sem-nome não passa mais em fila: vem a noite inteira, cem lanternas e nenhum rosto, por cima de tudo o que estiver no caminho. Quem a conduz anda na frente e não pode olhar para trás. Uma parte da mente dele segue com a procissão.',
+    grau: 5, xp: 125, rel: 'evolucao', requer: ['oculto-ritual-cortejo-dos-sem-nome'],
+    elemento: 'oculto', attr: 'SAB', alvo: 'inimigos', poder: 40, ct: 130, custo: { san: 6 },
+    efeitos: [
+      { t: 'cond', cond: 'medo', turnos: 2, em: 'inimigos' }, { t: 'cond', cond: 'maldicao', turnos: 3, em: 'inimigos' },
+    ],
+    anim: { familia: 'ritual', camera: 'travelling', cutin: true, cutscene: true, kanji: '百鬼' },
+  },
+
+  // ===================== TRIPLA (com Marcial e Aura) =====================
+  {
+    id: 'oculto-tripla-formacao-do-triangulo', nome: 'Formação do Triângulo', setor: 'oculto', ramo: 'Exorcismo', tipo: 'ataque',
+    desc: 'O terceiro vértice: enquanto um aliado segura o inimigo e outro carrega o canhão, o ritualista traça no chão o círculo do Exorcismo Maior ligando os três. O que está no meio não sai, não fala e não se protege. O círculo cobra lucidez dos três que o fecharam.',
+    grau: 5, xp: 120, rel: 'tripla', requer: ['oculto-exorcismo-maior'],
+    dupla: { parceiro: 'marcial-tripla-formacao-do-triangulo', parceiro2: 'aura-tripla-formacao-do-triangulo' },
+    elemento: 'oculto', attr: 'INT', alvo: 'inimigo', poder: 48, golpes: 3, ct: 120, custo: { aura: 18, san: 4 },
+    efeitos: [{ t: 'cond', cond: 'enraizado', turnos: 2 }, { t: 'perfurar', pct: 30 }, { t: 'cond', cond: 'silencio', turnos: 2 }],
+    anim: { familia: 'ritual', camera: 'aerea', cutin: true, kanji: '三角' },
+  },
+];
+
+/** Linhas (ramos) do setor Oculto: do que tratam e como progridem. */
+export const RAMOS_OCULTO: RamoInfo[] = [
+  {
+    setor: 'oculto', ramo: 'Vidência',
+    tema: 'Ver o outro lado, e ser visto por ele.',
+    progressao: 'Perceber o Outro Lado marca os inimigos (Olho que Não Fecha) e arranca proteções (Véu Rasgado); do mesmo olhar nasce Nomear o Medo, que vira Pesadelo Desperto em área. As duas pontas se fundem na Testemunha do Abismo.',
+  },
+  {
+    setor: 'oculto', ramo: 'Exorcismo',
+    tema: 'Desfazer o que foi feito: purificar, proteger e expulsar.',
+    progressao: 'O Desfazer cresce para o grupo (em Círculo) e para a própria queda (Chamar de Volta); dele derivam o Círculo de Sal e a Pele de Giz, que protegem, e o Expulsar, que vira Exorcismo Maior e fecha a Formação do Triângulo.',
+  },
+  {
+    setor: 'oculto', ramo: 'Maldição',
+    tema: 'O icor: sangue que não é de gente, derramado por círculos cada vez maiores.',
+    progressao: 'Escala do feitiço: Gota, Fio, Torrente (alvo único, entra em Choque); do Fio a versão em área, a Poça, que sobe ao Mar de Icor. Ao lado, o Icor Congelado, o Boneco de Palha com Cobrar a Dívida, e Olho por Olho.',
+  },
+  {
+    setor: 'oculto', ramo: 'Icor Alheio',
+    tema: 'A Gota de Icor misturada ao elemento de Tsukuyomi, Shukketsu ou Hiruko. Cada linha é trancada: só com o Vínculo ou a liberação do mestre.',
+    progressao: 'Três linhas paralelas saem da Gota de Icor, cada uma de Gota a Fio: Lunar adormece e depois rouba a mente; Rubro sangra e depois devolve vida; Pestilento planta a Doença e depois envenena.',
+  },
+  {
+    setor: 'oculto', ramo: 'Votos e Restrições',
+    tema: 'Jurar algo ao outro lado até o fim da luta: cada voto dá força e proíbe uma coisa.',
+    progressao: 'Da Palavra Empenhada saem dois caminhos. Ponte Queimada (não fugir) leva à Mão Única (só atacar) e à Beira (força só perto da morte), que evolui no Pavio (paga Sanidade por turno). Jejum (sem cura) leva ao Cordeiro (nunca atacar). Mão Única ou Cordeiro abrem o Corpo de Restrição.',
+  },
+  {
+    setor: 'oculto', ramo: 'Ritos de Luto',
+    tema: 'Incenso, sino e tabuleta: os ritos dos mortos usados pelos vivos.',
+    progressao: 'O Incenso cura o grupo e se concentra em Emprestar o Fôlego e Dividir a Ferida, pagos em HP. A tabuleta guarda quem cai (Nome na Tabuleta, Luto Fechado). O Sino de Vigília cresce em Seis Batidas e no Cortejo dos Sem-Nome, até o ápice de Limite, Hyakki Yagyō.',
+  },
+  {
+    setor: 'oculto', ramo: 'Contrato de Azazel',
+    tema: 'Poder emprestado do Reino das Trevas, com juros em Sanidade.',
+    progressao: 'O Passo do Cão-de-Caça deixa rastro (Rastro de Sombra, Dentes no Rastro), é dividido (Passo da Matilha) e morde (Mordida). O Mundo do Tsukuyomi dá o Olhar, o Aditivo e a Cláusula de Sangue, e cresce em Segunda Noite, Lua Negra e Reino das Trevas; Passo e Olhar juntos chamam a Matilha de Azazel.',
   },
 ];

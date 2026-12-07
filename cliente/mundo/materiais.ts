@@ -16,6 +16,8 @@ export interface UniformesMundo {
   uTempo: { value: number };
   /** tinta da luz ambiente para os shaders próprios (água, capim) */
   uLuz: { value: THREE.Color };
+  /** força do reflexo da lua na água (0 = sem lua: dia e interiores) */
+  uLua: { value: number };
 }
 
 const BAYER = /* glsl */ `
@@ -115,6 +117,57 @@ export interface KitMateriais {
   descartar(): void;
 }
 
+/** rng determinístico pequeno para as texturas pintadas */
+export function rngPintura(semente: number): () => number {
+  let a = semente >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Textura de pinceladas (quase branca, multiplica a cor): manchas largas de guache claras e frias, que se repetem sem emenda. */
+export function texturaPinceladas(): THREE.CanvasTexture {
+  const T = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = T;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#e4e4e4';
+  g.fillRect(0, 0, T, T);
+  const rng = rngPintura(77);
+  for (let i = 0; i < 150; i++) {
+    const x = rng() * T;
+    const y = rng() * T;
+    const l = 40 + rng() * 110;
+    const a = 7 + rng() * 16;
+    const rot = (rng() - 0.5) * 0.9;
+    const claro = rng() < 0.5;
+    g.fillStyle = claro ? `rgba(255,255,255,${0.2 + rng() * 0.25})` : `rgba(96,104,170,${0.1 + rng() * 0.14})`;
+    for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]) {
+      g.save();
+      g.translate(x + ox, y + oy);
+      g.rotate(rot);
+      g.beginPath();
+      // pincelada: gorda no começo, afinando, com a borda de cima irregular
+      g.moveTo(-l / 2, 0);
+      g.quadraticCurveTo(-l / 4, -a, l / 6, -a * 0.7);
+      g.lineTo(l / 2, -a * 0.1);
+      g.quadraticCurveTo(l / 5, a * 0.8, -l / 3, a * 0.6);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
 export function criarMateriais(): KitMateriais {
   const u: UniformesMundo = {
     uOclAlvo: { value: new THREE.Vector3() },
@@ -124,6 +177,7 @@ export function criarMateriais(): KitMateriais {
     uPxMetro: { value: 0.0006 },
     uTempo: { value: 0 },
     uLuz: { value: new THREE.Color('#ffffff') },
+    uLua: { value: 0 },
   };
   const base = () => {
     const m = materialCel('#ffffff');
@@ -138,7 +192,11 @@ export function criarMateriais(): KitMateriais {
   aplicarOclusao(celEnfeite, u, 1);
   const contornoEnfeite = new THREE.MeshBasicMaterial({ color: TINTA, side: THREE.BackSide });
   aplicarOclusao(contornoEnfeite, u, 1, EXPANDE_CONTORNO);
+  // chão e paredes levam a textura de pinceladas (uv em metros de mundo): superfícies pintadas, não ladrilhos
+  const pinceladas = texturaPinceladas();
+  parede.map = pinceladas;
   const chao = base();
+  chao.map = pinceladas;
   const contorno = new THREE.MeshBasicMaterial({ color: TINTA, side: THREE.BackSide });
   aplicarOclusao(contorno, u, 0, EXPANDE_CONTORNO);
   const emissivo = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -165,6 +223,7 @@ export function criarMateriais(): KitMateriais {
         (m as THREE.MeshToonMaterial).gradientMap?.dispose();
         m.dispose();
       }
+      pinceladas.dispose();
       for (const g of suaves.values()) g.dispose();
       suaves.clear();
       u.uMapa.value?.dispose();

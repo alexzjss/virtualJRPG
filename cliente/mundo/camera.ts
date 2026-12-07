@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 const INCLINACAO = THREE.MathUtils.degToRad(35);
-const DISTANCIAS = [13, 19, 27];
+const DISTANCIAS = [11.5, 16, 24];
 const PASSO = Math.PI / 4;
 
 export class CameraDiorama {

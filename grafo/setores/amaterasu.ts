@@ -1,39 +1,42 @@
 // Setor Amaterasu — luz e sol: cura, purificar, reviver, escudos de luz, cegueira e castigo de maldição/medo.
 // Trancado a quem tem o Vínculo. Convenções em .devin/skills/grafo-habilidades e docs/DESIGN.md ("Grafo de habilidades").
-// Ramos: Fulgor (ataque), Aurora (cura), Espelho (proteção), Julgamento (castigo), Sol Interior (formas e Domínio).
-// Preço típico do setor: quem carrega o sol enxerga cada vez menos (cego/exausto no próprio usuário).
-import type { NoGrafo } from '../../shared/tipos';
+// Ramos (linhas): Fulgor, Clarão, Aurora, Espelho, Julgamento, Lanterna, Sol Interior. Tema e progressão de cada um em RAMOS_AMATERASU.
+// Estilo do Sol (Formas numeradas 1 a 9): Centelha Solar, Lança Solar, Ofuscar, Lança do Zênite, Meio-Dia Branco,
+//   Chuva de Lanças Solares, Execução à Luz do Dia, Coroa Solar, Ama-no-Iwato.
+// Linhas trancadas (requerLiberacao): Lança Solar de Brasa (kagutsuchi), Lança Solar Rubra (shukketsu), Espelho de Bronze Lunar (tsukuyomi).
+// Preço típico do setor: quem carrega o sol enxerga cada vez menos (cego/exausto no próprio usuário); as formas gastam Sanidade.
+import type { NoGrafo, RamoInfo } from '../../shared/tipos';
 
 export const AMATERASU: NoGrafo[] = [
-  // ===================== FULGOR: a luz como arma =====================
+  // ===================== FULGOR: a luz como lança =====================
   {
     id: 'amaterasu-centelha-solar', nome: 'Centelha Solar', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
     desc: 'Um estalo de dedos e um ponto de sol nasce diante do rosto do inimigo. Queima pouco, mas ninguém olha para ele sem piscar.',
-    grau: 1, xp: 10, rel: 'raiz', requer: [],
+    grau: 1, xp: 10, rel: 'raiz', requer: [], numero: 1,
     elemento: 'amaterasu', attr: 'INT', alvo: 'inimigo', poder: 9, ct: 80, custo: { aura: 3 },
     efeitos: [{ t: 'cond', cond: 'cego', turnos: 1, chance: 30 }],
-    anim: { familia: 'projetil', camera: 'ombro' },
+    anim: { familia: 'projetil', camera: 'ombro', kanji: '閃' },
   },
   {
     id: 'amaterasu-lanca-solar', nome: 'Lança Solar', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
     desc: 'A centelha é esticada entre as mãos até virar uma haste de luz dura. Atravessa couro e placa como se fossem papel de arroz.',
-    grau: 2, xp: 20, rel: 'evolucao', requer: ['amaterasu-centelha-solar'],
+    grau: 2, xp: 20, rel: 'evolucao', requer: ['amaterasu-centelha-solar'], numero: 2,
     elemento: 'amaterasu', attr: 'INT', alvo: 'inimigo', poder: 16, custo: { aura: 6 },
     efeitos: [{ t: 'perfurar', pct: 25 }],
-    anim: { familia: 'projetil', camera: 'lateral' },
+    anim: { familia: 'projetil', camera: 'lateral', kanji: '光槍' },
   },
   {
     id: 'amaterasu-lanca-do-zenite', nome: 'Lança do Zênite', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
     desc: 'A lança é arremessada para cima e some. Volta do ponto mais alto do céu, reta, no alto da cabeça do alvo.',
-    grau: 3, xp: 40, rel: 'evolucao', requer: ['amaterasu-lanca-solar'],
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['amaterasu-lanca-solar'], numero: 4,
     elemento: 'amaterasu', attr: 'INT', alvo: 'inimigo', poder: 25, ct: 110, custo: { aura: 10 },
     efeitos: [{ t: 'perfurar', pct: 40 }, { t: 'cond', cond: 'cego', turnos: 1, chance: 40 }],
-    anim: { familia: 'projetil', camera: 'aerea' },
+    anim: { familia: 'projetil', camera: 'aerea', kanji: '天頂' },
   },
   {
     id: 'amaterasu-chuva-de-lancas-solares', nome: 'Chuva de Lanças Solares', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
     desc: 'Um turno inteiro de braços erguidos, juntando luz. Depois o céu devolve uma lança para cada inimigo em campo.',
-    grau: 4, xp: 70, rel: 'evolucao', requer: ['amaterasu-lanca-do-zenite'],
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['amaterasu-lanca-do-zenite'], numero: 6,
     elemento: 'amaterasu', attr: 'INT', alvo: 'inimigos', poder: 24, ct: 120, carga: 1, custo: { aura: 14 },
     efeitos: [{ t: 'perfurar', pct: 30 }],
     anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '光雨' },
@@ -41,26 +44,10 @@ export const AMATERASU: NoGrafo[] = [
   {
     id: 'amaterasu-coroa-solar', nome: 'Coroa Solar', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
     desc: 'Um anel de sol se abre em volta do usuário e avança para fora, varrendo o campo. Quem o acende fica no centro do clarão e sai dele sem enxergar.',
-    grau: 5, xp: 115, rel: 'evolucao', requer: ['amaterasu-chuva-de-lancas-solares'],
+    grau: 5, xp: 115, rel: 'evolucao', requer: ['amaterasu-chuva-de-lancas-solares'], numero: 8,
     elemento: 'amaterasu', attr: 'INT', alvo: 'inimigos', poder: 33, ct: 130, custo: { aura: 19 },
     efeitos: [{ t: 'cond', cond: 'cego', turnos: 2, chance: 80 }, { t: 'cond', cond: 'cego', turnos: 2, em: 'self' }],
     anim: { familia: 'onda', camera: 'orbita', cutin: true, kanji: '日冠' },
-  },
-  {
-    id: 'amaterasu-ofuscar', nome: 'Ofuscar', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
-    desc: 'A centelha não é atirada: é aberta na palma, de frente para todos. Arde pouco na pele; o estrago é apagar o mundo por dois turnos.',
-    grau: 2, xp: 20, rel: 'derivada', requer: ['amaterasu-centelha-solar'],
-    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigos', poder: 9, ct: 80, custo: { aura: 6 },
-    efeitos: [{ t: 'cond', cond: 'cego', turnos: 2, chance: 60 }],
-    anim: { familia: 'area', camera: 'corte-seco' },
-  },
-  {
-    id: 'amaterasu-meio-dia-branco', nome: 'Meio-Dia Branco', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
-    desc: 'O clarão ganha calor. Por um instante não existe sombra em lugar nenhum, e a pele de quem estava olhando descasca.',
-    grau: 3, xp: 40, rel: 'evolucao', requer: ['amaterasu-ofuscar'],
-    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigos', poder: 14, custo: { aura: 10 },
-    efeitos: [{ t: 'cond', cond: 'cego', turnos: 2, chance: 80 }],
-    anim: { familia: 'area', camera: 'corte-seco' },
   },
   {
     id: 'amaterasu-lamina-do-amanhecer', nome: 'Lâmina do Amanhecer', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
@@ -86,12 +73,94 @@ export const AMATERASU: NoGrafo[] = [
     anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '正午' },
   },
   {
-    id: 'amaterasu-dupla-tsukuyomi-eclipse', nome: 'Eclipse (Amaterasu)', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
+    id: 'amaterasu-lanca-solar-de-brasa', nome: 'Lança Solar de Brasa', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
+    desc: 'A mesma haste de luz, com o fogo de Kagutsuchi enrolado nela como pano em tocha. Onde entra, a ferida fica acesa.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'kagutsuchi', requerLiberacao: 'kagutsuchi', requer: ['amaterasu-lanca-solar'],
+    elemento: 'kagutsuchi', attr: 'INT', alvo: 'inimigo', poder: 22, custo: { aura: 9 },
+    efeitos: [{ t: 'perfurar', pct: 25 }, { t: 'cond', cond: 'queimadura', turnos: 3 }],
+    anim: { familia: 'projetil', camera: 'lateral' },
+  },
+  {
+    id: 'amaterasu-chuva-de-lancas-de-brasa', nome: 'Chuva de Lanças de Brasa', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
+    desc: 'Um turno de braços erguidos, e as lanças de brasa descem, uma para cada inimigo. Ficam fincadas no campo, ardendo como velas de enterro. As palmas de quem as chamou saem em bolha.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['amaterasu-lanca-solar-de-brasa'],
+    elemento: 'kagutsuchi', attr: 'INT', alvo: 'inimigos', poder: 23, ct: 120, carga: 1, custo: { aura: 14, hpPct: 5 },
+    efeitos: [{ t: 'perfurar', pct: 25 }, { t: 'cond', cond: 'queimadura', turnos: 3 }],
+    anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '火雨' },
+  },
+  {
+    id: 'amaterasu-lanca-solar-rubra', nome: 'Lança Solar Rubra', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
+    desc: 'A mesma haste de luz, puxada por dentro do antebraço antes de sair. Sai vermelha, e o que ela fura não estanca. O sangue que a tinge é de quem a lança.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'shukketsu', requerLiberacao: 'shukketsu', requer: ['amaterasu-lanca-solar'],
+    elemento: 'shukketsu', attr: 'INT', alvo: 'inimigo', poder: 22, custo: { aura: 8, hpPct: 5 },
+    efeitos: [{ t: 'perfurar', pct: 25 }, { t: 'cond', cond: 'sangramento', turnos: 3 }],
+    anim: { familia: 'projetil', camera: 'lateral' },
+  },
+  {
+    id: 'amaterasu-lanca-rubra-do-zenite', nome: 'Lança Rubra do Zênite', setor: 'amaterasu', ramo: 'Fulgor', tipo: 'ataque',
+    desc: 'A lança rubra sobe e some, como a do zênite. Quando desce, traz de volta para quem a lançou parte do sangue que tira. Para subir tão alto ela leva mais do que devolve a quem está inteiro.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['amaterasu-lanca-solar-rubra'],
+    elemento: 'shukketsu', attr: 'INT', alvo: 'inimigo', poder: 30, ct: 110, custo: { aura: 13, hpPct: 8 },
+    efeitos: [{ t: 'perfurar', pct: 40 }, { t: 'drenar', rec: 'hp', pct: 40 }, { t: 'cond', cond: 'sangramento', turnos: 3 }],
+    anim: { familia: 'projetil', camera: 'aerea', cutin: true, kanji: '紅槍' },
+  },
+
+  // ===================== CLARÃO: a luz que cega =====================
+  {
+    id: 'amaterasu-ofuscar', nome: 'Ofuscar', setor: 'amaterasu', ramo: 'Clarão', tipo: 'ataque',
+    desc: 'A centelha não é atirada: é aberta na palma, de frente para todos. Arde pouco na pele; o estrago é apagar o mundo por dois turnos.',
+    grau: 2, xp: 20, rel: 'derivada', requer: ['amaterasu-centelha-solar'], numero: 3,
+    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigos', poder: 9, ct: 80, custo: { aura: 6 },
+    efeitos: [{ t: 'cond', cond: 'cego', turnos: 2, chance: 60 }],
+    anim: { familia: 'area', camera: 'corte-seco', kanji: '眩' },
+  },
+  {
+    id: 'amaterasu-meio-dia-branco', nome: 'Meio-Dia Branco', setor: 'amaterasu', ramo: 'Clarão', tipo: 'ataque',
+    desc: 'O clarão ganha calor. Por um instante não existe sombra em lugar nenhum, e a pele de quem estava olhando descasca.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['amaterasu-ofuscar'], numero: 5,
+    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigos', poder: 14, custo: { aura: 10 },
+    efeitos: [{ t: 'cond', cond: 'cego', turnos: 2, chance: 80 }],
+    anim: { familia: 'area', camera: 'corte-seco', kanji: '白昼' },
+  },
+  {
+    id: 'amaterasu-dupla-tsukuyomi-eclipse', nome: 'Eclipse (Amaterasu)', setor: 'amaterasu', ramo: 'Clarão', tipo: 'ataque',
     desc: 'O clarão é aceso e a lua do parceiro passa na frente dele. Sobra só o anel de fogo em volta do disco negro: cega quem olha e apavora quem desvia. Olhar para isso custa a quem o fez.',
     grau: 4, xp: 80, rel: 'dupla', requer: ['amaterasu-meio-dia-branco'], dupla: { parceiro: 'tsukuyomi-dupla-amaterasu-eclipse' },
     elemento: 'amaterasu', attr: 'INT', alvo: 'inimigos', poder: 24, ct: 120, custo: { aura: 15, san: 3 },
     efeitos: [{ t: 'cond', cond: 'cego', turnos: 2 }, { t: 'cond', cond: 'medo', turnos: 2, chance: 60 }],
     anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '日蝕' },
+  },
+  {
+    id: 'amaterasu-feixe-do-meio-dia', nome: 'Feixe do Meio-Dia', setor: 'amaterasu', ramo: 'Clarão', tipo: 'ataque',
+    desc: 'O clarão da palma é fechado entre as duas mãos até sobrar um feixe da largura de um dedo. Vai reto até achar alguma coisa que o segure, e empurra.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['amaterasu-ofuscar'], choque: true,
+    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigo', poder: 24, ct: 110, custo: { aura: 10 },
+    efeitos: [{ t: 'perfurar', pct: 20 }, { t: 'cond', cond: 'cego', turnos: 1, chance: 40 }],
+    anim: { familia: 'raio', camera: 'lateral' },
+  },
+  {
+    id: 'amaterasu-sol-de-muitas-maos', nome: 'Sol de Muitas Mãos', setor: 'amaterasu', ramo: 'Clarão', tipo: 'ataque',
+    desc: 'O usuário ergue as mãos vazias e pede. Cada aliado que ainda tem Aura entrega um pouco, e depois de um turno o feixe desce com a luz de todos. Sozinho, é só um pedido.',
+    grau: 4, xp: 80, rel: 'derivada', requer: ['amaterasu-feixe-do-meio-dia'],
+    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigo', poder: 26, ct: 130, carga: 1, custo: { aura: 12 },
+    efeitos: [{ t: 'uniao', pct: 20, aura: 4 }, { t: 'perfurar', pct: 20 }],
+    anim: { familia: 'raio', camera: 'aerea', cutin: true, kanji: '衆光' },
+  },
+  {
+    id: 'amaterasu-rastro-de-clarao', nome: 'Rastro de Clarão', setor: 'amaterasu', ramo: 'Clarão', tipo: 'passiva',
+    desc: 'Numa esquiva no tempo exato, fica um clarão aberto no lugar onde o corpo estava. O golpe do inimigo entra nele, e a luz responde.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['amaterasu-ofuscar'],
+    elemento: 'amaterasu',
+    passiva: { gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'golpe', poder: 12, elemento: 'amaterasu' }] } },
+  },
+  {
+    id: 'amaterasu-tripla-eclipse-de-sangue', nome: 'Eclipse de Sangue', setor: 'amaterasu', ramo: 'Clarão', tipo: 'ataque',
+    desc: 'Três mãos erguidas. A de Amaterasu acende o sol; a lua passa na frente dele, e o sangue do terceiro sobe para tingir o anel que sobra. É o usuário quem o mantém aceso, de olhos abertos, e os três pagam em Aura, sangue e juízo.',
+    grau: 5, xp: 125, rel: 'tripla', requer: ['amaterasu-dupla-tsukuyomi-eclipse'],
+    dupla: { parceiro: 'tsukuyomi-tripla-eclipse-de-sangue', parceiro2: 'shukketsu-tripla-eclipse-de-sangue' },
+    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigos', poder: 36, ct: 130, custo: { aura: 18, hpPct: 8, san: 4 },
+    efeitos: [{ t: 'cond', cond: 'cego', turnos: 2 }, { t: 'cond', cond: 'medo', turnos: 2 }, { t: 'cond', cond: 'sangramento', turnos: 3 }],
+    anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '血蝕' },
   },
 
   // ===================== AURORA: a luz que conserta =====================
@@ -113,7 +182,7 @@ export const AMATERASU: NoGrafo[] = [
   {
     id: 'amaterasu-aurora-partilhada', nome: 'Aurora Partilhada', setor: 'amaterasu', ramo: 'Aurora', tipo: 'cura',
     desc: 'O usuário abre os braços e o amanhecer passa por cima do grupo inteiro. Dividida entre todos, a luz esquenta menos, mas não esquece ninguém.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['amaterasu-maos-de-aurora'],
+    grau: 3, xp: 45, rel: 'derivada', requer: ['amaterasu-maos-de-aurora'],
     elemento: 'amaterasu', attr: 'SAB', alvo: 'aliados', poder: 15, ct: 110, custo: { aura: 11 },
     efeitos: [{ t: 'cond', cond: 'regen', turnos: 2, em: 'aliados' }],
     anim: { familia: 'cura', camera: 'orbita' },
@@ -145,7 +214,7 @@ export const AMATERASU: NoGrafo[] = [
   {
     id: 'amaterasu-ama-no-iwato-a-caverna-se-abre', nome: 'Ama-no-Iwato: A Caverna se Abre', setor: 'amaterasu', ramo: 'Aurora', tipo: 'cura',
     desc: 'A pedra que escondia o sol rola para o lado. Todo aliado caído se levanta na luz, toda praga é lavada. Quem empurrou a pedra olhou direto para dentro da caverna e fica cego.',
-    grau: 5, xp: 130, rel: 'fusao', requer: ['amaterasu-banho-de-sol', 'amaterasu-segundo-amanhecer'],
+    grau: 5, xp: 130, rel: 'fusao', requer: ['amaterasu-banho-de-sol', 'amaterasu-segundo-amanhecer'], numero: 9,
     elemento: 'amaterasu', attr: 'SAB', alvo: 'aliados', poder: 35, ct: 120, limite: true,
     efeitos: [{ t: 'reviver', pct: 50 }, { t: 'purificar', em: 'aliados' }, { t: 'cond', cond: 'regen', turnos: 3, em: 'aliados' }, { t: 'cond', cond: 'cego', turnos: 3, em: 'self' }],
     anim: { familia: 'cura', camera: 'travelling', cutin: true, cutscene: true, kanji: '岩戸' },
@@ -173,6 +242,22 @@ export const AMATERASU: NoGrafo[] = [
       mods: { hpMax: -6 },
       gatilho: { em: 'golpeFatal', efeitos: [{ t: 'ganhar', rec: 'hp', v: 12, em: 'self' }, { t: 'cond', cond: 'cego', turnos: 2, em: 'self' }] },
     },
+  },
+  {
+    id: 'amaterasu-maos-do-meio-dia', nome: 'Mãos do Meio-Dia', setor: 'amaterasu', ramo: 'Aurora', tipo: 'cura',
+    desc: 'As mesmas duas mãos, agora quentes como pedra ao sol do meio-dia. Fecham de uma vez, num aliado só, o que as de aurora costuravam aos poucos, e o calor fica nele por três turnos.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['amaterasu-maos-de-aurora'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'aliado', poder: 26, ct: 110, custo: { aura: 10 },
+    efeitos: [{ t: 'cond', cond: 'regen', turnos: 3 }],
+    anim: { familia: 'cura', camera: 'aproximacao' },
+  },
+  {
+    id: 'amaterasu-voto-das-maos-limpas', nome: 'Voto das Mãos Limpas', setor: 'amaterasu', ramo: 'Aurora', tipo: 'voto',
+    desc: 'Com as palmas viradas para o sol, o usuário jura não lançar técnica de ataque até a luta acabar. As mãos que não ferem curam mais e seguram melhor. A luz não sai delas para outra coisa.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['amaterasu-lavar-na-luz'],
+    elemento: 'amaterasu', alvo: 'self', ct: 30,
+    voto: { mods: { cura: 40, def: 4 }, restricao: { t: 'semTipo', tipo: 'ataque' } },
+    anim: { familia: 'ritual', camera: 'aproximacao', kanji: '誓' },
   },
 
   // ===================== ESPELHO: a luz que protege =====================
@@ -232,6 +317,37 @@ export const AMATERASU: NoGrafo[] = [
     efeitos: [{ t: 'escudo', v: 20, em: 'aliados' }, { t: 'cond', cond: 'regen', turnos: 3, em: 'aliados' }, { t: 'cond', cond: 'lento', turnos: 2, em: 'self' }],
     anim: { familia: 'buff', camera: 'travelling', cutin: true, kanji: '暁壁' },
   },
+  {
+    id: 'amaterasu-espelho-de-bronze-lunar', nome: 'Espelho de Bronze Lunar', setor: 'amaterasu', ramo: 'Espelho', tipo: 'suporte',
+    desc: 'O mesmo disco, polido com luz de lua em vez de sol. Não devolve o golpe: mostra o aliado um palmo ao lado de onde ele está. Sustentar um reflexo errado cansa a cabeça de quem o segura.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'tsukuyomi', requerLiberacao: 'tsukuyomi', requer: ['amaterasu-espelho-de-bronze'],
+    elemento: 'tsukuyomi', attr: 'SAB', alvo: 'aliado', custo: { aura: 9, san: 2 },
+    efeitos: [{ t: 'escudo', v: 12 }, { t: 'cond', cond: 'evasao', turnos: 2 }],
+    anim: { familia: 'buff', camera: 'lateral' },
+  },
+  {
+    id: 'amaterasu-muro-de-espelhos-lunares', nome: 'Muro de Espelhos Lunares', setor: 'amaterasu', ramo: 'Espelho', tipo: 'suporte',
+    desc: 'Um disco de lua para cada aliado. A linha inteira aparece deslocada, e os golpes caem no vão entre uma imagem e outra. São muitos reflexos errados para uma cabeça só.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['amaterasu-espelho-de-bronze-lunar'],
+    elemento: 'tsukuyomi', attr: 'SAB', alvo: 'aliados', ct: 110, custo: { aura: 14, san: 3 },
+    efeitos: [{ t: 'escudo', v: 12, em: 'aliados' }, { t: 'cond', cond: 'evasao', turnos: 2, em: 'aliados' }],
+    anim: { familia: 'buff', camera: 'travelling', cutin: true, kanji: '月鏡' },
+  },
+  {
+    id: 'amaterasu-devolver-a-luz', nome: 'Devolver a Luz', setor: 'amaterasu', ramo: 'Espelho', tipo: 'passiva',
+    desc: 'O véu dobrado no antebraço agora se abre em ponta. Num aparo no tempo exato, a mesma luz que cegava também fura quem atacou.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['amaterasu-reflexo-ofuscante'],
+    elemento: 'amaterasu',
+    passiva: { gatilho: { em: 'aparoPerfeito', efeitos: [{ t: 'golpe', poder: 12, elemento: 'amaterasu' }] } },
+  },
+  {
+    id: 'amaterasu-espelho-partido', nome: 'Espelho Partido', setor: 'amaterasu', ramo: 'Espelho', tipo: 'ataque',
+    desc: 'O disco de bronze é quebrado contra o joelho e os cacos são jogados na linha inimiga, cada um com um pedaço de sol. Quem parte um espelho com as mãos fica com os cortes.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['amaterasu-espelho-de-bronze'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'inimigos', poder: 15, custo: { aura: 9, hpPct: 4 },
+    efeitos: [{ t: 'perfurar', pct: 20 }, { t: 'cond', cond: 'cego', turnos: 1, chance: 50 }],
+    anim: { familia: 'rajada', camera: 'lateral' },
+  },
 
   // ===================== JULGAMENTO: a luz que acusa =====================
   {
@@ -261,7 +377,7 @@ export const AMATERASU: NoGrafo[] = [
   {
     id: 'amaterasu-execucao-a-luz-do-dia', nome: 'Execução à Luz do Dia', setor: 'amaterasu', ramo: 'Julgamento', tipo: 'ataque',
     desc: 'Nada de beco, nada de noite: a sentença é cumprida em praça aberta, sob sol cheio. Termina o que já está caindo. O carrasco fica um turno com o clarão nos olhos.',
-    grau: 4, xp: 75, rel: 'evolucao', requer: ['amaterasu-sentenca-de-luz'],
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['amaterasu-sentenca-de-luz'], numero: 7,
     elemento: 'amaterasu', attr: 'SAB', alvo: 'inimigo', poder: 30, ct: 120, custo: { aura: 14 },
     efeitos: [{ t: 'executar', hpPct: 30, mult: 1.8 }, { t: 'contra', cond: 'maldicao', mult: 1.5 }, { t: 'cond', cond: 'cego', turnos: 1, em: 'self' }],
     anim: { familia: 'raio', camera: 'aerea', cutin: true, kanji: '白日' },
@@ -289,31 +405,103 @@ export const AMATERASU: NoGrafo[] = [
     elemento: 'amaterasu',
     passiva: { gatilho: { em: 'abate', efeitos: [{ t: 'ganhar', rec: 'hp', v: 6, em: 'aliados' }] } },
   },
+  {
+    id: 'amaterasu-dedo-que-nao-treme', nome: 'Dedo que Não Treme', setor: 'amaterasu', ramo: 'Julgamento', tipo: 'passiva',
+    desc: 'Apontar é metade da sentença. De tanto acusar, o dedo não hesita mais, e a Luz Acusadora deixa o alvo marcado para os outros.',
+    grau: 2, xp: 20, rel: 'maestria', requer: ['amaterasu-luz-acusadora'],
+    elemento: 'amaterasu',
+    passiva: { amplia: { no: 'amaterasu-luz-acusadora', poder: 2, efeitos: [{ t: 'cond', cond: 'marcado', turnos: 2 }] } },
+  },
+  {
+    id: 'amaterasu-tribunal-do-meio-dia', nome: 'Tribunal do Meio-Dia', setor: 'amaterasu', ramo: 'Julgamento', tipo: 'ataque',
+    desc: 'A mão do juiz desce sobre a linha inteira. O mesmo veredito, lido para todos de uma vez: cada um apanha pelo que carrega, praga ou medo.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['amaterasu-veredito'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'inimigos', poder: 15, ct: 110, custo: { aura: 11 },
+    efeitos: [{ t: 'contra', cond: 'maldicao', mult: 1.5 }, { t: 'contra', cond: 'medo', mult: 1.5 }],
+    anim: { familia: 'raio', camera: 'travelling' },
+  },
+  {
+    id: 'amaterasu-tenbatsu-castigo-do-ceu', nome: 'Tenbatsu: Castigo do Céu', setor: 'amaterasu', ramo: 'Julgamento', tipo: 'ataque',
+    desc: 'A execução deixa de ser do carrasco. O céu abre um olho sobre o condenado e a luz desce nele em coluna, queimando junto toda praga que ele carregava. Quem pediu o castigo olhou para o olho: perde um pouco do juízo e passa dois turnos sem ver nada.',
+    grau: 5, xp: 120, rel: 'evolucao', requer: ['amaterasu-execucao-a-luz-do-dia'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'inimigo', poder: 36, ct: 130, custo: { aura: 18, san: 4 },
+    efeitos: [{ t: 'executar', hpPct: 35, mult: 2 }, { t: 'detonar', oque: 'maldicao', poder: 24 }, { t: 'cond', cond: 'cego', turnos: 2, em: 'self' }],
+    anim: { familia: 'raio', camera: 'aerea', cutin: true, kanji: '天罰' },
+  },
+
+  // ===================== LANTERNA: a luz que guia =====================
+  {
+    id: 'amaterasu-lume-de-papel', nome: 'Lume de Papel', setor: 'amaterasu', ramo: 'Lanterna', tipo: 'suporte',
+    desc: 'Uma chama de sol do tamanho de uma unha, fechada em papel e pendurada no ombro do aliado. Com ela por perto, ele enxerga onde o golpe deve cair.',
+    grau: 1, xp: 10, rel: 'raiz', requer: [],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'aliado', ct: 70, custo: { aura: 3 },
+    efeitos: [{ t: 'cond', cond: 'foco', turnos: 2 }],
+    anim: { familia: 'buff', camera: 'ombro' },
+  },
+  {
+    id: 'amaterasu-caminho-iluminado', nome: 'Caminho Iluminado', setor: 'amaterasu', ramo: 'Lanterna', tipo: 'suporte',
+    desc: 'A lanterna sai do ombro e vai na frente, mostrando onde pisar. O aliado enxerga o golpe e chega nele antes da hora.',
+    grau: 2, xp: 20, rel: 'evolucao', requer: ['amaterasu-lume-de-papel'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'aliado', ct: 70, custo: { aura: 6 },
+    efeitos: [{ t: 'cond', cond: 'foco', turnos: 2 }, { t: 'acelerar', v: 25 }],
+    anim: { familia: 'buff', camera: 'travelling' },
+  },
+  {
+    id: 'amaterasu-fila-de-lanternas', nome: 'Fila de Lanternas', setor: 'amaterasu', ramo: 'Lanterna', tipo: 'suporte',
+    desc: 'Uma lanterna para cada aliado, acesas uma na outra. O grupo anda em fila pela mesma luz, e ninguém fica para trás no escuro.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['amaterasu-caminho-iluminado'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'aliados', ct: 100, custo: { aura: 10 },
+    efeitos: [{ t: 'cond', cond: 'foco', turnos: 2, em: 'aliados' }, { t: 'acelerar', v: 15, em: 'aliados' }],
+    anim: { familia: 'buff', camera: 'travelling' },
+  },
+  {
+    id: 'amaterasu-lanternas-no-rio', nome: 'Lanternas no Rio', setor: 'amaterasu', ramo: 'Lanterna', tipo: 'suporte',
+    desc: 'As lanternas da fila são postas na água, como as que se soltam para os mortos. Cada uma leva um pouco da Aura do usuário até um aliado. Quem as solta fica na margem, sem fôlego.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['amaterasu-fila-de-lanternas'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'aliados', ct: 110, custo: { aura: 16 },
+    efeitos: [{ t: 'ganhar', rec: 'aura', v: 10, em: 'aliados' }, { t: 'cond', cond: 'atkUp', turnos: 2, em: 'aliados' }, { t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }],
+    anim: { familia: 'buff', camera: 'travelling', cutin: true, kanji: '灯籠' },
+  },
+  {
+    id: 'amaterasu-chama-emprestada', nome: 'Chama Emprestada', setor: 'amaterasu', ramo: 'Lanterna', tipo: 'suporte',
+    desc: 'O usuário abre a lanterna e passa a chama para a mão do aliado. A Aura que sustentava a luz vai morar nele; a mão que entregou fica fria.',
+    grau: 2, xp: 20, rel: 'derivada', requer: ['amaterasu-lume-de-papel'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'aliado', ct: 70, custo: { aura: 9 },
+    efeitos: [{ t: 'ganhar', rec: 'aura', v: 8 }],
+    anim: { familia: 'buff', camera: 'aproximacao' },
+  },
+  {
+    id: 'amaterasu-quem-carrega-a-lanterna', nome: 'Quem Carrega a Lanterna', setor: 'amaterasu', ramo: 'Lanterna', tipo: 'passiva',
+    desc: 'O usuário entra em toda luta com a lanterna já acesa e erguida acima da cabeça. Os aliados começam enxergando.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['amaterasu-caminho-iluminado'],
+    elemento: 'amaterasu',
+    passiva: { gatilho: { em: 'inicio', efeitos: [{ t: 'cond', cond: 'foco', turnos: 2, em: 'aliados' }] } },
+  },
 
   // ===================== SOL INTERIOR: o corpo como lâmpada =====================
   {
     id: 'amaterasu-halo', nome: 'Halo', setor: 'amaterasu', ramo: 'Sol Interior', tipo: 'forma',
-    desc: 'O véu não é mais jogado em ninguém: fica aceso atrás da cabeça do usuário. Enquanto a Aura alimentar o anel, as mãos curam melhor e a pele aguenta mais.',
+    desc: 'O véu não é mais jogado em ninguém: fica aceso atrás da cabeça do usuário. Enquanto o anel arde, as mãos curam melhor e a pele aguenta mais. A luz atrás dos olhos gasta a mente aos poucos, e quando apaga deixa um turno de escuro.',
     grau: 2, xp: 30, rel: 'derivada', requer: ['amaterasu-veu-de-luz'],
     elemento: 'amaterasu', attr: 'SAB', alvo: 'self', ct: 70, custo: { aura: 5 },
-    forma: { turnos: 3, mods: { cura: 20, def: 2 }, dreno: { rec: 'aura', v: 2 } },
+    forma: { turnos: 3, estagio: 1, mods: { cura: 20, def: 2 }, dreno: { rec: 'san', v: 1 }, fim: [{ t: 'cond', cond: 'cego', turnos: 1, em: 'self' }] },
     anim: { familia: 'forma', camera: 'orbita' },
   },
   {
     id: 'amaterasu-corpo-de-aurora', nome: 'Corpo de Aurora', setor: 'amaterasu', ramo: 'Sol Interior', tipo: 'forma',
-    desc: 'O halo desce e a aurora das mãos sobe pelo braço até cobrir o corpo. A pele fica translúcida, com o dia aparecendo por baixo. Quando apaga, os olhos demoram a voltar.',
-    grau: 4, xp: 80, rel: 'fusao', requer: ['amaterasu-halo', 'amaterasu-aurora-partilhada'],
+    desc: 'O halo desce e a aurora das mãos sobe pelo braço até cobrir o corpo. A pele fica translúcida, com o dia aparecendo por baixo, e a mente vai ficando fina como ela. Quando apaga, os olhos demoram a voltar.',
+    grau: 4, xp: 80, rel: 'evolucao', requer: ['amaterasu-halo', 'amaterasu-aurora-partilhada'],
     elemento: 'amaterasu', attr: 'SAB', alvo: 'self', ct: 80, custo: { aura: 12 },
-    forma: { turnos: 4, mods: { cura: 35, def: 4, agi: 4 }, dreno: { rec: 'aura', v: 3 }, fim: [{ t: 'cond', cond: 'cego', turnos: 2, em: 'self' }] },
+    forma: { turnos: 4, estagio: 2, mods: { cura: 35, def: 4, agi: 4 }, dreno: { rec: 'san', v: 2 }, fim: [{ t: 'cond', cond: 'cego', turnos: 2, em: 'self' }] },
     anim: { familia: 'forma', camera: 'orbita', cutin: true, kanji: '曙' },
   },
   {
     id: 'amaterasu-sol-encarnado', nome: 'Sol Encarnado', setor: 'amaterasu', ramo: 'Sol Interior', tipo: 'forma',
-    desc: 'O corpo para de refletir o sol e passa a ser um. Tudo que sai dele, cura ou castigo, sai mais forte. A carne não foi feita para isso: queima a cada turno, e no fim sobra um corpo cego e vazio.',
+    desc: 'O corpo de aurora para de refletir o sol e passa a ser um. Tudo que sai dele, cura ou castigo, sai mais forte. Uma cabeça humana não foi feita para tanta luz: ela queima a mente a cada turno, e no fim sobra um corpo cego e vazio.',
     grau: 5, xp: 125, rel: 'evolucao', requer: ['amaterasu-corpo-de-aurora'],
     elemento: 'amaterasu', attr: 'SAB', alvo: 'self', ct: 90, custo: { aura: 18 },
     forma: {
-      turnos: 4, mods: { cura: 45, danoAura: 25, acerto: 8, agi: 5 }, dreno: { rec: 'hp', v: 6 },
+      turnos: 4, estagio: 3, mods: { cura: 45, danoAura: 25, acerto: 8, agi: 5 }, dreno: { rec: 'san', v: 3 },
       fim: [{ t: 'cond', cond: 'cego', turnos: 2, em: 'self' }, { t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }],
     },
     anim: { familia: 'forma', camera: 'aproximacao', cutin: true, cutscene: true, kanji: '日輪' },
@@ -336,4 +524,38 @@ export const AMATERASU: NoGrafo[] = [
     },
     anim: { familia: 'dominio', camera: 'aerea', cutin: true, cutscene: true, kanji: '高天' },
   },
+  {
+    id: 'amaterasu-toque-translucido', nome: 'Toque Translúcido', setor: 'amaterasu', ramo: 'Sol Interior', tipo: 'cura',
+    desc: 'Com o corpo feito de aurora, a mão não para na pele: entra na ferida, fecha por dentro e traz para fora o que estava grudado no aliado. Cada vez que entra, o usuário sente a dor do outro como sua.',
+    grau: 4, xp: 65, rel: 'derivada', requer: ['amaterasu-corpo-de-aurora'], naForma: 'amaterasu-corpo-de-aurora',
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'aliado', poder: 26, ct: 60, custo: { aura: 9, san: 2 },
+    efeitos: [{ t: 'purificar' }],
+    anim: { familia: 'cura', camera: 'aproximacao', cutin: true, kanji: '透' },
+  },
+  {
+    id: 'amaterasu-nascer-do-sol', nome: 'Nascer do Sol', setor: 'amaterasu', ramo: 'Sol Interior', tipo: 'ataque',
+    desc: 'O corpo que virou sol se levanta acima do campo. Para os inimigos é um clarão que queima; nos aliados a mesma luz chega como manhã. Subir tão alto leva um pedaço da mente.',
+    grau: 5, xp: 115, rel: 'derivada', requer: ['amaterasu-sol-encarnado'], naForma: 'amaterasu-sol-encarnado',
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'inimigos', poder: 34, ct: 120, custo: { aura: 16, san: 4 },
+    efeitos: [{ t: 'cond', cond: 'cego', turnos: 2, chance: 70 }, { t: 'ganhar', rec: 'hp', v: 10, em: 'aliados' }],
+    anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '日出' },
+  },
+];
+
+/** As linhas do setor: do que cada ramo trata e como progride do primeiro ao último nó. */
+export const RAMOS_AMATERASU: RamoInfo[] = [
+  { setor: 'amaterasu', ramo: 'Fulgor', tema: 'A luz endurecida em lança: o ataque direto do sol, que fura a defesa.',
+    progressao: 'A Centelha é esticada em Lança, a Lança sobe ao Zênite, vira Chuva sobre todos e fecha na Coroa Solar. Ao lado correm as lanças de Brasa e Rubra, trancadas a quem recebeu o fogo ou o sangue.' },
+  { setor: 'amaterasu', ramo: 'Clarão', tema: 'A luz aberta de frente para todos: cegar em área e, apertada num feixe, empurrar.',
+    progressao: 'Ofuscar ganha calor no Meio-Dia Branco; fechado entre as mãos vira o Feixe do Meio-Dia (Choque), que com a Aura do grupo vira o Sol de Muitas Mãos. Com a lua na frente é Eclipse, e com o sangue, Eclipse de Sangue.' },
+  { setor: 'amaterasu', ramo: 'Aurora', tema: 'A luz que conserta: curar, lavar condições e chamar de volta quem caiu.',
+    progressao: 'Toque da Manhã, Mãos de Aurora e Mãos do Meio-Dia são a mesma cura em três graus; Aurora Partilhada é a versão em área, que vira Banho de Sol. Do outro lado, Segundo Amanhecer revive, e as duas pontas se fundem em Ama-no-Iwato.' },
+  { setor: 'amaterasu', ramo: 'Espelho', tema: 'A luz que protege: véus e espelhos que seguram o golpe e o devolvem.',
+    progressao: 'O Véu endurece em Espelho de Bronze, multiplica-se em Muro e fecha no Yata no Kagami. Do véu dobrado no braço nascem as reações de aparo; do disco, o Espelho Partido e a linha Lunar, trancada.' },
+  { setor: 'amaterasu', ramo: 'Julgamento', tema: 'A luz que acusa: castiga mais quem carrega maldição ou medo, e executa quem já está caindo.',
+    progressao: 'Luz Acusadora, Veredito e Sentença são a mesma acusação cada vez mais pesada, com o Tribunal como versão em área; a Execução termina o condenado e o Tenbatsu entrega a sentença ao céu.' },
+  { setor: 'amaterasu', ramo: 'Lanterna', tema: 'A luz que guia: uma chama pequena que mostra o caminho, adianta os aliados e reparte Aura.',
+    progressao: 'Um Lume de Papel num ombro vira Caminho Iluminado, depois Fila de Lanternas para o grupo, e termina solta no rio levando Aura a cada aliado. A chama também pode ser emprestada ou já entrar acesa na luta.' },
+  { setor: 'amaterasu', ramo: 'Sol Interior', tema: 'O corpo como lâmpada: a transformação em três estágios, paga em Sanidade e em vista.',
+    progressao: 'Halo, Corpo de Aurora e Sol Encarnado são estágios da mesma forma, cada um com mais luz e menos juízo; os dois últimos liberam o Toque Translúcido e o Nascer do Sol. A linha fecha no Domínio Takamagahara.' },
 ];

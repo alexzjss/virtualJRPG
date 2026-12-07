@@ -1,6 +1,6 @@
 // Contratos entre os módulos do cliente. Só o líder do projeto altera este arquivo.
 import type * as THREE from 'three';
-import type { EstadoBatalha, EstiloRig, EventoBatalha, Ficha, Grafo, OpcaoComando, Comando, RespostaTiming, Telegrafo, VisualPersonagem, ZonaDef, PosJogador, InimigoMundo, MotorRegras } from '../../shared/tipos';
+import type { Qualidade, EstadoBatalha, EstiloRig, EventoBatalha, Ficha, Grafo, OpcaoComando, Comando, RespostaTiming, Telegrafo, VisualPersonagem, ZonaDef, PosJogador, InimigoMundo, MotorRegras } from '../../shared/tipos';
 import type { MsgCliente, MsgServidor, Sessao } from '../../shared/protocolo';
 
 // ---------- personagens (cliente/personagens) ----------
@@ -27,7 +27,7 @@ export interface Rig {
 export type CriarRig = (visual: VisualPersonagem, estilo: EstiloRig) => Promise<Rig>;
 
 // ---------- entrada (cliente/nucleo/entrada.ts) ----------
-export type Acao = 'confirmar' | 'cancelar' | 'aparar' | 'esquivar' | 'interagir' | 'menu' | 'grafo' | 'estilo'
+export type Acao = 'confirmar' | 'cancelar' | 'aparar' | 'esquivar' | 'especial' | 'interagir' | 'menu' | 'grafo' | 'estilo'
   | 'cima' | 'baixo' | 'esquerda' | 'direita' | 'correr';
 export interface Entrada {
   /** eixo de movimento normalizado (WASD/setas): x direita, y frente */
@@ -37,8 +37,12 @@ export interface Entrada {
   aoPressionar(a: Acao, f: (tempoMs: number) => void): () => void;
   mouse: { x: number; y: number; dx: number; dy: number; botao: boolean; roda: number };
 }
-// Teclas: WASD/setas mover · Shift correr · E interagir · Espaço/Enter/clique = confirmar (e timing de ataque) · Esc cancelar/menu
-//         F aparar · Espaço esquivar (no turno inimigo) · G grafo · V troca o estilo dos personagens
+// Teclas: WASD/setas mover · Shift correr · E interagir · Espaço/Enter/clique = confirmar · Esc cancelar/menu
+//         J aparar · K esquivar · L especial (ações 'aparar'/'esquivar'/'especial') · G grafo · V troca o estilo dos personagens
+// QTE estilo Naruto Storm: W A S D + J K L, mostrados como ícones grandes; a UI captura as teclas enquanto um QTE está aberto.
+export type TeclaQTE = 'w' | 'a' | 's' | 'd' | 'j' | 'k' | 'l';
+/** um botão do QTE: `emMs` = instante-alvo, contado a partir da chamada de `ui.qte` */
+export interface PassoQTE { tecla: TeclaQTE; emMs: number }
 
 // ---------- rede (cliente/nucleo/rede.ts) ----------
 export interface Rede {
@@ -55,7 +59,7 @@ export interface UI {
   dialogo(texto: string | null, quem?: string): Promise<void>;
   /** HUD de batalha: barras, fila CTB, Quebra; chame a cada mudança de estado */
   batalha(d: { estado: EstadoBatalha; fila: string[]; meuId?: string } | null): void;
-  /** leque de tinta: abre os comandos do ator; resolve com o comando escolhido SEM alvos (ou null se cancelado/fechado) */
+  /** menu de comando em ARCO (estilo Clair Obscur) ao lado do ator, com atalhos por tecla (o nome `leque` ficou). Resolve com o comando escolhido SEM alvos (ou null se cancelado/fechado) */
   leque(d: { ator: string; opcoes: OpcaoComando[]; estado: EstadoBatalha; ancoraTela: () => { x: number; y: number } }): Promise<OpcaoComando | null>;
   fecharLeque(): void;
   /** d100 visível: anima o dado e para no valor */
@@ -64,8 +68,18 @@ export interface UI {
   numero(d: { x: number; y: number; texto: string; tipo: 'dano' | 'critico' | 'fraqueza' | 'cura' | 'errou' | 'aparado' | 'esquivou' | 'quebra' | 'timing' }): void;
   /** faixa com o nome da técnica */
   faixa(nome: string, elemento: string): void;
-  /** anel de timing: aro fechando sobre o ponto; `ancora` (se vier) é relida a cada quadro e vence x/y; null esconde */
-  anelTiming(d: { x: number; y: number; ancora?: () => { x: number; y: number }; duracaoMs: number; tipo: 'ataque' | 'defesa' } | null): void;
+  /** QTE (substitui o anel de timing). Cada passo mostra o ícone da tecla fechando sobre o alvo; tecla errada = 'falha' no passo.
+   *  Janelas padrão: perfeito ±70 ms, bom ±160 ms. modo 'apice' mostra a sequência inteira e o medidor de estrelas.
+   *  Resolve depois da janela do último passo, com uma qualidade por passo. `ancora` é relida a cada quadro. */
+  qte(d: { modo: 'ataque' | 'defesa' | 'apice'; passos: PassoQTE[]; ancora?: () => { x: number; y: number }; perfeitoMs?: number; bomMs?: number;
+    /** espectador: mostra os mesmos ícones sem ler teclas (resolve tudo 'falha'; o resultado real chega pelos eventos) */ assistir?: boolean }): Promise<Qualidade[]>;
+  /** martelar uma tecla (Choque): barra de disputa contra `rival` (0..1, força do outro lado, se já conhecida). Resolve com a força 0..1. */
+  martelar(d: { tecla: TeclaQTE; duracaoMs: number; rival?: number; rotulo?: string;
+    /** nomes nas pontas da barra de disputa */ lados?: { eu: string; rival: string }; assistir?: boolean }): Promise<number>;
+  /** fecha qte/martelar abertos (resolvem com falha / 0) */
+  cancelarQTE(): void;
+  /** fala curta de um combatente em cena (inimigos e chefes), some sozinha */
+  fala(quem: string, texto: string): void;
   /** mandala do grafo de habilidades; null fecha */
   grafo(d: { grafo: Grafo; ficha: Ficha; grupo: Ficha[]; aoAprender: (no: string) => void; aoFechar: () => void } | null): void;
   /** painel do mestre; null fecha */
@@ -84,7 +98,10 @@ export interface Contexto {
   grafo: Grafo;
   criarRig: CriarRig;
   estilo(): EstiloRig;         // estilo atual dos personagens (tecla V alterna)
-  som(nome: string, opts?: { volume?: number; laco?: boolean }): void; // 'fx/hit', 'amb/floresta' (arquivos de /audio, sem extensão)
+/** efeito sonoro por nome ('fx/corte', 'fx/qte-perfeito'...): arquivo de /audio se existir, senão sintetizado (cliente/nucleo/som.ts) */
+  som(nome: string, opts?: { volume?: number; laco?: boolean }): void;
+  /** trilha/ambiência em laço com transição suave; null silencia. Ex.: 'mundo/vila', 'batalha/comum', 'batalha/chefe' */
+  musica(nome: string | null): void;
 }
 export interface Cena {
   cena: THREE.Scene;

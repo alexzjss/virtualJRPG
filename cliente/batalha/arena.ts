@@ -3,6 +3,7 @@
 // e escurece o fundo nas cutscenes. Nada alto fica a menos de 12 m do centro: é a zona da câmera.
 import * as THREE from 'three';
 import { gradienteCel } from '../nucleo/cel';
+import { criarModelo } from '../mundo/modelos';
 import { descartarArvore, rngSemente } from './util';
 
 export type TemaArena = 'vila' | 'floresta' | 'masmorra' | 'caverna' | 'santuario' | 'ruinas';
@@ -18,15 +19,20 @@ interface Paleta {
   hemi: [string, string, number];
   sol: [string, number, [number, number, number]];
   fechado?: boolean; // sem horizonte de montanhas
+  /** lua pintada no céu (temas abertos de noite) */
+  lua?: boolean;
+  /** quanto os adereços afundam na tinta da noite (0..1) */
+  noite: number;
 }
 
+// Episódio noturno (skill atmosfera-dark-shounen): tinta azul-noite, luz quente pequena, horizonte em faixa de pintura.
 const PALETAS: Record<TemaArena, Paleta> = {
-  floresta: { ceu: ['#3f7fc4', '#bfe3d0', '#e9f2c9'], nevoa: '#a9d6c2', densidade: 0.016, chao: '#74b560', mancha: '#5c9e54', fora: '#3f7d4d', hemi: ['#d8f0ff', '#4a6a58', 1.25], sol: ['#fff3d0', 1.5, [6, 11, 5]] },
-  vila: { ceu: ['#4a8fd8', '#f7dcae', '#ffe9c4'], nevoa: '#f0d8b0', densidade: 0.012, chao: '#cdb48c', mancha: '#b89c74', fora: '#86b266', hemi: ['#fff0d8', '#6a5a70', 1.25], sol: ['#ffe2b0', 1.6, [-7, 9, 6]] },
-  masmorra: { ceu: ['#0d0f1c', '#1c1830', '#2a2140'], nevoa: '#191528', densidade: 0.026, chao: '#56546e', mancha: '#454360', fora: '#22203a', hemi: ['#a8b0f0', '#3a3060', 1.7], sol: ['#c8b8ff', 1.4, [3, 10, 4]], fechado: true },
-  caverna: { ceu: ['#081018', '#12283a', '#1a3a4a'], nevoa: '#0f2230', densidade: 0.024, chao: '#46626e', mancha: '#38525e', fora: '#1a3040', hemi: ['#9fe0f0', '#2a3a58', 1.7], sol: ['#b0f0ff', 1.3, [-4, 10, 3]], fechado: true },
-  santuario: { ceu: ['#e88a4a', '#ffd6a0', '#fff1d6'], nevoa: '#ffd9b0', densidade: 0.014, chao: '#ddd4c4', mancha: '#c8bca8', fora: '#93b274', hemi: ['#ffe8d0', '#7a5a78', 1.3], sol: ['#ffc890', 1.6, [8, 7, -3]] },
-  ruinas: { ceu: ['#6b7fa8', '#c9c2d4', '#e6dccf'], nevoa: '#b4b0c4', densidade: 0.02, chao: '#a09a8a', mancha: '#8a8474', fora: '#6f7a5a', hemi: ['#e0e0f0', '#5a5470', 1.2], sol: ['#fff0e0', 1.3, [-5, 10, -4]] },
+  floresta: { ceu: ['#080b1e', '#2c3c74', '#0e1428'], nevoa: '#1a2444', densidade: 0.02, chao: '#31504c', mancha: '#233c40', fora: '#12222a', hemi: ['#a8b8ff', '#1a2238', 1.55], sol: ['#d8e0ff', 1.6, [6, 11, -5]], lua: true, noite: 0.62 },
+  vila: { ceu: ['#141838', '#c2553a', '#241a30'], nevoa: '#3a2a46', densidade: 0.014, chao: '#5c4e54', mancha: '#463c46', fora: '#262436', hemi: ['#ffc8a8', '#2a2440', 1.5], sol: ['#ffb070', 1.6, [7, 5, -6]], noite: 0.4 },
+  masmorra: { ceu: ['#07080f', '#151226', '#1c1830'], nevoa: '#121022', densidade: 0.028, chao: '#4a4862', mancha: '#383650', fora: '#181630', hemi: ['#a8b0f0', '#2a2450', 1.6], sol: ['#c8b8ff', 1.3, [3, 10, 4]], fechado: true, noite: 0.25 },
+  caverna: { ceu: ['#050a10', '#0e2030', '#122a38'], nevoa: '#0c1c28', densidade: 0.026, chao: '#3c5662', mancha: '#2e4652', fora: '#142834', hemi: ['#9fe0f0', '#1a2a48', 1.6], sol: ['#b0f0ff', 1.2, [-4, 10, 3]], fechado: true, noite: 0.25 },
+  santuario: { ceu: ['#1a1638', '#b03a2e', '#261426'], nevoa: '#3c2238', densidade: 0.015, chao: '#6c5e62', mancha: '#56484e', fora: '#2a2230', hemi: ['#ffc0a0', '#2c2040', 1.5], sol: ['#ff9a70', 1.6, [8, 5, -3]], noite: 0.4 },
+  ruinas: { ceu: ['#0a0e22', '#3a4470', '#12162a'], nevoa: '#20284a', densidade: 0.022, chao: '#56586a', mancha: '#444658', fora: '#1a1e30', hemi: ['#b8c0f0', '#20243c', 1.5], sol: ['#dfe4ff', 1.5, [5, 10, -6]], lua: true, noite: 0.45 },
 };
 
 export interface Arena {
@@ -37,28 +43,133 @@ export interface Arena {
   dominio(cor: string | null): void;
   /** escurece o fundo (0..1) para cutscenes */
   escurecer(k: number): void;
+  /** ápice: o cenário some e o fundo vira cor chapada com riscos de velocidade (null devolve o cenário) */
+  chapar(cor: string | null): void;
   descartar(): void;
 }
 
-const CEU_VERT = /* glsl */ `
+const mistura = (a: string, b: string, k: number): string => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
+
+/** céu pintado (equirretangular 1024×512): degradê em faixas, nuvens de pincel, lua, estrelas e serras em camadas chapadas */
+function pintarCeu(pal: Paleta, rnd: () => number): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 1024;
+  cv.height = 512;
+  const g = cv.getContext('2d');
+  if (g) {
+    const H = 256; // linha do horizonte
+    // faixas de pintura: do horizonte ao zênite, passos duros com borda de pincel
+    const faixas = 9;
+    g.fillStyle = pal.ceu[0];
+    g.fillRect(0, 0, 1024, H);
+    for (let i = faixas - 1; i >= 0; i--) {
+      const k = i / (faixas - 1);
+      const y = H - Math.pow(k, 1.6) * 215;
+      g.fillStyle = mistura(pal.ceu[1], pal.ceu[0], Math.pow(k, 0.7));
+      g.beginPath();
+      g.moveTo(0, H);
+      for (let x = 0; x <= 1024; x += 32) g.lineTo(x, y + Math.sin(x * 0.02 + i * 2.1) * 3 + (rnd() - 0.5) * 3);
+      g.lineTo(1024, H);
+      g.fill();
+    }
+    g.fillStyle = pal.ceu[2];
+    g.fillRect(0, H, 1024, 256);
+    if (!pal.fechado) {
+      // estrelas
+      g.fillStyle = '#e9e2d0';
+      for (let i = 0; i < 150; i++) {
+        const r = rnd() < 0.12 ? 1.6 : 0.8;
+        g.fillRect(rnd() * 1024, rnd() * 170, r, r);
+      }
+      // lua grande com dois halos chapados (na direção do plano geral)
+      if (pal.lua) {
+        const lx = 648;
+        const ly = 196;
+        for (const [r, a] of [[58, 0.1], [42, 0.16]] as const) {
+          g.fillStyle = `rgba(207, 216, 255, ${a})`;
+          g.beginPath();
+          g.arc(lx, ly, r, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillStyle = '#eef0ff';
+        g.beginPath();
+        g.arc(lx, ly, 27, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#c9cff0';
+        for (const [dx, dy, r] of [[-8, -6, 6], [9, 5, 8], [-3, 12, 4]] as const) {
+          g.beginPath();
+          g.arc(lx + dx, ly + dy, r, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else {
+        // sol baixo atrás das serras: disco carmesim cortado pelo horizonte
+        g.fillStyle = mistura(pal.ceu[1], '#ffd08a', 0.55);
+        g.beginPath();
+        g.arc(648, 250, 34, 0, Math.PI * 2);
+        g.fill();
+      }
+      // nuvens de pincel: manchas alongadas com a barriga escura
+      for (let i = 0; i < 16; i++) {
+        const x = rnd() * 1024;
+        const y = 120 + rnd() * 110;
+        const l = 60 + rnd() * 120;
+        const claro = mistura(pal.ceu[1], '#e9e2d0', 0.18 + rnd() * 0.14);
+        const escuro = mistura(pal.ceu[0], pal.ceu[1], 0.35);
+        for (const dx of [-1024, 0, 1024]) {
+          g.fillStyle = escuro;
+          g.beginPath();
+          g.ellipse(x + dx, y + 4, l, 7 + rnd() * 3, 0, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = claro;
+          g.beginPath();
+          g.ellipse(x + dx - l * 0.1, y, l * 0.8, 4, 0, 0, Math.PI * 2);
+          g.ellipse(x + dx + l * 0.3, y - 3, l * 0.4, 3, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      // serras em três camadas chapadas (a mais distante quase da cor do céu)
+      for (let c = 0; c < 3; c++) {
+        g.fillStyle = mistura(pal.fora, pal.ceu[1], 0.55 - c * 0.22);
+        g.beginPath();
+        g.moveTo(0, H + 4);
+        const base = H - 34 + c * 13;
+        const fase = rnd() * 9;
+        for (let x = 0; x <= 1024; x += 8) {
+          const u = (x / 1024) * Math.PI * 2;
+          const y = base - Math.abs(Math.sin(u * (3 + c * 2) + fase)) * (26 - c * 6) - Math.abs(Math.sin(u * (11 + c * 6) + fase * 2)) * (9 - c * 2);
+          g.lineTo(x, y);
+        }
+        g.lineTo(1024, H + 4);
+        g.fill();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
+const CHAPA_VERT = /* glsl */ `
 varying vec3 vDir;
 void main() {
   vDir = normalize(position);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
-// gradiente em três faixas com transição dura entre elas (cel) e leve mistura dentro de cada uma
-const CEU_FRAG = /* glsl */ `
-uniform vec3 uTopo;
-uniform vec3 uHorizonte;
-uniform vec3 uBase;
-uniform float uEscuro;
+// fundo de ápice: cor chapada escura com riscos horizontais que correm em passos de 12 qps
+const CHAPA_FRAG = /* glsl */ `
+uniform vec3 uCor;
+uniform float uTempo;
 varying vec3 vDir;
 void main() {
-  float h = vDir.y;
-  vec3 c = h < 0.0 ? uBase : mix(uHorizonte, uTopo, smoothstep(0.0, 0.55, h));
-  float faixas = floor(clamp(h, 0.0, 1.0) * 9.0) / 9.0;
-  c = h < 0.0 ? c : mix(c, mix(uHorizonte, uTopo, smoothstep(0.0, 0.55, faixas)), 0.6);
-  c *= (1.0 - 0.8 * uEscuro);
+  float a = atan(vDir.z, vDir.x) / 6.28318;
+  float linha = floor(vDir.y * 54.0);
+  float h = fract(sin(linha * 91.7) * 43758.5453);
+  float tt = floor(uTempo * 12.0) / 12.0;
+  float pos = fract(a * (4.0 + h * 5.0) + tt * (1.2 + h * 2.4) + h * 7.0);
+  float risco = step(0.6, h) * step(pos, 0.16 + 0.34 * h);
+  vec3 c = mix(uCor * 0.13 + vec3(0.003, 0.004, 0.01), uCor, risco);
+  if (risco > 0.5 && fract(h * 13.0) > 0.78) c = vec3(0.82, 0.78, 0.66);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -70,30 +181,41 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
   const grupo = new THREE.Group();
   grupo.name = `arena:${tema}`;
   cena.add(grupo);
+  /** chão e adereços: somem quando o fundo vira cor chapada */
+  const cenarioG = new THREE.Group();
+  grupo.add(cenarioG);
 
   const grad = gradienteCel();
-  const mats = new Map<string, THREE.MeshToonMaterial>();
-  const cel = (cor: string, emissivo?: string): THREE.MeshToonMaterial => {
+  const mats = new Map<string, THREE.MeshBasicMaterial>();
+  const TINTA_NOITE = new THREE.Color('#10142a');
+  /** adereços do fundo: massas de cor chapada, sem luz e sem linha (pintura de fundo); a névoa separa as camadas */
+  const cel = (cor: string, emissivo?: string): THREE.MeshBasicMaterial => {
     const chave = `${cor}|${emissivo ?? ''}`;
     let m = mats.get(chave);
     if (!m) {
-      m = new THREE.MeshToonMaterial({ color: cor, gradientMap: grad, emissive: emissivo ?? '#000000', emissiveIntensity: emissivo ? 0.9 : 1 });
+      // os adereços afundam na tinta da noite; só o que emite luz fica quente
+      const c = new THREE.Color(cor);
+      if (!emissivo) c.lerp(TINTA_NOITE, pal.noite);
+      m = new THREE.MeshBasicMaterial({ color: emissivo ? c.lerp(new THREE.Color(emissivo), 0.35) : c });
       mats.set(chave, m);
     }
     return m;
   };
 
-  // ---------- céu, névoa, luz ----------
-  const matCeu = new THREE.ShaderMaterial({
-    vertexShader: CEU_VERT, fragmentShader: CEU_FRAG, side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: {
-      uTopo: { value: new THREE.Color(pal.ceu[0]) }, uHorizonte: { value: new THREE.Color(pal.ceu[1]) },
-      uBase: { value: new THREE.Color(pal.ceu[2]) }, uEscuro: { value: 0 },
-    },
-  });
-  const ceu = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 12), matCeu);
+  // ---------- céu pintado, névoa, luz ----------
+  const texCeu = pintarCeu(pal, rnd);
+  const matCeu = new THREE.MeshBasicMaterial({ map: texCeu, side: THREE.BackSide, depthWrite: false, fog: false });
+  const ceu = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), matCeu);
   ceu.renderOrder = -10;
   grupo.add(ceu);
+  const matChapa = new THREE.ShaderMaterial({
+    vertexShader: CHAPA_VERT, fragmentShader: CHAPA_FRAG, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    uniforms: { uCor: { value: new THREE.Color('#ffffff') }, uTempo: { value: 0 } },
+  });
+  const chapa = new THREE.Mesh(new THREE.SphereGeometry(120, 24, 12), matChapa);
+  chapa.renderOrder = -9;
+  chapa.visible = false;
+  grupo.add(chapa);
   const nevoa = new THREE.FogExp2(pal.nevoa, pal.densidade);
   cena.fog = nevoa;
   cena.background = new THREE.Color(pal.ceu[1]);
@@ -114,7 +236,7 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
   const borda = new THREE.Mesh(new THREE.RingGeometry(12.75, 13.05, 56), matMancha);
   borda.rotation.x = -Math.PI / 2;
   borda.position.y = 0.012;
-  grupo.add(chao, fora, borda);
+  cenarioG.add(chao, fora, borda);
 
   const _m = new THREE.Matrix4();
   const _q = new THREE.Quaternion();
@@ -131,7 +253,7 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
     });
     im.instanceMatrix.needsUpdate = true;
     im.frustumCulled = false;
-    grupo.add(im);
+    cenarioG.add(im);
     return im;
   };
   /** n pontos num anel [r0, r1] */
@@ -141,6 +263,20 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
       const r = r0 + rnd() * (r1 - r0);
       return { x: Math.cos(a) * r, z: Math.sin(a) * r, a, r };
     });
+
+  // adereços reaproveitam os modelos pintados do mundo (massas de cor por vértice, sem contorno):
+  // um material chapado só, levemente afundado na tinta da noite como os props `cel()`
+  const matPintado = new THREE.MeshBasicMaterial({ vertexColors: true });
+  matPintado.color.set(mistura('#ffffff', '#6a74a0', pal.noite * 0.4));
+  const geos = new Map<string, THREE.BufferGeometry>();
+  const instModelo = (chave: string, ts: T[]) => {
+    let g = geos.get(chave);
+    if (!g) {
+      g = criarModelo(chave).geo;
+      geos.set(chave, g);
+    }
+    return inst(g, matPintado, ts);
+  };
 
   // manchas chapadas no chão (dão textura sem ruído)
   const disco = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2);
@@ -155,23 +291,42 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
   const cristal = new THREE.OctahedronGeometry(1).scale(0.5, 1.4, 0.5).translate(0, 1, 0);
   const tochas: THREE.PointLight[] = [];
 
-  // horizonte: silhuetas chapadas de montanha (temas abertos) ou paredão (temas fechados)
-  if (!pal.fechado) {
-    const corMonte = `#${new THREE.Color(pal.fora).lerp(new THREE.Color(pal.ceu[1]), 0.55).getHexString()}`;
-    inst(cone, new THREE.MeshBasicMaterial({ color: corMonte }), anel(18, 62, 86).map((p) => ({ x: p.x, z: p.z, sx: 16 + rnd() * 16, sy: 12 + rnd() * 20 })));
-  } else {
+  // horizonte: nos temas abertos as serras estão pintadas no céu; nos fechados, um paredão
+  if (pal.fechado) {
     inst(caixa, cel(pal.fora), anel(22, 26, 27).map((p) => ({ x: p.x, z: p.z, sx: 9, sy: 16 + rnd() * 5, sz: 3, ry: -p.a + Math.PI / 2 })));
   }
   // pedras baixas dentro da arena (não tapam a câmera)
   inst(pedra, cel(pal.mancha), anel(9, 7.5, 12).map((p) => ({ x: p.x, z: p.z, sx: 0.18 + rnd() * 0.22, sy: 0.12 + rnd() * 0.14, ry: rnd() * 6 })));
 
+  /** lanterna de pedra/papel: a única luz quente da cena */
+  const lanternas = (pts: { x: number; z: number }[], alt: number, comLuz: number[]) => {
+    inst(caixa, cel('#8a8478'), pts.map((p) => ({ x: p.x, z: p.z, sx: 0.3, sy: alt, sz: 0.3 })));
+    inst(caixa, cel('#ffd9a0', '#ff9a3a'), pts.map((p) => ({ x: p.x, y: alt, z: p.z, sx: 0.46, sy: 0.4, sz: 0.46 })));
+    inst(telhado, cel('#3a3440'), pts.map((p) => ({ x: p.x, y: alt + 0.4, z: p.z, sx: 0.5, sy: 0.26, sz: 0.5 })));
+    for (const i of comLuz) {
+      const l = new THREE.PointLight('#ff9a4a', 22, 13, 1.7);
+      l.position.set(pts[i].x * 0.93, alt + 0.4, pts[i].z * 0.93);
+      grupo.add(l);
+      tochas.push(l);
+    }
+  };
   switch (tema) {
     case 'floresta': {
+      lanternas([2.2, 4.4, 0.4].map((a) => ({ x: Math.cos(a) * 12.4, z: Math.sin(a) * 12.4 })), 1.2, [0, 1]);
+      // árvores: os mesmos modelos pintados do mundo (frondosas, pinheiros, enforcado, sagrada)
       const arv = [...anel(22, 13.5, 19), ...anel(30, 20, 34)];
-      inst(cil, cel('#6a4a3a'), arv.map((p) => ({ x: p.x, z: p.z, sx: 0.28 + rnd() * 0.15, sy: 2.2 + rnd() * 1.2 })));
-      inst(cone, cel('#3f8f4a'), arv.map((p) => ({ x: p.x, y: 1.6, z: p.z, sx: 1.9 + rnd() * 0.9, sy: 3.4 + rnd() * 1.6 })));
-      inst(cone, cel('#5cb85a'), arv.map((p) => ({ x: p.x, y: 3.6, z: p.z, sx: 1.3 + rnd() * 0.5, sy: 2.6 + rnd() * 1.2 })));
-      inst(pedra, cel('#4a9a4e'), anel(18, 12.3, 15).map((p) => ({ x: p.x, z: p.z, sx: 0.7 + rnd() * 0.6, sy: 0.5 + rnd() * 0.4 })));
+      const chaveArv = (i: number) => { const v = i % 7; return v === 4 ? 'arvore-e' : v === 6 ? 'arvore-s' : v >= 2 ? `arvore-f${v % 2}` : `arvore-p${v}`; };
+      const porChave = new Map<string, T[]>();
+      arv.forEach((p, i) => {
+        const c = chaveArv(i);
+        const lista = porChave.get(c) ?? [];
+        lista.push({ x: p.x, z: p.z, sx: 1.1 + rnd() * 0.7, ry: rnd() * 6 });
+        porChave.set(c, lista);
+      });
+      for (const [c, ts] of porChave) instModelo(c, ts);
+      // arbustos e pedras pintados em volta do círculo de luta
+      instModelo('arbusto', anel(14, 12.3, 15).map((p) => ({ x: p.x, z: p.z, sx: 1.1 + rnd() * 0.9, ry: rnd() * 6 })));
+      instModelo(`pedra-${Math.floor(rnd() * 2)}`, anel(6, 12.4, 14.5).map((p) => ({ x: p.x, z: p.z, sx: 0.7 + rnd() * 0.6, ry: rnd() * 6 })));
       inst(cone, cel('#8fd060'), anel(26, 5, 12.5).map((p) => ({ x: p.x, z: p.z, sx: 0.07, sy: 0.22 + rnd() * 0.18 })));
       break;
     }
@@ -181,9 +336,9 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
       inst(telhado, cel('#c0503a'), casas.map((p) => ({ x: p.x, y: 3 + (p.r % 1) * 1.5, z: p.z, sx: 3.6, sy: 2.1, sz: 3.6, ry: -p.a })));
       inst(caixa, cel('#8a6a4a'), anel(34, 12.6, 12.7).filter((_, i) => i % 6 !== 0).map((p) => ({ x: p.x, z: p.z, sx: 0.14, sy: 0.9, sz: 0.14 })));
       inst(cil, cel('#9a7048'), anel(7, 12.9, 14.5).map((p) => ({ x: p.x, z: p.z, sx: 0.4, sy: 0.85 })));
-      const arv = anel(8, 15, 26);
-      inst(cil, cel('#6a4a3a'), arv.map((p) => ({ x: p.x, z: p.z, sx: 0.3, sy: 2.4 })));
-      inst(pedra, cel('#6fb85c'), arv.map((p) => ({ x: p.x, y: 2.2, z: p.z, sx: 1.9, sy: 1.7 })));
+      lanternas([2.0, 4.2, 5.6].map((a) => ({ x: Math.cos(a) * 12.5, z: Math.sin(a) * 12.5 })), 1.9, [0, 1]);
+      instModelo('arvore-f0', anel(5, 15, 26).map((p) => ({ x: p.x, z: p.z, sx: 1.0 + rnd() * 0.5, ry: rnd() * 6 })));
+      instModelo('arvore-f1', anel(4, 16, 27).map((p) => ({ x: p.x, z: p.z, sx: 1.0 + rnd() * 0.5, ry: rnd() * 6 })));
       break;
     }
     case 'masmorra': {
@@ -229,9 +384,14 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
       const lant = anel(10, 12.8, 13.4);
       inst(caixa, cel('#b8b0a0'), lant.map((p) => ({ x: p.x, z: p.z, sx: 0.36, sy: 1.1, sz: 0.36, ry: rnd() })));
       inst(caixa, cel('#ffe9a0', '#ffc860'), lant.map((p) => ({ x: p.x, y: 1.1, z: p.z, sx: 0.5, sy: 0.4, sz: 0.5 })));
-      const arv = anel(14, 16, 28);
-      inst(cil, cel('#5a4038'), arv.map((p) => ({ x: p.x, z: p.z, sx: 0.3, sy: 2.6 })));
-      inst(pedra, cel('#ffb0c8'), arv.map((p) => ({ x: p.x, y: 2.3, z: p.z, sx: 2.3, sy: 1.7 })));
+      for (const i of [2, 7]) {
+        const l = new THREE.PointLight('#ff9a4a', 22, 13, 1.7);
+        l.position.set(lant[i].x * 0.93, 1.5, lant[i].z * 0.93);
+        grupo.add(l);
+        tochas.push(l);
+      }
+      // cerejeiras: copas pintadas de rosa sobre troncos escuros (não há modelo de sakura no mundo)
+      instModelo('arvore-f0', anel(14, 16, 28).map((p) => ({ x: p.x, z: p.z, sx: 1.1 + rnd() * 0.6, ry: rnd() * 6 })));
       break;
     }
     case 'ruinas': {
@@ -265,10 +425,8 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
   const aplicar = () => {
     const d = alvoDom ?? base;
     const k = kDom;
-    (matCeu.uniforms.uTopo.value as THREE.Color).copy(base.topo).lerp(d.topo, k);
-    (matCeu.uniforms.uHorizonte.value as THREE.Color).copy(base.horizonte).lerp(d.horizonte, k);
-    (matCeu.uniforms.uBase.value as THREE.Color).copy(base.baseCeu).lerp(d.baseCeu, k);
-    matCeu.uniforms.uEscuro.value = escuro;
+    // o céu é pintura: o Domínio o tinge e a cutscene o apaga
+    matCeu.color.setRGB(1, 1, 1).lerp(tmp.copy(d.horizonte).multiplyScalar(1.6), k * 0.85).multiplyScalar(1 - 0.8 * escuro);
     nevoa.color.copy(base.nevoa).lerp(d.nevoa, k).multiplyScalar(1 - 0.8 * escuro);
     matChao.color.copy(base.chao).lerp(d.chao, k);
     matMancha.color.copy(base.mancha).lerp(d.mancha, k);
@@ -293,6 +451,7 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
         mudou = true;
       }
       if (mudou) aplicar();
+      if (chapa.visible) matChapa.uniforms.uTempo.value = tempo;
       // tochas e cristais tremulam em passos
       tochas.forEach((t, i) => {
         t.intensity = intensTochas[i] * (0.85 + 0.15 * Math.sin(Math.floor(tempo * 9) * 1.7 + i * 2)) * (1 - 0.5 * escuro);
@@ -317,15 +476,23 @@ export function criarArena(cena: THREE.Scene, cenario: string): Arena {
       if (kDom > 0.99) kDom = 0.4; // troca de domínio: repinta com transição curta
       aplicar();
     },
+    chapar(c) {
+      chapa.visible = !!c;
+      cenarioG.visible = !c;
+      if (c) (matChapa.uniforms.uCor.value as THREE.Color).set(c);
+    },
     escurecer(k) {
       escuroAlvo = Math.min(1, Math.max(0, k));
     },
     descartar() {
       cena.fog = null;
       for (const m of mats.values()) m.dispose();
+      for (const g of geos.values()) g.dispose();
+      matPintado.dispose();
       matChao.dispose();
       matMancha.dispose();
       matFora.dispose();
+      texCeu.dispose();
       descartarArvore(grupo);
       grad.dispose();
     },

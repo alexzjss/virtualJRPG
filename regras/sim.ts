@@ -8,19 +8,24 @@ import { motor, registrarTecnicas } from './index';
 import { KIT_TESTE } from './kitTeste';
 import { rngSemeado } from './rng';
 
-interface Perfil { nome: string; ataque: [number, number]; defesa: [number, number] } // [P(perfeito), P(bom)]
+interface Perfil { nome: string; ataque: [number, number]; defesa: [number, number]; forca: () => number } // [P(perfeito), P(bom)]
 export const PERFIS: Perfil[] = [
-  { nome: 'nenhum', ataque: [0, 0], defesa: [0, 0] },
-  { nome: 'bom', ataque: [0.15, 0.45], defesa: [0.08, 0.4] },
-  { nome: 'perfeito', ataque: [1, 0], defesa: [1, 0] },
+  { nome: 'nenhum', ataque: [0, 0], defesa: [0, 0], forca: () => 0.3 },
+  { nome: 'bom', ataque: [0.15, 0.45], defesa: [0.08, 0.4], forca: () => 0.6 },
+  { nome: 'perfeito', ataque: [1, 0], defesa: [1, 0], forca: () => 0.9 },
 ];
 export const ENCONTROS: { nome: string; tipo: 'comum' | 'elite' | 'chefe'; ids: string[] }[] = [
   { nome: 'matilha (2 carniçais + acólito)', tipo: 'comum', ids: ['carnical', 'carnical', 'acolito'] },
   { nome: 'assombração (2 onryō, 2 larvas, carniçal)', tipo: 'comum', ids: ['onryo', 'onryo', 'larva-de-hiruko', 'larva-de-hiruko', 'carnical'] },
   { nome: 'cripta (golem + 2 acólitos)', tipo: 'comum', ids: ['golem-de-selo', 'acolito', 'acolito'] },
-  { nome: 'elite: oni + 2 larvas', tipo: 'elite', ids: ['oni-menor', 'larva-de-hiruko', 'larva-de-hiruko'] },
+  { nome: 'elite: oni + 2 larvas', tipo: 'elite', ids: ['oni-de-clava', 'larva-de-hiruko', 'larva-de-hiruko'] },
   { nome: 'elite: kitsune + 2 onryō', tipo: 'elite', ids: ['kitsune-sombria', 'onryo', 'onryo'] },
   { nome: 'chefe: Satã Renascido', tipo: 'chefe', ids: ['satan-renascido'] },
+  // yokai: um encontro por patente
+  { nome: 'yokai lacaio (3 hitodama + kappa)', tipo: 'comum', ids: ['hitodama', 'hitodama', 'hitodama', 'kappa-do-brejo'] },
+  { nome: 'yokai comum (oni-menor + nure-onna + tengu)', tipo: 'comum', ids: ['oni-menor', 'nure-onna', 'tengu-caido'] },
+  { nome: 'yokai elite (tsuchigumo + 2 onryō)', tipo: 'elite', ids: ['tsuchigumo', 'onryo', 'onryo'] },
+  { nome: 'chefe: Shuten-dōji', tipo: 'chefe', ids: ['shuten-doji'] },
 ];
 
 function qualidade(rng: Rng, p: [number, number]): Qualidade {
@@ -56,10 +61,15 @@ export function lutar(fichas: Ficha[], inimigos: DefInimigo[], perfil: Perfil, s
       const r: RespostaTiming = { seq: 0, combatente: id };
       if (id === ator.id) r.ataque = tel.golpes.map(() => qualidade(rngTiming, perfil.ataque));
       else {
-        r.defesa = tel.golpes.filter((g) => g.alvo === id).map(() => {
-          const tipo: TipoDefesa = rngTiming() < 0.5 ? 'aparar' : 'esquivar';
+        r.defesa = tel.golpes.filter((g) => g.alvo === id).map((g) => {
+          const tipo: TipoDefesa = g.defesa ?? (rngTiming() < 0.5 ? 'aparar' : 'esquivar');
           return { tipo, q: qualidade(rngTiming, perfil.defesa) };
         });
+      }
+      // Choque: o herói martela na força do perfil e resiste (sem técnica `choque` no kit de teste)
+      if (tel.choque && (id === ator.id || id === tel.choque.alvo)) {
+        r.forca = perfil.forca();
+        if (id === tel.choque.alvo) r.choque = '';
       }
       respostas.push(r);
     }

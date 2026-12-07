@@ -1,6 +1,7 @@
-// Base da UI: criação de elementos, nomes legíveis do domínio, cores e o despachante de teclado.
-import type { AlvoNo, Atributo, Condicao, Elemento, Ficha, NoGrafo, Recurso, Relacao, Setor, TipoNo } from '../../shared/tipos';
+// Base da UI: criação de elementos, nomes legíveis do domínio, cores, som e o despachante de teclado.
+import type { AlvoNo, Atributo, Condicao, Elemento, Ficha, NoGrafo, Recurso, Relacao, Setor, TipoNo, Vinculo } from '../../shared/tipos';
 import { CORES_ELEMENTO } from '../nucleo/cel';
+import { tocarSom } from '../nucleo/som';
 import { grafo as grafoReal } from '../../grafo';
 import { motor } from '../../regras';
 
@@ -29,9 +30,9 @@ export function paraRaiz(raiz: HTMLElement, x: number, y: number): { x: number; 
 }
 
 /** retrato do personagem: imagem (se houver) com queda para a inicial na cor-tema */
-export function criarRetrato(nome: string, cor: string, url?: string): HTMLDivElement {
-  const r = div('vj-retrato');
-  r.style.setProperty('--cor', cor || '#c9a56a');
+export function criarRetrato(nome: string, cor: string, url?: string, forma: 'losango' | 'faixa' = 'losango'): HTMLDivElement {
+  const r = div(`vj-retrato ${forma}`);
+  r.style.setProperty('--cor', cor || '#c8a45a');
   r.append(el('span', 'vj-inicial', (nome.trim()[0] ?? '?').toUpperCase()));
   if (url) {
     const img = el('img');
@@ -67,11 +68,60 @@ export const KANJI_SETOR: Record<Setor, string> = {
 };
 export const SETORES_ABERTOS: Setor[] = ['marcial', 'aura', 'oculto'];
 
+/** mistura duas cores #rrggbb (k = peso da segunda) */
+export function misturar(a: string, b: string, k: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return a;
+  const h = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
+  const m = (i: number) => Math.round(h(a, i) * (1 - k) + h(b, i) * k).toString(16).padStart(2, '0');
+  return `#${m(0)}${m(1)}${m(2)}`;
+}
+const coresUi = new Map<string, string>();
+/** cor do elemento na UI: a do jogo, ~15% dessaturada (sempre sobre tinta) */
 export function corElemento(e: string): string {
-  return (CORES_ELEMENTO as Record<string, string>)[e] ?? '#e8e2d0';
+  let c = coresUi.get(e);
+  if (!c) {
+    c = misturar((CORES_ELEMENTO as Record<string, string>)[e] ?? '#e9e2d0', '#9a9488', 0.18);
+    coresUi.set(e, c);
+  }
+  return c;
 }
 export function corSetor(s: Setor): string {
-  return s === 'marcial' ? CORES_ELEMENTO.fis : CORES_ELEMENTO[s];
+  return corElemento(s === 'marcial' ? 'fis' : s);
+}
+
+// ---------- peças pequenas ----------
+/** tecla de atalho num losango (a letra fica de pé) */
+export function criarTecla(letra: string, classeExtra = ''): HTMLSpanElement {
+  const t = el('span', `vj-tecla ${classeExtra}`.trim());
+  t.append(el('b', '', letra));
+  return t;
+}
+/** divisor fino com losango no meio */
+export function criarDivisor(): HTMLDivElement {
+  const d = div('vj-divisor');
+  d.append(el('i'));
+  return d;
+}
+const ORDINAIS = ['', 'Primeira', 'Segunda', 'Terceira', 'Quarta', 'Quinta', 'Sexta', 'Sétima', 'Oitava', 'Nona', 'Décima', 'Décima Primeira', 'Décima Segunda'];
+/** "Terceira Forma" */
+export const nomeForma = (n: number): string => `${ORDINAIS[n] ?? `${n}ª`} Forma`;
+const ROMANOS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+export const romano = (n: number): string => ROMANOS[n] ?? `${n}`;
+
+// ---------- som ----------
+type FuncaoSom = (nome: string, opts?: { volume?: number; laco?: boolean }) => void;
+let funcaoSom: FuncaoSom = tocarSom;
+/** troca a função de som da UI (padrão: `tocarSom` do núcleo) */
+export function definirSom(f: FuncaoSom | null): void {
+  funcaoSom = f ?? (() => {});
+}
+/** som de interface/QTE pelos nomes fixos da skill audio-jogo; nunca lança */
+export function som(nome: string, volume?: number): void {
+  try {
+    funcaoSom(nome, volume === undefined ? undefined : { volume });
+  } catch {
+    /* sem som, segue o jogo */
+  }
 }
 
 export const NOME_COND: Record<Condicao, string> = {
@@ -99,16 +149,16 @@ const CONDS_BONUS = new Set<Condicao>(['atkUp', 'defUp', 'agiUp', 'foco', 'evasa
 export const condBonus = (c: Condicao): boolean => CONDS_BONUS.has(c);
 
 export const NOME_TIPO: Record<TipoNo, string> = {
-  ataque: 'Ataque', mental: 'Mental', cura: 'Cura', suporte: 'Suporte', forma: 'Forma', passiva: 'Passiva', dominio: 'Domínio',
+  ataque: 'Ataque', mental: 'Mental', cura: 'Cura', suporte: 'Suporte', forma: 'Forma', passiva: 'Passiva', dominio: 'Domínio', voto: 'Voto',
 };
 export const NOME_REL: Record<Relacao, string> = {
-  raiz: 'Raiz', evolucao: 'Evolução', derivada: 'Derivada', infusao: 'Infusão', fusao: 'Fusão', dupla: 'Dupla', maestria: 'Maestria',
+  raiz: 'Raiz', evolucao: 'Evolução', derivada: 'Derivada', infusao: 'Infusão', fusao: 'Fusão', dupla: 'Dupla', tripla: 'Tripla', maestria: 'Maestria',
 };
 export const NOME_ALVO: Record<AlvoNo, string> = {
   inimigo: 'um inimigo', inimigos: 'todos os inimigos', aliado: 'um aliado', aliados: 'todos os aliados', self: 'si mesmo', campo: 'o campo',
 };
 export const ICONE_ALVO: Record<AlvoNo, string> = {
-  inimigo: '◆', inimigos: '◆◆◆', aliado: '✚', aliados: '✚✚✚', self: '●', campo: '▣',
+  inimigo: '◆', inimigos: '◆◆◆', aliado: '◇', aliados: '◇◇◇', self: '●', campo: '▣',
 };
 export const NOME_ATRIBUTO: Record<Atributo, string> = {
   FOR: 'Força', CON: 'Constituição', DES: 'Destreza', AGI: 'Agilidade', INT: 'Inteligência', SAB: 'Sabedoria', CAR: 'Carisma', SOR: 'Sorte',
@@ -120,6 +170,17 @@ const extras: Record<string, NoGrafo> = {};
 /** registra técnicas que não estão no grafo (bestiário, demos) para o cartão do leque e o HUD */
 export function registrarTecnicas(nos: NoGrafo[]): void {
   for (const n of nos) extras[n.id] = n;
+  trancas.clear();
+  porNome = null;
+}
+let porNome: Map<string, NoGrafo> | null = null;
+/** nó pelo nome mostrado (a faixa da técnica só recebe o nome) */
+export function tecnicaPorNome(nome: string): NoGrafo | undefined {
+  if (!porNome) {
+    porNome = new Map();
+    for (const n of [...grafoReal.nos, ...Object.values(extras)]) if (!porNome.has(n.nome)) porNome.set(n.nome, n);
+  }
+  return porNome.get(nome);
 }
 /** nó por id: grafo real, técnicas registradas ou bestiário do motor. Tolera ausência. */
 export function consultarTecnica(id: string | undefined): NoGrafo | undefined {
@@ -131,6 +192,29 @@ export function consultarTecnica(id: string | undefined): NoGrafo | undefined {
   } catch {
     return undefined;
   }
+}
+
+const trancas = new Map<string, Vinculo | null>();
+/** Vínculo cuja liberação o nó exige: o próprio `requerLiberacao` ou o herdado dos pais (`requer`) */
+export function liberacaoExigida(id: string | undefined, visto = new Set<string>()): Vinculo | undefined {
+  if (!id || visto.has(id)) return undefined;
+  const pronto = trancas.get(id);
+  if (pronto !== undefined) return pronto ?? undefined;
+  visto.add(id);
+  const no = consultarTecnica(id);
+  let v: Vinculo | undefined = no?.requerLiberacao;
+  if (no && !v) {
+    for (const p of no.requer) {
+      v = liberacaoExigida(p, visto);
+      if (v) break;
+    }
+  }
+  trancas.set(id, v ?? null);
+  return v;
+}
+/** a ficha tem acesso ao elemento? (Vínculo próprio ou liberação do mestre) */
+export function temLiberacao(f: Pick<Ficha, 'vinculos' | 'liberados'>, v: Vinculo): boolean {
+  return f.vinculos.includes(v) || !!f.liberados?.includes(v);
 }
 
 /** máximos derivados da ficha; se o motor falhar usa as fórmulas do design */
@@ -217,3 +301,5 @@ export const ehCima = (e: KeyboardEvent): boolean => e.code === 'KeyW' || e.code
 export const ehBaixo = (e: KeyboardEvent): boolean => e.code === 'KeyS' || e.code === 'ArrowDown';
 export const ehEsquerda = (e: KeyboardEvent): boolean => e.code === 'KeyA' || e.code === 'ArrowLeft';
 export const ehDireita = (e: KeyboardEvent): boolean => e.code === 'KeyD' || e.code === 'ArrowRight';
+export const SUAVE = 'cubic-bezier(.2,.8,.2,1)';
+export const semMovimento = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

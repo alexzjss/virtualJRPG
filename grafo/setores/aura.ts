@@ -1,8 +1,9 @@
 // Setor Aura — Nen, aberto a todos os personagens.
-// Ramos: Fundamentos (Ten, Zetsu, Ren e as aplicações Gyo, In, Shu, En, Ken, Ko, Ryu), Intensificação (punhos e corpo),
-// Emissão (Shukoudan, Canhão), Transformação (infusões de qualidade), Manipulação (teias, fios e correntes conjuradas).
+// Ramos: Fundamentos (Ten, Zetsu, Ren; transformação em 3 estágios Ren → Ken → Ryu, dreno de Aura), Intensificação,
+// Emissão (Shukoudan e variantes, Canhão de Aura, carga de grupo, tripla), Frio (linha livre até a Era Glacial),
+// Matriz do Canhão (9 linhas trancadas por Vínculo, em 3 ramos de 3 elementos) e Manipulação.
 // Sem Domínio. Ápice de Limite: Hatsu: Expressão Final. Convenções em .devin/skills/grafo-habilidades.
-import type { NoGrafo } from '../../shared/tipos';
+import type { NoGrafo, RamoInfo } from '../../shared/tipos';
 
 export const AURA: NoGrafo[] = [
   // ===================== FUNDAMENTOS =====================
@@ -12,13 +13,6 @@ export const AURA: NoGrafo[] = [
     grau: 1, xp: 10, rel: 'raiz', requer: [],
     elemento: 'aura', attr: 'FOR',
     passiva: { gatilho: { em: 'inicio', efeitos: [{ t: 'escudo', v: 5, em: 'self' }] } },
-  },
-  {
-    id: 'aura-ten-inabalavel', nome: 'Ten Inabalável', setor: 'aura', ramo: 'Fundamentos', tipo: 'passiva',
-    desc: 'O Ten sustentado até dormindo, por meses, até virar hábito do corpo. A segunda pele engrossa e não se desfaz no susto.',
-    grau: 2, xp: 25, rel: 'evolucao', requer: ['aura-ten-envolver'],
-    elemento: 'aura', attr: 'CON',
-    passiva: { mods: { def: 2 }, gatilho: { em: 'inicio', efeitos: [{ t: 'escudo', v: 12, em: 'self' }] } },
   },
   {
     id: 'aura-shu-estender', nome: 'Shu: Estender', setor: 'aura', ramo: 'Fundamentos', tipo: 'suporte',
@@ -57,7 +51,7 @@ export const AURA: NoGrafo[] = [
     desc: 'A aura que o Ten segurava é empurrada para fora com força. Mais dano, mais defesa, e o reservatório descendo a cada turno.',
     grau: 2, xp: 20, rel: 'derivada', requer: ['aura-ten-envolver'],
     elemento: 'aura', attr: 'SAB', alvo: 'self', ct: 100, custo: { aura: 4 },
-    forma: { turnos: 3, mods: { atk: 10, def: 8 }, dreno: { rec: 'aura', v: 3 } },
+    forma: { turnos: 3, estagio: 1, mods: { atk: 10, def: 8 }, dreno: { rec: 'aura', v: 3 } },
     anim: { familia: 'forma', camera: 'orbita' },
   },
   {
@@ -78,10 +72,10 @@ export const AURA: NoGrafo[] = [
   },
   {
     id: 'aura-ken-sustentar', nome: 'Ken: Sustentar', setor: 'aura', ramo: 'Fundamentos', tipo: 'forma',
-    desc: 'O Ren mantido por igual no corpo inteiro, sem ponto fraco e sem ponto forte. Dura mais e protege muito; os golpes perdem um pouco do brilho.',
+    desc: 'O Ren mantido por igual no corpo inteiro, sem ponto fraco e sem ponto forte. Dura mais e protege muito; bebe mais do reservatório, e o corpo sai dele pesado.',
     grau: 3, xp: 40, rel: 'evolucao', requer: ['aura-ren-intensificar'],
     elemento: 'aura', attr: 'SAB', alvo: 'self', ct: 100, custo: { aura: 8 },
-    forma: { turnos: 4, mods: { atk: 8, def: 16 }, dreno: { rec: 'aura', v: 3 } },
+    forma: { turnos: 4, estagio: 2, mods: { atk: 8, def: 16 }, dreno: { rec: 'aura', v: 4 }, fim: [{ t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }] },
     anim: { familia: 'forma', camera: 'orbita' },
   },
   {
@@ -95,10 +89,10 @@ export const AURA: NoGrafo[] = [
   {
     id: 'aura-ryu-fluir', nome: 'Ryu: Fluir', setor: 'aura', ramo: 'Fundamentos', tipo: 'forma',
     desc: 'O Ken deixa de ser parado: a aura corre para o punho que bate e volta para o braço que defende, golpe a golpe. Um erro de conta e o corpo desaba de cansaço.',
-    grau: 4, xp: 80, rel: 'fusao', requer: ['aura-ken-sustentar', 'aura-ko-um-so-ponto'],
+    grau: 4, xp: 80, rel: 'evolucao', requer: ['aura-ken-sustentar'],
     elemento: 'aura', attr: 'SAB', alvo: 'self', ct: 100, custo: { aura: 14 },
     forma: {
-      turnos: 3, mods: { atk: 14, def: 14, crit: 8, danoAura: 10 }, dreno: { rec: 'aura', v: 5 },
+      turnos: 3, estagio: 3, mods: { atk: 14, def: 14, crit: 8, danoAura: 10 }, dreno: { rec: 'aura', v: 5 },
       fim: [{ t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }],
     },
     anim: { familia: 'forma', camera: 'orbita', cutin: true, kanji: '流' },
@@ -190,14 +184,6 @@ export const AURA: NoGrafo[] = [
     anim: { familia: 'soco', camera: 'aproximacao' },
   },
   {
-    id: 'aura-pele-de-ferro', nome: 'Pele de Ferro', setor: 'aura', ramo: 'Intensificação', tipo: 'suporte',
-    desc: 'A mesma Aura que ia para o golpe é travada na superfície do corpo. O lutador para de bater e passa a ser a parede.',
-    grau: 2, xp: 22, rel: 'derivada', requer: ['aura-forca-de-aura'],
-    elemento: 'aura', attr: 'CON', alvo: 'self', ct: 80, custo: { aura: 5 },
-    efeitos: [{ t: 'cond', cond: 'defUp', turnos: 3, em: 'self' }, { t: 'escudo', v: 10, em: 'self' }],
-    anim: { familia: 'buff', camera: 'lateral' },
-  },
-  {
     id: 'aura-punho-quebra-guarda', nome: 'Punho Quebra-Guarda', setor: 'aura', ramo: 'Intensificação', tipo: 'ataque',
     desc: 'A Força Transbordante com o corpo inteiro do Golpe Pesado por trás. Não procura a carne: procura o braço que defende.',
     grau: 3, xp: 45, rel: 'infusao', infusao: 'fis', requer: ['aura-forca-transbordante', 'marcial-golpe-pesado'],
@@ -245,7 +231,7 @@ export const AURA: NoGrafo[] = [
     anim: { familia: 'buff', camera: 'lateral' },
   },
   {
-    id: 'aura-canhao-de-aura', nome: 'Canhão de Aura', setor: 'aura', ramo: 'Emissão', tipo: 'ataque', atual: true,
+    id: 'aura-canhao-de-aura', nome: 'Canhão de Aura', setor: 'aura', ramo: 'Emissão', tipo: 'ataque', atual: true, choque: true,
     desc: 'A Aura intensificada se junta entre as mãos numa esfera que pesa nos pulsos, e sai de uma vez como um tiro de canhão.',
     grau: 3, xp: 40, rel: 'fusao', requer: ['aura-shukoudan', 'aura-ren-intensificar'],
     elemento: 'aura', attr: 'SAB', alvo: 'inimigo', poder: 21, ct: 110, custo: { aura: 7 },
@@ -260,7 +246,7 @@ export const AURA: NoGrafo[] = [
     anim: { familia: 'investida', camera: 'travelling' },
   },
   {
-    id: 'aura-canhao-de-aura-maximo', nome: 'Canhão de Aura Máximo', setor: 'aura', ramo: 'Emissão', tipo: 'ataque',
+    id: 'aura-canhao-de-aura-maximo', nome: 'Canhão de Aura Máximo', setor: 'aura', ramo: 'Emissão', tipo: 'ataque', choque: true,
     desc: 'Um turno inteiro alimentando a esfera, imóvel, com os braços tremendo. O disparo abre um corredor reto na defesa do alvo.',
     grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura'], attrReq: { SAB: 55 },
     elemento: 'aura', attr: 'SAB', alvo: 'inimigo', poder: 35, ct: 120, custo: { aura: 15 }, carga: 1,
@@ -268,9 +254,9 @@ export const AURA: NoGrafo[] = [
     anim: { familia: 'projetil', camera: 'corte-seco', cutin: true, kanji: '砲' },
   },
 
-  // ===================== TRANSFORMAÇÃO (a aura ganha outra qualidade) =====================
+  // ===================== FRIO (a aura muda de qualidade e rouba calor; livre, sem tranca) =====================
   {
-    id: 'aura-canhao-de-aura-gelido', nome: 'Canhão de Aura Gélido', setor: 'aura', ramo: 'Transformação', tipo: 'ataque', atual: true,
+    id: 'aura-canhao-de-aura-gelido', nome: 'Canhão de Aura Gélido', setor: 'aura', ramo: 'Frio', tipo: 'ataque', atual: true,
     desc: 'A esfera do canhão é resfriada até soltar névoa. O impacto vem junto de uma onda de frio que se espalha pela linha inimiga e amolece os braços.',
     grau: 3, xp: 45, rel: 'infusao', infusao: 'frio', requer: ['aura-canhao-de-aura'], attrReq: { SAB: 52 },
     elemento: 'aura', attr: 'SAB', alvo: 'inimigos', poder: 17, ct: 135, custo: { aura: 11 },
@@ -278,7 +264,7 @@ export const AURA: NoGrafo[] = [
     anim: { familia: 'onda', camera: 'aproximacao' },
   },
   {
-    id: 'aura-canhao-zero-absoluto', nome: 'Canhão Zero Absoluto', setor: 'aura', ramo: 'Transformação', tipo: 'ataque',
+    id: 'aura-canhao-zero-absoluto', nome: 'Canhão Zero Absoluto', setor: 'aura', ramo: 'Frio', tipo: 'ataque',
     desc: 'O frio já não é sopro, é silêncio: o ar para onde o disparo passa. As mãos que o seguraram saem com a pele grudada no gelo.',
     grau: 4, xp: 80, rel: 'evolucao', requer: ['aura-canhao-de-aura-gelido'], attrReq: { SAB: 58 },
     elemento: 'frio', attr: 'SAB', alvo: 'inimigos', poder: 25, ct: 140, custo: { aura: 16, hpPct: 6 },
@@ -286,7 +272,7 @@ export const AURA: NoGrafo[] = [
     anim: { familia: 'onda', camera: 'aerea', cutin: true, kanji: '凍' },
   },
   {
-    id: 'aura-estilhacar', nome: 'Estilhaçar', setor: 'aura', ramo: 'Transformação', tipo: 'ataque',
+    id: 'aura-estilhacar', nome: 'Estilhaçar', setor: 'aura', ramo: 'Frio', tipo: 'ataque',
     desc: 'Um disparo fino e duro no meio do que o frio já prendeu. Gelo não amassa: racha, e leva junto o que estava dentro.',
     grau: 3, xp: 40, rel: 'derivada', requer: ['aura-canhao-de-aura-gelido'],
     elemento: 'aura', attr: 'SAB', alvo: 'inimigo', poder: 20, ct: 90, custo: { aura: 9 },
@@ -294,7 +280,7 @@ export const AURA: NoGrafo[] = [
     anim: { familia: 'projetil', camera: 'corte-seco' },
   },
   {
-    id: 'aura-punho-de-geada', nome: 'Punho de Geada', setor: 'aura', ramo: 'Transformação', tipo: 'ataque',
+    id: 'aura-punho-de-geada', nome: 'Punho de Geada', setor: 'aura', ramo: 'Frio', tipo: 'ataque',
     desc: 'A aura em volta dos dedos muda de qualidade e passa a roubar calor. Onde o soco pega, o músculo do inimigo endurece e atrasa.',
     grau: 2, xp: 25, rel: 'infusao', infusao: 'frio', requer: ['aura-punho-reforcado'],
     elemento: 'frio', attr: 'FOR', alvo: 'inimigo', poder: 14, ct: 100, custo: { aura: 6 },
@@ -302,7 +288,7 @@ export const AURA: NoGrafo[] = [
     anim: { familia: 'soco', camera: 'ombro' },
   },
   {
-    id: 'aura-shukoudan-maldito', nome: 'Shukoudan Maldito', setor: 'aura', ramo: 'Transformação', tipo: 'ataque',
+    id: 'aura-shukoudan-maldito', nome: 'Shukoudan Maldito', setor: 'aura', ramo: 'Emissão', tipo: 'ataque',
     desc: 'Uma gota de icor misturada à energia antes do disparo. A esfera sai escura e sussurrando, e quem atira escuta o sussurro também.',
     grau: 2, xp: 28, rel: 'infusao', infusao: 'oculto', requer: ['aura-shukoudan', 'oculto-ritual-gota-de-icor'],
     elemento: 'oculto', attr: 'SAB', alvo: 'inimigo', poder: 14, ct: 75, custo: { aura: 5, san: 1 },
@@ -343,14 +329,6 @@ export const AURA: NoGrafo[] = [
     anim: { familia: 'area', camera: 'aerea' },
   },
   {
-    id: 'aura-estilingue', nome: 'Estilingue', setor: 'aura', ramo: 'Manipulação', tipo: 'suporte',
-    desc: 'A teia gruda em algo pesado demais para ser puxado, então quem vai é o usuário. Chega antes da hora e difícil de acertar.',
-    grau: 2, xp: 22, rel: 'derivada', requer: ['aura-teia-de-aura'],
-    elemento: 'aura', attr: 'AGI', alvo: 'self', ct: 60, custo: { aura: 5 },
-    efeitos: [{ t: 'acelerar', v: 30, em: 'self' }, { t: 'cond', cond: 'evasao', turnos: 1, em: 'self' }],
-    anim: { familia: 'investida', camera: 'travelling' },
-  },
-  {
     id: 'aura-fios-de-marionete', nome: 'Fios de Marionete', setor: 'aura', ramo: 'Manipulação', tipo: 'mental',
     desc: 'Os fios do casulo afinam até sumir e entram pelas juntas. Por um instante o corpo do inimigo obedece a outra mão, e a mente dele sabe disso.',
     grau: 3, xp: 50, rel: 'derivada', requer: ['aura-casulo-de-aura'], attrReq: { INT: 50 },
@@ -375,5 +353,270 @@ export const AURA: NoGrafo[] = [
     elemento: 'aura', attr: 'SAB', alvo: 'inimigo', poder: 50, ct: 130,
     efeitos: [{ t: 'certeiro' }, { t: 'perfurar', pct: 50 }, { t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }],
     anim: { familia: 'rajada', camera: 'orbita', cutin: true, cutscene: true, kanji: '発' },
+  },
+
+  // ===================== FRIO: o que nasce do Punho de Geada e do Canhão Gélido =====================
+  {
+    id: 'aura-geada-rasteira', nome: 'Geada Rasteira', setor: 'aura', ramo: 'Frio', tipo: 'ataque',
+    desc: 'O Punho de Geada desce no chão em vez de na carne. O frio corre rente ao solo e prende os tornozelos da linha inteira.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['aura-punho-de-geada'],
+    elemento: 'frio', attr: 'FOR', alvo: 'inimigos', poder: 14, ct: 105, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'lento', turnos: 2, em: 'inimigos' }],
+    anim: { familia: 'onda', camera: 'lateral' },
+  },
+  {
+    id: 'aura-espelho-de-gelo', nome: 'Espelho de Gelo', setor: 'aura', ramo: 'Frio', tipo: 'passiva',
+    desc: 'A mesma geada do punho, deixada na guarda. O golpe aparado no tempo exato bate numa placa de gelo, e os estilhaços voltam para a mão que bateu.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['aura-punho-de-geada'],
+    elemento: 'frio', attr: 'DES',
+    passiva: { gatilho: { em: 'aparoPerfeito', efeitos: [{ t: 'golpe', poder: 9, elemento: 'frio' }, { t: 'cond', cond: 'lento', turnos: 1 }] } },
+  },
+  {
+    id: 'aura-mil-agulhas', nome: 'Mil Agulhas', setor: 'aura', ramo: 'Frio', tipo: 'ataque',
+    desc: 'O gelo que o Estilhaçar rachou não cai: fica no ar e é atirado de volta, lasca por lasca. Entra mais fundo em quem ainda está preso. Os dedos de quem guia as agulhas abrem em cortes finos.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-estilhacar'],
+    elemento: 'frio', attr: 'SAB', alvo: 'inimigo', poder: 30, golpes: 6, ct: 100, custo: { aura: 14, hpPct: 5 },
+    efeitos: [{ t: 'contra', cond: 'congelado', mult: 1.4 }, { t: 'cond', cond: 'sangramento', turnos: 2, chance: 50 }],
+    anim: { familia: 'rajada', camera: 'travelling', cutin: true, kanji: '針' },
+  },
+  {
+    id: 'aura-caixao-de-gelo', nome: 'Caixão de Gelo', setor: 'aura', ramo: 'Frio', tipo: 'ataque',
+    desc: 'A onda do Canhão Gélido, fechada em volta de um só. Um turno inteiro moldando as paredes; depois o inimigo fica de pé lá dentro, e o gelo termina o trabalho sozinho.',
+    grau: 4, xp: 75, rel: 'derivada', requer: ['aura-canhao-de-aura-gelido'],
+    elemento: 'frio', attr: 'SAB', alvo: 'inimigo', poder: 27, ct: 120, custo: { aura: 15 }, carga: 1,
+    efeitos: [{ t: 'cond', cond: 'congelado', turnos: 2, chance: 80 }, { t: 'selo', turnos: 2, poder: 14 }],
+    anim: { familia: 'selo', camera: 'orbita', cutin: true, kanji: '棺' },
+  },
+  {
+    id: 'aura-era-glacial', nome: 'Era Glacial', setor: 'aura', ramo: 'Frio', tipo: 'ataque',
+    desc: 'O silêncio do Zero Absoluto deixa de ser um disparo e vira estação. O campo inteiro embranquece e nada ali se mexe depressa de novo. Quem a chamou perde a pele das mãos e as forças por dois turnos.',
+    grau: 5, xp: 125, rel: 'evolucao', requer: ['aura-canhao-zero-absoluto'], attrReq: { SAB: 60 },
+    elemento: 'frio', attr: 'SAB', alvo: 'inimigos', poder: 34, ct: 150, custo: { aura: 20, hpPct: 10 },
+    efeitos: [
+      { t: 'cond', cond: 'congelado', turnos: 1, chance: 70 }, { t: 'cond', cond: 'fraco', turnos: 3 },
+      { t: 'cond', cond: 'lento', turnos: 3 }, { t: 'cond', cond: 'exausto', turnos: 2, em: 'self' },
+    ],
+    anim: { familia: 'onda', camera: 'aerea', cutin: true, kanji: '氷河' },
+  },
+
+  // ===================== EMISSÃO: carga de grupo, Voto e tripla =====================
+  {
+    id: 'aura-canhao-de-muitas-maos', nome: 'Canhão de Muitas Mãos', setor: 'aura', ramo: 'Emissão', tipo: 'ataque', choque: true,
+    desc: 'A esfera do Canhão Máximo fica aberta por um turno, e cada aliado encosta a palma nas costas de quem a segura. O disparo leva um pouco da aura de todos. Quem não tem o que dar só assiste.',
+    grau: 4, xp: 75, rel: 'derivada', requer: ['aura-canhao-de-aura-maximo'],
+    elemento: 'aura', attr: 'SAB', alvo: 'inimigo', poder: 30, ct: 120, custo: { aura: 14 }, carga: 1,
+    efeitos: [{ t: 'uniao', pct: 20, aura: 5 }],
+    anim: { familia: 'projetil', camera: 'orbita', cutin: true, kanji: '衆' },
+  },
+  {
+    id: 'aura-voto-da-aura-pura', nome: 'Voto da Aura Pura', setor: 'aura', ramo: 'Fundamentos', tipo: 'voto',
+    desc: 'Com o Ren aceso, o juramento: nem aço, nem gelo, nem sangue alheio. Só a própria aura, até o fim da luta. Ela responde saindo mais forte, e não perdoa a mão que tentar outra coisa.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['aura-ren-intensificar'],
+    elemento: 'aura', attr: 'SAB', alvo: 'self', ct: 30,
+    voto: { mods: { danoAura: 20, acerto: 4 }, restricao: { t: 'soElemento', elemento: 'aura' } },
+    anim: { familia: 'selo', camera: 'aproximacao' },
+  },
+  {
+    id: 'aura-tripla-formacao-do-triangulo', nome: 'Formação do Triângulo', setor: 'aura', ramo: 'Emissão', tipo: 'ataque',
+    desc: 'O segundo vértice: enquanto um aliado segura o inimigo de frente e outro fecha o círculo no chão, o emissor carrega o Canhão Máximo pelas costas dele. O disparo passa a um palmo de quem segura. Os três saem com a cabeça mais leve do que deviam.',
+    grau: 5, xp: 120, rel: 'tripla', requer: ['aura-canhao-de-aura-maximo'],
+    dupla: { parceiro: 'marcial-tripla-formacao-do-triangulo', parceiro2: 'oculto-tripla-formacao-do-triangulo' },
+    elemento: 'aura', attr: 'SAB', alvo: 'inimigo', poder: 48, golpes: 3, ct: 120, custo: { aura: 18, san: 4 },
+    efeitos: [{ t: 'cond', cond: 'enraizado', turnos: 2 }, { t: 'perfurar', pct: 30 }, { t: 'cond', cond: 'silencio', turnos: 2 }],
+    anim: { familia: 'projetil', camera: 'aerea', cutin: true, kanji: '三角' },
+  },
+
+  // ===================== MATRIZ DO CANHÃO — CHAMA E CÉU (trancadas: kagutsuchi, indra, amaterasu) =====================
+  {
+    id: 'aura-canhao-de-aura-igneo', nome: 'Canhão de Aura Ígneo', setor: 'aura', ramo: 'Canhão: Chama e Céu', tipo: 'ataque', choque: true,
+    desc: 'A esfera do canhão é aquecida entre as palmas até ficar da cor de brasa. Onde acerta, o fogo fica.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'kagutsuchi', requerLiberacao: 'kagutsuchi', requer: ['aura-canhao-de-aura'],
+    elemento: 'kagutsuchi', attr: 'SAB', alvo: 'inimigo', poder: 21, ct: 110, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'queimadura', turnos: 3 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', kanji: '火' },
+  },
+  {
+    id: 'aura-canhao-da-pira', nome: 'Canhão da Pira', setor: 'aura', ramo: 'Canhão: Chama e Céu', tipo: 'ataque', choque: true,
+    desc: 'O Canhão Ígneo, alimentado até a esfera pingar fogo. Arde mais em quem já estava queimando. As palmas de quem dispara ficam em carne viva.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura-igneo'],
+    elemento: 'kagutsuchi', attr: 'SAB', alvo: 'inimigo', poder: 32, ct: 115, custo: { aura: 14, hpPct: 6 },
+    efeitos: [{ t: 'contra', cond: 'queimadura', mult: 1.4 }, { t: 'cond', cond: 'queimadura', turnos: 3 }],
+    anim: { familia: 'projetil', camera: 'corte-seco', cutin: true, kanji: '焔' },
+  },
+  {
+    id: 'aura-canhao-de-aura-trovejante', nome: 'Canhão de Aura Trovejante', setor: 'aura', ramo: 'Canhão: Chama e Céu', tipo: 'ataque', choque: true,
+    desc: 'A esfera do canhão recebe uma faísca por dentro e sai antes da hora, estalando. Chega mais cedo que o som, e trava os músculos de quem a recebe.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'indra', requerLiberacao: 'indra', requer: ['aura-canhao-de-aura'],
+    elemento: 'indra', attr: 'SAB', alvo: 'inimigo', poder: 20, ct: 95, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 35 }],
+    anim: { familia: 'raio', camera: 'ombro', kanji: '雷' },
+  },
+  {
+    id: 'aura-canhao-do-raio-branco', nome: 'Canhão do Raio Branco', setor: 'aura', ramo: 'Canhão: Chama e Céu', tipo: 'ataque', choque: true,
+    desc: 'O Canhão Trovejante não para no primeiro corpo: a carga salta para os dois mais próximos. O braço que disparou fica dormente e queimado por dentro.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura-trovejante'],
+    elemento: 'indra', attr: 'SAB', alvo: 'inimigo', poder: 30, ct: 100, custo: { aura: 14, hpPct: 6 },
+    efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 40 }, { t: 'ricochete', n: 2, mult: 0.5 }],
+    anim: { familia: 'raio', camera: 'corte-seco', cutin: true, kanji: '白雷' },
+  },
+  {
+    id: 'aura-canhao-de-aura-solar', nome: 'Canhão de Aura Solar', setor: 'aura', ramo: 'Canhão: Chama e Céu', tipo: 'ataque', choque: true,
+    desc: 'A esfera do canhão clareia até não dar para olhar. O impacto dói menos que o clarão: o inimigo passa os turnos seguintes golpeando manchas.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'amaterasu', requerLiberacao: 'amaterasu', requer: ['aura-canhao-de-aura'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'inimigo', poder: 20, ct: 110, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'cego', turnos: 2, chance: 60 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', kanji: '陽' },
+  },
+  {
+    id: 'aura-canhao-do-meio-dia', nome: 'Canhão do Meio-Dia', setor: 'aura', ramo: 'Canhão: Chama e Céu', tipo: 'ataque', choque: true,
+    desc: 'O Canhão Solar na hora em que nada tem sombra. Além de cegar, a luz arranca do inimigo tudo o que ele vestiu de proteção. Quem dispara também olhou: fica um turno sem ver.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura-solar'],
+    elemento: 'amaterasu', attr: 'SAB', alvo: 'inimigo', poder: 31, ct: 115, custo: { aura: 14 },
+    efeitos: [{ t: 'cond', cond: 'cego', turnos: 2, chance: 70 }, { t: 'dissipar' }, { t: 'cond', cond: 'cego', turnos: 1, em: 'self' }],
+    anim: { familia: 'projetil', camera: 'corte-seco', cutin: true, kanji: '正午' },
+  },
+
+  // ===================== MATRIZ DO CANHÃO — TERRA E MARÉ (trancadas: susanoo, atlas, fuhaku) =====================
+  {
+    id: 'aura-canhao-de-aura-abissal', nome: 'Canhão de Aura Abissal', setor: 'aura', ramo: 'Canhão: Terra e Maré', tipo: 'ataque', choque: true,
+    desc: 'A esfera do canhão pesa como água funda e sai devagar. Onde bate, encharca, e arrasta o inimigo para trás na ordem da luta.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'susanoo', requerLiberacao: 'susanoo', requer: ['aura-canhao-de-aura'],
+    elemento: 'susanoo', attr: 'SAB', alvo: 'inimigo', poder: 21, ct: 115, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'molhado', turnos: 3 }, { t: 'empurrar', v: 20 }],
+    anim: { familia: 'onda', camera: 'aproximacao', kanji: '海' },
+  },
+  {
+    id: 'aura-canhao-da-fossa', nome: 'Canhão da Fossa', setor: 'aura', ramo: 'Canhão: Terra e Maré', tipo: 'ataque', choque: true,
+    desc: 'O Canhão Abissal comprimido com o peso do fundo do mar. Além de encharcar e arrastar, a pressão passa pela guarda como por papel. O peito de quem dispara sente a mesma pressão.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura-abissal'],
+    elemento: 'susanoo', attr: 'SAB', alvo: 'inimigo', poder: 31, ct: 120, custo: { aura: 14, hpPct: 6 },
+    efeitos: [{ t: 'cond', cond: 'molhado', turnos: 3 }, { t: 'empurrar', v: 20 }, { t: 'perfurar', pct: 35 }],
+    anim: { familia: 'onda', camera: 'corte-seco', cutin: true, kanji: '深海' },
+  },
+  {
+    id: 'aura-canhao-de-aura-titanico', nome: 'Canhão de Aura Titânico', setor: 'aura', ramo: 'Canhão: Terra e Maré', tipo: 'ataque', choque: true,
+    desc: 'A esfera do canhão endurece em pedra antes de sair. É lenta e não fere fundo: o que ela quebra é a postura.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'atlas', requerLiberacao: 'atlas', requer: ['aura-canhao-de-aura'],
+    elemento: 'atlas', attr: 'SAB', alvo: 'inimigo', poder: 20, ct: 125, custo: { aura: 9 },
+    efeitos: [{ t: 'quebra', v: 14 }],
+    anim: { familia: 'projetil', camera: 'lateral', kanji: '岩' },
+  },
+  {
+    id: 'aura-canhao-desabamento', nome: 'Canhão Desabamento', setor: 'aura', ramo: 'Canhão: Terra e Maré', tipo: 'ataque', choque: true,
+    desc: 'O Canhão Titânico do tamanho de um rochedo, seguro acima da cabeça por um turno inteiro. Além de quebrar a postura, põe o inimigo no chão.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura-titanico'],
+    elemento: 'atlas', attr: 'SAB', alvo: 'inimigo', poder: 33, ct: 125, custo: { aura: 15 }, carga: 1,
+    efeitos: [{ t: 'quebra', v: 22 }, { t: 'cond', cond: 'derrubado', turnos: 1, chance: 60 }],
+    anim: { familia: 'projetil', camera: 'aerea', cutin: true, kanji: '崩' },
+  },
+  {
+    id: 'aura-canhao-de-aura-de-vendaval', nome: 'Canhão de Aura de Vendaval', setor: 'aura', ramo: 'Canhão: Terra e Maré', tipo: 'ataque', choque: true,
+    desc: 'A esfera do canhão gira até se desfazer em três rajadas, uma atrás da outra. Nenhuma pesa muito; as três juntas tiram o inimigo do lugar.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'fuhaku', requerLiberacao: 'fuhaku', requer: ['aura-canhao-de-aura'],
+    elemento: 'fuhaku', attr: 'SAB', alvo: 'inimigo', poder: 21, golpes: 3, ct: 100, custo: { aura: 9 },
+    efeitos: [{ t: 'empurrar', v: 15 }],
+    anim: { familia: 'rajada', camera: 'travelling', kanji: '風' },
+  },
+  {
+    id: 'aura-canhao-do-tufao', nome: 'Canhão do Tufão', setor: 'aura', ramo: 'Canhão: Terra e Maré', tipo: 'ataque', choque: true,
+    desc: 'O Canhão de Vendaval já não solta três rajadas: solta cinco, e cada uma pode abrir um talho. Os pulmões de quem sopra tudo isso ficam vazios por um turno.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura-de-vendaval'],
+    elemento: 'fuhaku', attr: 'SAB', alvo: 'inimigo', poder: 32, golpes: 5, ct: 105, custo: { aura: 14 },
+    efeitos: [{ t: 'empurrar', v: 15 }, { t: 'cond', cond: 'sangramento', turnos: 2, chance: 50 }, { t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }],
+    anim: { familia: 'rajada', camera: 'orbita', cutin: true, kanji: '嵐' },
+  },
+
+  // ===================== MATRIZ DO CANHÃO — NOITE E SANGUE (trancadas: tsukuyomi, shukketsu, hiruko) =====================
+  {
+    id: 'aura-canhao-de-aura-lunar', nome: 'Canhão de Aura Lunar', setor: 'aura', ramo: 'Canhão: Noite e Sangue', tipo: 'ataque', choque: true,
+    desc: 'A esfera do canhão perde o brilho e fica pálida como lua em poço. Não faz barulho ao bater; o que entra é medo. Segurá-la custa um pouco de lucidez.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'tsukuyomi', requerLiberacao: 'tsukuyomi', requer: ['aura-canhao-de-aura'],
+    elemento: 'tsukuyomi', attr: 'SAB', alvo: 'inimigo', poder: 20, ct: 110, custo: { aura: 8, san: 2 },
+    efeitos: [{ t: 'cond', cond: 'medo', turnos: 2, chance: 60 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', kanji: '月' },
+  },
+  {
+    id: 'aura-canhao-da-lua-nova', nome: 'Canhão da Lua Nova', setor: 'aura', ramo: 'Canhão: Noite e Sangue', tipo: 'ataque', choque: true,
+    desc: 'O Canhão Lunar sem luz nenhuma: uma esfera que só se vê pelo que apaga. Além do medo, leva um pedaço da mente do alvo. A de quem dispara paga adiantado.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura-lunar'],
+    elemento: 'tsukuyomi', attr: 'SAB', alvo: 'inimigo', poder: 30, ct: 115, custo: { aura: 13, san: 4 },
+    efeitos: [{ t: 'cond', cond: 'medo', turnos: 2, chance: 60 }, { t: 'drenar', rec: 'san', pct: 20 }],
+    anim: { familia: 'projetil', camera: 'corte-seco', cutin: true, kanji: '朔' },
+  },
+  {
+    id: 'aura-canhao-de-aura-rubro', nome: 'Canhão de Aura Rubro', setor: 'aura', ramo: 'Canhão: Noite e Sangue', tipo: 'ataque', choque: true,
+    desc: 'As palmas são cortadas antes de juntar a esfera, e o canhão sai vermelho. A ferida que ele abre não fecha direito.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'shukketsu', requerLiberacao: 'shukketsu', requer: ['aura-canhao-de-aura'],
+    elemento: 'shukketsu', attr: 'SAB', alvo: 'inimigo', poder: 22, ct: 110, custo: { aura: 7, hpPct: 6 },
+    efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 3 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', kanji: '血' },
+  },
+  {
+    id: 'aura-canhao-da-veia-aberta', nome: 'Canhão da Veia Aberta', setor: 'aura', ramo: 'Canhão: Noite e Sangue', tipo: 'ataque', choque: true,
+    desc: 'O Canhão Rubro com o corte indo do pulso ao cotovelo. O disparo sangra o alvo e traz de volta uma parte do que tirou. Nunca traz tudo o que custou.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura-rubro'],
+    elemento: 'shukketsu', attr: 'SAB', alvo: 'inimigo', poder: 33, ct: 115, custo: { aura: 11, hpPct: 10 },
+    efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 3 }, { t: 'drenar', rec: 'hp', pct: 30 }],
+    anim: { familia: 'projetil', camera: 'corte-seco', cutin: true, kanji: '血脈' },
+  },
+  {
+    id: 'aura-canhao-de-aura-pestilento', nome: 'Canhão de Aura Pestilento', setor: 'aura', ramo: 'Canhão: Noite e Sangue', tipo: 'ataque', choque: true,
+    desc: 'A esfera do canhão sai turva, com algo vivo se mexendo dentro. O impacto é o de menos: o que fica no corpo do alvo é que cresce.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'hiruko', requerLiberacao: 'hiruko', requer: ['aura-canhao-de-aura'],
+    elemento: 'hiruko', attr: 'SAB', alvo: 'inimigo', poder: 19, ct: 110, custo: { aura: 9 },
+    efeitos: [{ t: 'acumular', cond: 'doenca', n: 1 }, { t: 'cond', cond: 'veneno', turnos: 2 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', kanji: '病' },
+  },
+  {
+    id: 'aura-canhao-da-praga', nome: 'Canhão da Praga', setor: 'aura', ramo: 'Canhão: Noite e Sangue', tipo: 'ataque', choque: true,
+    desc: 'O Canhão Pestilento incubado nas próprias mãos antes de sair. A Doença pega no alvo duas vezes mais fundo, e uma parte dela fica em quem a criou.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['aura-canhao-de-aura-pestilento'],
+    elemento: 'hiruko', attr: 'SAB', alvo: 'inimigo', poder: 29, ct: 115, custo: { aura: 14 },
+    efeitos: [{ t: 'acumular', cond: 'doenca', n: 2 }, { t: 'cond', cond: 'veneno', turnos: 2 }, { t: 'acumular', cond: 'doenca', n: 1, em: 'self' }],
+    anim: { familia: 'projetil', camera: 'corte-seco', cutin: true, kanji: '疫' },
+  },
+];
+
+/** Linhas (ramos) do setor Aura: do que tratam e como progridem. */
+export const RAMOS_AURA: RamoInfo[] = [
+  {
+    setor: 'aura', ramo: 'Fundamentos',
+    tema: 'Os princípios do Nen: prender a aura no corpo (Ten), fechá-la (Zetsu) e empurrá-la para fora (Ren).',
+    progressao: 'Do Ten nascem o Shu e o Ren; o Ren é a transformação em três estágios (Ren, Ken, Ryu), cada um bebendo mais Aura por turno. Do Ren saem também Gyo, En, Ko e o Voto da Aura Pura; do Zetsu, o In e o Zetsu Forçado.',
+  },
+  {
+    setor: 'aura', ramo: 'Intensificação',
+    tema: 'Aura dentro do corpo: punhos que não quebram, músculos acesos, carne que fecha.',
+    progressao: 'O Punho Reforçado ganha altura (Meteoro), repetição (Chuva), área (Cratera) e fecha no Impacto Estelar; do mesmo punho o reforço passa ao corpo inteiro (Corpo Reforçado, Corpo de Aço, Cura Acelerada). A Força de Aura cresce em paralelo até o Punho Quebra-Guarda.',
+  },
+  {
+    setor: 'aura', ramo: 'Emissão',
+    tema: 'Aura solta do corpo: do Shukoudan, um punhado de energia, ao Canhão que pode entrar em Choque.',
+    progressao: 'O Shukoudan se multiplica (Geminado, Metralha), aprende a curvar, a proteger e a carregar icor; somado ao Ren vira o Canhão de Aura, que cresce em Máximo, recebe as mãos do grupo (Muitas Mãos), fecha a Formação do Triângulo e termina no Hatsu.',
+  },
+  {
+    setor: 'aura', ramo: 'Frio',
+    tema: 'A aura muda de qualidade e passa a roubar calor. Linha livre: não pede Vínculo nem liberação.',
+    progressao: 'O Punho de Geada desce ao chão (Geada Rasteira) e sobe à guarda (Espelho de Gelo). O Canhão Gélido esfria até o Zero Absoluto e a Era Glacial; do mesmo canhão saem o Estilhaçar, as Mil Agulhas e o Caixão de Gelo, que cobram do que já está congelado.',
+  },
+  {
+    setor: 'aura', ramo: 'Canhão: Chama e Céu',
+    tema: 'O Canhão de Aura com o elemento de Kagutsuchi, Indra ou Amaterasu. Cada linha é trancada: só com o Vínculo ou a liberação do mestre.',
+    progressao: 'Três linhas paralelas saem do Canhão de Aura: Ígneo queima e vira a Pira, que arde mais em quem já queima; Trovejante paralisa e vira o Raio Branco, que salta; Solar cega e vira o Meio-Dia, que arranca proteções.',
+  },
+  {
+    setor: 'aura', ramo: 'Canhão: Terra e Maré',
+    tema: 'O Canhão de Aura com o elemento de Susanoo, Atlas ou Fuhaku. Cada linha é trancada: só com o Vínculo ou a liberação do mestre.',
+    progressao: 'Três linhas paralelas saem do Canhão de Aura: Abissal encharca e arrasta, e na Fossa atravessa a guarda; Titânico quebra a postura, e no Desabamento derruba; de Vendaval se parte em três rajadas, e no Tufão em cinco que cortam.',
+  },
+  {
+    setor: 'aura', ramo: 'Canhão: Noite e Sangue',
+    tema: 'O Canhão de Aura com o elemento de Tsukuyomi, Shukketsu ou Hiruko. Cada linha é trancada e cobra mais que Aura: Sanidade, sangue ou Doença.',
+    progressao: 'Três linhas paralelas saem do Canhão de Aura: Lunar dá medo e, na Lua Nova, rouba a mente; Rubro sangra e, na Veia Aberta, devolve vida; Pestilento planta a Doença e, na Praga, planta duas vezes e contamina quem dispara.',
+  },
+  {
+    setor: 'aura', ramo: 'Manipulação',
+    tema: 'Aura que vira fio: prender, arrastar e, no fim, mandar no corpo e na aura do outro.',
+    progressao: 'A Teia prende um; o Casulo prende mais tempo; a Rede prende todos. Do Casulo os fios afinam em Marionete, e Rede e Marionete se fundem nas Correntes do Juramento, que calam a aura do preso.',
   },
 ];

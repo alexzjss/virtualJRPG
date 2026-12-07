@@ -1,18 +1,21 @@
 // Setor Fuhaku — vento: multi-golpe, empurrões na fila, cortes que sangram, marca e eco. Trancado a quem tem o Vínculo (Mikhail).
-// Ramos: Lâminas (multi-golpe e eco) · Cortes (sangramento e marca) · Pressão (empurrar na fila) · Asas (mobilidade) ·
-// Campo (Dente-de-leão até o Domínio).
+// Ramos: Lâminas (multi-golpe e eco) · Sopro (a escala do vento que corta) · Cortes (sangramento e marca) ·
+// Pressão (empurrar na fila) · Wakaze (a esfera e tudo o que ela engole) · Asas (mobilidade e Voto) ·
+// Vendaval (a transformação em três estágios, paga em Sanidade) · Campo (Dente-de-leão até o Domínio).
+// Tema e progressão de cada linha: RAMOS_FUHAKU, no fim. Estilo de Fuhaku: nove Formas numeradas (`numero`).
+// Linhas de infusão: Wakaze Gélido (frio, livre), de Brasa, Trovejante, Rubro e Lunar; Lâmina de Vento Abissal e Solar (trancadas).
 // Tudo nasce das 18 técnicas atuais de Mikhail (`atual: true`); nenhuma técnica atual depende de nó novo.
-import type { NoGrafo } from '../../shared/tipos';
+import type { NoGrafo, RamoInfo } from '../../shared/tipos';
 
 export const FUHAKU: NoGrafo[] = [
   // ───────────── Lâminas ─────────────
   {
     id: 'fuhaku-lamina-de-vento', nome: 'Lâmina de Vento', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque', atual: true,
     desc: 'Uma lâmina invisível, fina como papel. Corta sem aviso e empurra o alvo meio passo para trás.',
-    grau: 1, xp: 10, rel: 'raiz', requer: [],
+    numero: 1, grau: 1, xp: 10, rel: 'raiz', requer: [],
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 8, ct: 70, custo: { aura: 3 },
     efeitos: [{ t: 'empurrar', v: 10 }],
-    anim: { familia: 'corte', camera: 'lateral' },
+    anim: { familia: 'corte', camera: 'lateral', kanji: '風刃' },
   },
   {
     id: 'fuhaku-lamina-de-vento-dupla', nome: 'Lâmina de Vento Dupla', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque', atual: true,
@@ -31,7 +34,7 @@ export const FUHAKU: NoGrafo[] = [
   {
     id: 'fuhaku-cem-laminas', nome: 'Cem Lâminas', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque',
     desc: 'Seis lâminas no tempo de uma respiração, e o ar entre elas também corta. Depois disso, respirar é que fica difícil.',
-    grau: 4, xp: 70, rel: 'evolucao', requer: ['fuhaku-roda-de-laminas'],
+    numero: 8, grau: 4, xp: 70, rel: 'evolucao', requer: ['fuhaku-roda-de-laminas'],
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 30, golpes: 6, ct: 100, custo: { aura: 14 },
     efeitos: [{ t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }],
     anim: { familia: 'rajada', camera: 'orbita', cutin: true, kanji: '百刃' },
@@ -59,21 +62,6 @@ export const FUHAKU: NoGrafo[] = [
     passiva: { amplia: { no: 'fuhaku-vento-que-volta', poder: 3, efeitos: [{ t: 'cond', cond: 'marcado', turnos: 1 }] } },
   },
   {
-    id: 'fuhaku-sopro-cortante', nome: 'Sopro Cortante', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque', atual: true,
-    desc: 'Uma rajada fina e veloz. A pele abre antes de sentir o vento.',
-    grau: 2, xp: 30, rel: 'evolucao', requer: ['fuhaku-lamina-de-vento'],
-    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 15, ct: 75, custo: { aura: 6 },
-    anim: { familia: 'rajada', camera: 'ombro' },
-  },
-  {
-    id: 'fuhaku-sopro-de-geada', nome: 'Sopro de Geada', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque',
-    desc: 'O sopro sai tão rápido que rouba o calor do caminho. O corte fecha em gelo e as juntas do alvo endurecem; os lábios de quem sopra racham.',
-    grau: 3, xp: 40, rel: 'infusao', infusao: 'frio', requer: ['fuhaku-sopro-cortante'],
-    elemento: 'frio', attr: 'DES', alvo: 'inimigo', poder: 19, ct: 80, custo: { aura: 9 },
-    efeitos: [{ t: 'cond', cond: 'lento', turnos: 2 }, { t: 'cond', cond: 'congelado', turnos: 1, chance: 20 }],
-    anim: { familia: 'rajada', camera: 'ombro' },
-  },
-  {
     id: 'fuhaku-dupla-indra-tempestade-cortante', nome: 'Tempestade Cortante (Fuhaku)', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque',
     desc: 'As lâminas de vento abrem o ar em corredores e o raio do parceiro corre por eles. Quem já está travado não tem como sair do caminho.',
     grau: 3, xp: 45, rel: 'dupla', requer: ['fuhaku-lamina-de-vento-dupla'], dupla: { parceiro: 'indra-dupla-fuhaku-tempestade-cortante' },
@@ -82,7 +70,82 @@ export const FUHAKU: NoGrafo[] = [
     anim: { familia: 'area', camera: 'travelling' },
   },
   {
-    id: 'fuhaku-dupla-hiruko-sopro-da-peste', nome: 'Sopro da Peste (Fuhaku)', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque',
+    id: 'fuhaku-tripla-juramento-dos-tres', nome: 'Juramento dos Três', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque',
+    desc: 'Três mãos fechadas sobre a mesma promessa. O vento é o segundo a chegar: passa pelos corpos que o raio travou e abre em cada um a ferida por onde a febre vai entrar. O sangue do juramento é dos três.',
+    grau: 5, xp: 110, rel: 'tripla', requer: ['fuhaku-cem-laminas'],
+    dupla: { parceiro: 'indra-tripla-juramento-dos-tres', parceiro2: 'hiruko-tripla-juramento-dos-tres' },
+    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigos', poder: 36, ct: 120, custo: { aura: 18, hpPct: 8 },
+    efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 2, chance: 50 }],
+    anim: { familia: 'area', camera: 'orbita', cutin: true, kanji: '三誓' },
+  },
+  // Linhas trancadas da Lâmina de Vento.
+  {
+    id: 'fuhaku-lamina-de-vento-abissal', nome: 'Lâmina de Vento Abissal', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque',
+    desc: 'A mesma lâmina fina, feita de maresia em vez de ar seco. Corta, empurra e deixa o alvo encharcado de água fria e salgada.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'susanoo', requerLiberacao: 'susanoo', requer: ['fuhaku-lamina-de-vento'],
+    elemento: 'susanoo', attr: 'DES', alvo: 'inimigo', poder: 13, ct: 75, custo: { aura: 5 },
+    efeitos: [{ t: 'empurrar', v: 10 }, { t: 'cond', cond: 'molhado', turnos: 2 }],
+    anim: { familia: 'corte', camera: 'lateral' },
+  },
+  {
+    id: 'fuhaku-lamina-da-ressaca', nome: 'Lâmina da Ressaca', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque',
+    desc: 'A lâmina abissal volta como a ressaca: depois do corte, a água puxa as pernas do alvo para trás. Ele sai encharcado e pesado.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['fuhaku-lamina-de-vento-abissal'],
+    elemento: 'susanoo', attr: 'DES', alvo: 'inimigo', poder: 20, ct: 80, custo: { aura: 9 },
+    efeitos: [{ t: 'empurrar', v: 20 }, { t: 'cond', cond: 'molhado', turnos: 2 }, { t: 'cond', cond: 'lento', turnos: 2, chance: 60 }],
+    anim: { familia: 'corte', camera: 'travelling' },
+  },
+  {
+    id: 'fuhaku-lamina-de-vento-solar', nome: 'Lâmina de Vento Solar', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque',
+    desc: 'A mesma lâmina fina, feita de ar quente de meio-dia. Deixa de ser invisível: brilha no último instante, e quem a vê chegar pode não ver mais nada por um turno.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'amaterasu', requerLiberacao: 'amaterasu', requer: ['fuhaku-lamina-de-vento'],
+    elemento: 'amaterasu', attr: 'DES', alvo: 'inimigo', poder: 13, ct: 75, custo: { aura: 5 },
+    efeitos: [{ t: 'empurrar', v: 10 }, { t: 'cond', cond: 'cego', turnos: 1, chance: 35 }],
+    anim: { familia: 'corte', camera: 'lateral' },
+  },
+  {
+    id: 'fuhaku-lamina-da-alvorada', nome: 'Lâmina da Alvorada', setor: 'fuhaku', ramo: 'Lâminas', tipo: 'ataque',
+    desc: 'A lâmina solar chega com a primeira luz e não pode ser evitada com um passo para o lado. O clarão do corte ainda pode cegar.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['fuhaku-lamina-de-vento-solar'],
+    elemento: 'amaterasu', attr: 'DES', alvo: 'inimigo', poder: 20, ct: 80, custo: { aura: 9 },
+    efeitos: [{ t: 'certeiro' }, { t: 'empurrar', v: 10 }, { t: 'cond', cond: 'cego', turnos: 1, chance: 50 }],
+    anim: { familia: 'corte', camera: 'aproximacao' },
+  },
+
+  // ───────────── Sopro ─────────────
+  // Escala do vento que corta: Lâmina de Vento → Sopro Cortante → Vendaval Cortante; em área: Sopro Rasante.
+  {
+    id: 'fuhaku-sopro-cortante', nome: 'Sopro Cortante', setor: 'fuhaku', ramo: 'Sopro', tipo: 'ataque', atual: true,
+    desc: 'Uma rajada fina e veloz. A pele abre antes de sentir o vento.',
+    numero: 4, grau: 2, xp: 30, rel: 'evolucao', requer: ['fuhaku-lamina-de-vento'],
+    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 15, ct: 75, custo: { aura: 6 },
+    anim: { familia: 'rajada', camera: 'ombro', kanji: '息吹' },
+  },
+  {
+    id: 'fuhaku-sopro-de-geada', nome: 'Sopro de Geada', setor: 'fuhaku', ramo: 'Sopro', tipo: 'ataque',
+    desc: 'O sopro sai tão rápido que rouba o calor do caminho. O corte fecha em gelo e as juntas do alvo endurecem; os lábios de quem sopra racham.',
+    grau: 3, xp: 40, rel: 'infusao', infusao: 'frio', requer: ['fuhaku-sopro-cortante'],
+    elemento: 'frio', attr: 'DES', alvo: 'inimigo', poder: 19, ct: 80, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'lento', turnos: 2 }, { t: 'cond', cond: 'congelado', turnos: 1, chance: 20 }],
+    anim: { familia: 'rajada', camera: 'ombro' },
+  },
+
+  {
+    id: 'fuhaku-vendaval-cortante', nome: 'Vendaval Cortante', setor: 'fuhaku', ramo: 'Sopro', tipo: 'ataque',
+    desc: 'O mesmo sopro, com o peito inteiro atrás. Não ganha truque nenhum: só chega mais forte, e deixa quem soprou tossindo.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['fuhaku-sopro-cortante'],
+    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 25, ct: 80, custo: { aura: 10 },
+    anim: { familia: 'rajada', camera: 'ombro' },
+  },
+  {
+    id: 'fuhaku-sopro-rasante', nome: 'Sopro Rasante', setor: 'fuhaku', ramo: 'Sopro', tipo: 'ataque',
+    desc: 'O sopro é solto baixo e aberto em leque. Passa por todos os inimigos de uma vez, mais raso em cada um.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['fuhaku-sopro-cortante'],
+    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigos', poder: 15, ct: 90, custo: { aura: 9 },
+    anim: { familia: 'onda', camera: 'lateral' },
+  },
+  {
+    id: 'fuhaku-dupla-hiruko-sopro-da-peste', nome: 'Sopro da Peste (Fuhaku)', setor: 'fuhaku', ramo: 'Sopro', tipo: 'ataque',
     desc: 'O parceiro solta o que tem de pior nos pulmões e o sopro leva até o fundo das fileiras. O vento volta com cheiro de enfermaria.',
     grau: 3, xp: 45, rel: 'dupla', requer: ['fuhaku-sopro-cortante'], dupla: { parceiro: 'hiruko-dupla-fuhaku-sopro-da-peste' },
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigos', poder: 15, ct: 90, custo: { aura: 10 },
@@ -94,10 +157,10 @@ export const FUHAKU: NoGrafo[] = [
   {
     id: 'fuhaku-corte-fino', nome: 'Corte Fino', setor: 'fuhaku', ramo: 'Cortes', tipo: 'ataque', atual: true,
     desc: 'Um corte limpo e raso, que nem parece ter acertado. Só começa a doer, e a sangrar, depois.',
-    grau: 1, xp: 15, rel: 'raiz', requer: [],
+    numero: 2, grau: 1, xp: 15, rel: 'raiz', requer: [],
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 10, ct: 100, custo: { aura: 4 },
     efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 2, chance: 50 }],
-    anim: { familia: 'corte', camera: 'ombro' },
+    anim: { familia: 'corte', camera: 'ombro', kanji: '薄斬' },
   },
   {
     id: 'fuhaku-marca-do-vento', nome: 'Marca do Vento', setor: 'fuhaku', ramo: 'Cortes', tipo: 'ataque', atual: true,
@@ -110,10 +173,10 @@ export const FUHAKU: NoGrafo[] = [
   {
     id: 'fuhaku-corte-de-fuhaku', nome: 'Corte de Fuhaku', setor: 'fuhaku', ramo: 'Cortes', tipo: 'ataque', atual: true,
     desc: 'O talho do deus do vento: fundo, limpo e veloz. A ferida demora três turnos para lembrar de fechar.',
-    grau: 2, xp: 30, rel: 'evolucao', requer: ['fuhaku-corte-fino'],
+    numero: 5, grau: 2, xp: 30, rel: 'evolucao', requer: ['fuhaku-corte-fino'],
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 11, ct: 85, custo: { aura: 5 },
     efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 3, chance: 60 }],
-    anim: { familia: 'corte', camera: 'aproximacao' },
+    anim: { familia: 'corte', camera: 'aproximacao', kanji: '裂風' },
   },
   {
     id: 'fuhaku-aperfeicoamento-de-corte-de-fuhaku', nome: 'Aperfeiçoamento de Corte de Fuhaku', setor: 'fuhaku', ramo: 'Cortes', tipo: 'passiva', atual: true,
@@ -139,15 +202,15 @@ export const FUHAKU: NoGrafo[] = [
   {
     id: 'fuhaku-talho-do-vendaval', nome: 'Talho do Vendaval', setor: 'fuhaku', ramo: 'Cortes', tipo: 'ataque',
     desc: 'O braço inteiro vira o fio. O talho passa por couro e placa como se fossem pano e deixa o alvo sangrando por três turnos.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['fuhaku-corte-de-fuhaku'],
+    numero: 7, grau: 3, xp: 45, rel: 'evolucao', requer: ['fuhaku-corte-de-fuhaku'],
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 22, ct: 90, custo: { aura: 10 },
     efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 3, chance: 80 }, { t: 'perfurar', pct: 30 }],
-    anim: { familia: 'corte', camera: 'aproximacao' },
+    anim: { familia: 'corte', camera: 'aproximacao', kanji: '嵐斬' },
   },
   {
     id: 'fuhaku-kamaitachi', nome: 'Kamaitachi', setor: 'fuhaku', ramo: 'Cortes', tipo: 'ataque',
     desc: 'O vento-foice das histórias: passa por todos de uma vez e ninguém vê a lâmina. Os cortes aparecem depois, marcados e abertos, e quem o chamou cai de joelhos.',
-    grau: 5, xp: 125, rel: 'fusao', requer: ['fuhaku-cem-laminas', 'fuhaku-talho-do-vendaval'],
+    numero: 9, grau: 5, xp: 125, rel: 'fusao', requer: ['fuhaku-cem-laminas', 'fuhaku-talho-do-vendaval'],
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigos', poder: 35, golpes: 3, ct: 100, limite: true,
     efeitos: [
       { t: 'cond', cond: 'sangramento', turnos: 3 },
@@ -161,10 +224,10 @@ export const FUHAKU: NoGrafo[] = [
   {
     id: 'fuhaku-pulso-de-fuhaku', nome: 'Pulso de Fuhaku', setor: 'fuhaku', ramo: 'Pressão', tipo: 'ataque', atual: true,
     desc: 'Um pulso curto de vento sai da palma. Fere pouco, mas tira do lugar tudo o que não estiver preso.',
-    grau: 1, xp: 15, rel: 'raiz', requer: [],
+    numero: 3, grau: 1, xp: 15, rel: 'raiz', requer: [],
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 7, ct: 55, custo: { aura: 3 },
     efeitos: [{ t: 'empurrar', v: 15 }],
-    anim: { familia: 'onda', camera: 'ombro' },
+    anim: { familia: 'onda', camera: 'ombro', kanji: '掌風' },
   },
   {
     id: 'fuhaku-atirar-vento', nome: 'Atirar Vento', setor: 'fuhaku', ramo: 'Pressão', tipo: 'ataque', atual: true,
@@ -228,21 +291,113 @@ export const FUHAKU: NoGrafo[] = [
     elemento: 'fuhaku',
     passiva: { amplia: { no: 'fuhaku-selo-de-fuhaku', poder: 3, efeitos: [{ t: 'empurrar', v: 20 }] } },
   },
+  // ───────────── Wakaze ─────────────
+  // A esfera de vento (nasce da Corrente de Vento) e as linhas paralelas em que ela engole outro elemento. Todas disputam Choque.
   {
-    id: 'fuhaku-wakaze', nome: 'Wakaze', setor: 'fuhaku', ramo: 'Pressão', tipo: 'ataque', atual: true,
+    id: 'fuhaku-wakaze', nome: 'Wakaze', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque', atual: true,
     desc: 'Uma esfera de vento puro, pesada de energia cinética, gira na palma. Explode ao tocar e joga o alvo para longe na fila.',
-    grau: 3, xp: 50, rel: 'evolucao', requer: ['fuhaku-corrente-de-vento'], attrReq: { DES: 51 },
-    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 20, ct: 110, custo: { aura: 7 },
+    numero: 6, grau: 3, xp: 50, rel: 'evolucao', requer: ['fuhaku-corrente-de-vento'], attrReq: { DES: 51 },
+    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 20, ct: 110, choque: true, custo: { aura: 7 },
     efeitos: [{ t: 'empurrar', v: 31 }],
-    anim: { familia: 'projetil', camera: 'aproximacao' },
+    anim: { familia: 'projetil', camera: 'aproximacao', kanji: '若風' },
+  },
+
+  {
+    id: 'fuhaku-grande-wakaze', nome: 'Grande Wakaze', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O mesmo Wakaze, girado até precisar das duas mãos. Explode maior e joga mais longe; a pele das palmas vai embora com ele.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['fuhaku-wakaze'],
+    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 32, ct: 110, choque: true, custo: { aura: 13, hpPct: 5 },
+    efeitos: [{ t: 'empurrar', v: 45 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', cutin: true, kanji: '大風' },
   },
   {
-    id: 'fuhaku-dupla-kagutsuchi-tufao-de-brasas', nome: 'Tufão de Brasas (Fuhaku)', setor: 'fuhaku', ramo: 'Pressão', tipo: 'ataque',
+    id: 'fuhaku-dupla-kagutsuchi-tufao-de-brasas', nome: 'Tufão de Brasas (Fuhaku)', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
     desc: 'O Wakaze é segurado um turno inteiro para engolir o fogo do parceiro. Solto, vira um funil de brasas; o que já queimava queima em dobro.',
     grau: 4, xp: 70, rel: 'dupla', requer: ['fuhaku-wakaze'], dupla: { parceiro: 'kagutsuchi-dupla-fuhaku-tufao-de-brasas' },
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigos', poder: 24, ct: 110, carga: 1, custo: { aura: 14 },
     efeitos: [{ t: 'contra', cond: 'queimadura', mult: 1.5 }, { t: 'empurrar', v: 30 }],
     anim: { familia: 'area', camera: 'orbita', cutin: true, kanji: '火嵐' },
+  },
+
+  {
+    id: 'fuhaku-wakaze-gelido', nome: 'Wakaze Gélido', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O mesmo Wakaze, girado tão depressa que o ar dentro dele vira gelo. Estoura em estilhaços, joga o alvo para trás e endurece as juntas dele. Os dedos de quem o segurou ficam azuis.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'frio', requer: ['fuhaku-wakaze'],
+    elemento: 'frio', attr: 'DES', alvo: 'inimigo', poder: 21, ct: 110, choque: true, custo: { aura: 9 },
+    efeitos: [{ t: 'empurrar', v: 25 }, { t: 'cond', cond: 'lento', turnos: 2 }],
+    anim: { familia: 'projetil', camera: 'aproximacao' },
+  },
+  {
+    id: 'fuhaku-wakaze-de-nevasca', nome: 'Wakaze de Nevasca', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O Wakaze gélido cresce até carregar um inverno na palma. Onde estoura, o alvo pode ficar preso no gelo; a mão que o soltou queima de frio.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['fuhaku-wakaze-gelido'],
+    elemento: 'frio', attr: 'DES', alvo: 'inimigo', poder: 30, ct: 110, choque: true, custo: { aura: 13, hpPct: 4 },
+    efeitos: [{ t: 'empurrar', v: 30 }, { t: 'cond', cond: 'lento', turnos: 2 }, { t: 'cond', cond: 'congelado', turnos: 1, chance: 50 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', cutin: true, kanji: '吹雪' },
+  },
+  {
+    id: 'fuhaku-wakaze-de-brasa', nome: 'Wakaze de Brasa', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O mesmo Wakaze, com uma brasa alheia presa no centro. O vento a sopra até ficar branca: explode, queima e arremessa. Fica cinza na palma de quem o segurou.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'kagutsuchi', requerLiberacao: 'kagutsuchi', requer: ['fuhaku-wakaze'],
+    elemento: 'kagutsuchi', attr: 'DES', alvo: 'inimigo', poder: 21, ct: 110, choque: true, custo: { aura: 9 },
+    efeitos: [{ t: 'empurrar', v: 25 }, { t: 'cond', cond: 'queimadura', turnos: 2, chance: 70 }],
+    anim: { familia: 'projetil', camera: 'aproximacao' },
+  },
+  {
+    id: 'fuhaku-wakaze-de-fornalha', nome: 'Wakaze de Fornalha', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O Wakaze de brasa é soprado até o centro derreter. No que já queimava, ele estoura mais forte, e o fogo dura três turnos. A palma sai em carne viva.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['fuhaku-wakaze-de-brasa'],
+    elemento: 'kagutsuchi', attr: 'DES', alvo: 'inimigo', poder: 30, ct: 110, choque: true, custo: { aura: 13, hpPct: 5 },
+    efeitos: [{ t: 'contra', cond: 'queimadura', mult: 1.4 }, { t: 'empurrar', v: 30 }, { t: 'cond', cond: 'queimadura', turnos: 3 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', cutin: true, kanji: '炉' },
+  },
+  {
+    id: 'fuhaku-wakaze-trovejante', nome: 'Wakaze Trovejante', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O mesmo Wakaze, com um raio emprestado dando voltas lá dentro. Quando estoura, o alvo é jogado para trás e pode cair já travado. O braço formiga até o ombro.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'indra', requerLiberacao: 'indra', requer: ['fuhaku-wakaze'],
+    elemento: 'indra', attr: 'DES', alvo: 'inimigo', poder: 21, ct: 110, choque: true, custo: { aura: 9 },
+    efeitos: [{ t: 'empurrar', v: 25 }, { t: 'cond', cond: 'paralisia', turnos: 1, chance: 40 }],
+    anim: { familia: 'projetil', camera: 'aproximacao' },
+  },
+  {
+    id: 'fuhaku-wakaze-do-trovao-preso', nome: 'Wakaze do Trovão Preso', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O raio dentro do Wakaze trovejante não cabe mais na esfera. Quando ela estoura, ele salta para os dois corpos mais próximos. O braço que a segurou fica queimado por dentro.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['fuhaku-wakaze-trovejante'],
+    elemento: 'indra', attr: 'DES', alvo: 'inimigo', poder: 30, ct: 110, choque: true, custo: { aura: 13, hpPct: 5 },
+    efeitos: [{ t: 'empurrar', v: 30 }, { t: 'cond', cond: 'paralisia', turnos: 1, chance: 50 }, { t: 'ricochete', n: 2, mult: 0.5 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', cutin: true, kanji: '雷玉' },
+  },
+  {
+    id: 'fuhaku-wakaze-rubro', nome: 'Wakaze Rubro', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O mesmo Wakaze, alimentado com sangue da própria palma. Gira vermelho, estoura em fios cortantes e deixa o alvo sangrando lá longe.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'shukketsu', requerLiberacao: 'shukketsu', requer: ['fuhaku-wakaze'],
+    elemento: 'shukketsu', attr: 'DES', alvo: 'inimigo', poder: 22, ct: 110, choque: true, custo: { aura: 8, hpPct: 4 },
+    efeitos: [{ t: 'empurrar', v: 20 }, { t: 'cond', cond: 'sangramento', turnos: 3, chance: 70 }],
+    anim: { familia: 'projetil', camera: 'aproximacao' },
+  },
+  {
+    id: 'fuhaku-wakaze-da-veia-aberta', nome: 'Wakaze da Veia Aberta', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O Wakaze rubro bebe mais do que a palma: bebe do alvo quando estoura, e um pouco volta pelo ar para quem o lançou. Nunca volta tudo o que foi dado.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['fuhaku-wakaze-rubro'],
+    elemento: 'shukketsu', attr: 'DES', alvo: 'inimigo', poder: 30, ct: 110, choque: true, custo: { aura: 12, hpPct: 8 },
+    efeitos: [{ t: 'empurrar', v: 25 }, { t: 'cond', cond: 'sangramento', turnos: 3 }, { t: 'drenar', rec: 'hp', pct: 30 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', cutin: true, kanji: '血風' },
+  },
+  {
+    id: 'fuhaku-wakaze-lunar', nome: 'Wakaze Lunar', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O mesmo Wakaze, sem som e sem brilho, como lua atrás de nuvem. O alvo só o percebe quando já foi jogado, e o medo chega antes da dor. Olhar para dentro da esfera custa um pouco de juízo.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'tsukuyomi', requerLiberacao: 'tsukuyomi', requer: ['fuhaku-wakaze'],
+    elemento: 'tsukuyomi', attr: 'DES', alvo: 'inimigo', poder: 21, ct: 110, choque: true, custo: { aura: 8, san: 1 },
+    efeitos: [{ t: 'empurrar', v: 20 }, { t: 'cond', cond: 'medo', turnos: 1, chance: 50 }],
+    anim: { familia: 'projetil', camera: 'aproximacao' },
+  },
+  {
+    id: 'fuhaku-wakaze-da-lua-nova', nome: 'Wakaze da Lua Nova', setor: 'fuhaku', ramo: 'Wakaze', tipo: 'ataque',
+    desc: 'O Wakaze lunar apaga o que há em volta: no instante em que estoura, o alvo deixa de ver. Sobram o medo e a distância. Quem o gira esquece, por um tempo, o rosto de alguém.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['fuhaku-wakaze-lunar'],
+    elemento: 'tsukuyomi', attr: 'DES', alvo: 'inimigo', poder: 29, ct: 110, choque: true, custo: { aura: 12, san: 3 },
+    efeitos: [{ t: 'empurrar', v: 25 }, { t: 'cond', cond: 'medo', turnos: 1, chance: 60 }, { t: 'cond', cond: 'cego', turnos: 1 }],
+    anim: { familia: 'projetil', camera: 'aproximacao', cutin: true, kanji: '朔' },
   },
 
   // ───────────── Asas ─────────────
@@ -260,6 +415,14 @@ export const FUHAKU: NoGrafo[] = [
     grau: 2, xp: 25, rel: 'derivada', requer: ['fuhaku-passo-do-vento'],
     elemento: 'fuhaku',
     passiva: { gatilho: { em: 'inicio', efeitos: [{ t: 'acelerar', v: 20, em: 'self' }] } },
+  },
+  {
+    id: 'fuhaku-voto-do-vento-que-nao-para', nome: 'Voto do Vento Que Não Para', setor: 'fuhaku', ramo: 'Asas', tipo: 'voto',
+    desc: 'Vento que para deixa de ser vento. Jurado isto, o corpo só ataca: nada de cura, de forma ou de preparo até o fim da luta.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['fuhaku-largada-de-vento'],
+    elemento: 'fuhaku', alvo: 'self', ct: 30,
+    voto: { mods: { agi: 10, atk: 5 }, restricao: { t: 'soTipo', tipo: 'ataque' } },
+    anim: { familia: 'buff', camera: 'aproximacao', kanji: '誓' },
   },
   {
     id: 'fuhaku-vento-de-cauda', nome: 'Vento de Cauda', setor: 'fuhaku', ramo: 'Asas', tipo: 'suporte',
@@ -290,6 +453,13 @@ export const FUHAKU: NoGrafo[] = [
     },
   },
   {
+    id: 'fuhaku-fio-de-passagem', nome: 'Fio de Passagem', setor: 'fuhaku', ramo: 'Asas', tipo: 'passiva',
+    desc: 'O risco de vento deixado na esquiva vira corte de verdade. O corpo passa rente e a lâmina fica para trás, no caminho de quem atacou.',
+    grau: 4, xp: 65, rel: 'evolucao', requer: ['fuhaku-passo-entre-laminas'],
+    elemento: 'fuhaku',
+    passiva: { gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'golpe', poder: 14, elemento: 'fuhaku' }] } },
+  },
+  {
     id: 'fuhaku-asa-branca', nome: 'Asa-Branca', setor: 'fuhaku', ramo: 'Asas', tipo: 'suporte', atual: true,
     desc: 'O corpo se encobre de vento e plana. Quanto mais o vento acelera, mais rápido ele vai e menos há para acertar.',
     grau: 3, xp: 40, rel: 'evolucao', requer: ['fuhaku-salto-de-ventania'],
@@ -316,6 +486,57 @@ export const FUHAKU: NoGrafo[] = [
     },
     anim: { familia: 'forma', camera: 'aerea', cutin: true, kanji: '白鷺' },
   },
+  // ───────────── Vendaval ─────────────
+  // Transformação em três estágios. Cada estágio substitui o anterior; o vento leva Sanidade a cada turno e a voz no fim.
+  {
+    id: 'fuhaku-veu-do-vendaval', nome: 'Véu do Vendaval', setor: 'fuhaku', ramo: 'Vendaval', tipo: 'forma',
+    desc: 'O vento do Passo deixa de empurrar pelas costas e passa a vestir o corpo. Ele pesa menos e lembra menos: a cada turno o vento leva uma lembrança pequena, e no fim leva a voz por um turno.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['fuhaku-passo-do-vento', 'fuhaku-salto-de-ventania'],
+    elemento: 'fuhaku', attr: 'AGI', alvo: 'self', ct: 100, custo: { aura: 8 },
+    forma: {
+      turnos: 3, estagio: 1, mods: { agi: 10, acerto: 4 }, dreno: { rec: 'san', v: 1 },
+      fim: [{ t: 'cond', cond: 'silencio', turnos: 1, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'lateral', kanji: '風衣' },
+  },
+  {
+    id: 'fuhaku-manto-do-vendaval', nome: 'Manto do Vendaval', setor: 'fuhaku', ramo: 'Vendaval', tipo: 'forma',
+    desc: 'O véu engrossa e o contorno do corpo começa a falhar. Os golpes saem de onde ninguém está olhando, e pouco segura a pancada que entra. O vento agora leva lembranças maiores.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['fuhaku-veu-do-vendaval'],
+    elemento: 'fuhaku', attr: 'AGI', alvo: 'self', ct: 100, custo: { aura: 12 },
+    forma: {
+      turnos: 3, estagio: 2, mods: { agi: 16, acerto: 8, crit: 6, def: -3 }, dreno: { rec: 'san', v: 2 },
+      fim: [{ t: 'cond', cond: 'silencio', turnos: 1, em: 'self' }, { t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, kanji: '嵐衣' },
+  },
+  {
+    id: 'fuhaku-corpo-do-vendaval', nome: 'Corpo do Vendaval', setor: 'fuhaku', ramo: 'Vendaval', tipo: 'forma',
+    desc: 'Não há mais ninguém dentro do manto: só vento com forma de gente. Três turnos sem peso e sem nome. Quando o corpo volta, volta mudo, sem fôlego, e demora a lembrar como se chama.',
+    grau: 5, xp: 120, rel: 'evolucao', requer: ['fuhaku-manto-do-vendaval'],
+    elemento: 'fuhaku', attr: 'AGI', alvo: 'self', ct: 100, custo: { aura: 18 },
+    forma: {
+      turnos: 3, estagio: 3, mods: { agi: 24, acerto: 12, crit: 10, atk: 8, def: -6 }, dreno: { rec: 'san', v: 3 },
+      fim: [{ t: 'cond', cond: 'silencio', turnos: 2, em: 'self' }, { t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, cutscene: true, kanji: '無身' },
+  },
+  {
+    id: 'fuhaku-corte-sem-dono', nome: 'Corte Sem Dono', setor: 'fuhaku', ramo: 'Vendaval', tipo: 'ataque',
+    desc: 'Dentro do véu, a lâmina não parte da mão: parte do vento em volta. Não há braço para acompanhar com os olhos, então não há para onde desviar.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['fuhaku-veu-do-vendaval'], naForma: 'fuhaku-veu-do-vendaval',
+    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigo', poder: 22, ct: 70, custo: { aura: 8 },
+    efeitos: [{ t: 'certeiro' }],
+    anim: { familia: 'corte', camera: 'corte-seco' },
+  },
+  {
+    id: 'fuhaku-mil-folhas-soltas', nome: 'Mil Folhas Soltas', setor: 'fuhaku', ramo: 'Vendaval', tipo: 'ataque',
+    desc: 'O manto se desfaz em lâminas por um instante e atravessa todos os inimigos, que saem marcados. O corpo demora a se juntar de novo, e a cabeça não volta inteira.',
+    grau: 4, xp: 70, rel: 'derivada', requer: ['fuhaku-manto-do-vendaval'], naForma: 'fuhaku-manto-do-vendaval',
+    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigos', poder: 24, golpes: 3, ct: 100, custo: { aura: 13, san: 2 },
+    efeitos: [{ t: 'cond', cond: 'marcado', turnos: 2 }],
+    anim: { familia: 'area', camera: 'orbita', cutin: true, kanji: '散華' },
+  },
 
   // ───────────── Campo ─────────────
   {
@@ -334,9 +555,17 @@ export const FUHAKU: NoGrafo[] = [
     passiva: { amplia: { no: 'fuhaku-dente-de-leao', efeitos: [{ t: 'cond', cond: 'regen', turnos: 3, em: 'aliados' }] } },
   },
   {
+    id: 'fuhaku-sementes-ao-vento', nome: 'Sementes ao Vento', setor: 'fuhaku', ramo: 'Campo', tipo: 'ataque',
+    desc: 'O vento rotacional do Dente-de-leão é apertado em volta dos inimigos. Cada semente no ar corta um pouco; quem aperta o giro sente as próprias costelas cederem.',
+    grau: 4, xp: 65, rel: 'derivada', requer: ['fuhaku-dente-de-leao'],
+    elemento: 'fuhaku', attr: 'DES', alvo: 'inimigos', poder: 22, golpes: 2, ct: 100, custo: { aura: 13, hpPct: 5 },
+    efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 2, chance: 50 }],
+    anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '綿毛' },
+  },
+  {
     id: 'fuhaku-olho-do-tufao', nome: 'Olho do Tufão', setor: 'fuhaku', ramo: 'Campo', tipo: 'ataque',
-    desc: 'Do alto, o Wakaze é girado até não caber mais na mão e solto sobre o campo. Um turno inteiro segurando; depois, ninguém fica onde estava.',
-    grau: 5, xp: 110, rel: 'fusao', requer: ['fuhaku-wakaze', 'fuhaku-garca-de-vendaval'],
+    desc: 'Do alto das asas, o Grande Wakaze é girado até não caber mais nas mãos e solto sobre o campo. Um turno inteiro segurando; depois, ninguém fica onde estava.',
+    grau: 5, xp: 110, rel: 'fusao', requer: ['fuhaku-grande-wakaze', 'fuhaku-garca-de-vendaval'],
     elemento: 'fuhaku', attr: 'DES', alvo: 'inimigos', poder: 32, ct: 120, carga: 1, custo: { aura: 18 },
     efeitos: [{ t: 'empurrar', v: 40 }],
     anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '颱' },
@@ -353,5 +582,48 @@ export const FUHAKU: NoGrafo[] = [
       pulso: [{ t: 'empurrar', v: 15 }, { t: 'cond', cond: 'sangramento', turnos: 2, chance: 40, em: 'inimigos' }],
     },
     anim: { familia: 'dominio', camera: 'orbita', cutin: true, cutscene: true, kanji: '風伯' },
+  },
+];
+
+export const RAMOS_FUHAKU: RamoInfo[] = [
+  {
+    setor: 'fuhaku', ramo: 'Lâminas',
+    tema: 'A Lâmina de Vento: muitas lâminas finas no lugar de uma pesada.',
+    progressao: 'Uma lâmina vira duas, roda de quatro, cem; paradas, viram parede que fere quem é aparado; a que passou volta como eco. Ao lado correm a Lâmina Abissal e a Solar, e a linha fecha no Juramento dos Três.',
+  },
+  {
+    setor: 'fuhaku', ramo: 'Sopro',
+    tema: 'O vento solto do peito: o mesmo corte, cada vez com mais ar atrás.',
+    progressao: 'A Lâmina de Vento engrossa em Sopro Cortante e depois em Vendaval Cortante, só com força a mais; aberto em leque, o sopro alcança todos, e rápido demais vira geada.',
+  },
+  {
+    setor: 'fuhaku', ramo: 'Cortes',
+    tema: 'O talho que sangra depois: ferida aberta e presa marcada.',
+    progressao: 'O Corte Fino aprofunda em Corte de Fuhaku e Talho do Vendaval; a Marca ensina o vento a achar a presa, as maestrias afinam o ângulo, e tudo desemboca no Kamaitachi.',
+  },
+  {
+    setor: 'fuhaku', ramo: 'Pressão',
+    tema: 'Vento que empurra: tirar o inimigo do lugar e da vez.',
+    progressao: 'O Pulso vira Empurrão; preso a um objeto vira tiro e depois Corrente, que amolece em Tentáculo e Laço ou se comprime em Selo. Da Corrente nasce o Wakaze.',
+  },
+  {
+    setor: 'fuhaku', ramo: 'Wakaze',
+    tema: 'A esfera de vento na palma e o que ela aceita carregar.',
+    progressao: 'O Wakaze cresce para Grande Wakaze e alimenta o Olho do Tufão. Em paralelo, cada linha põe outro elemento no centro da esfera (gelo, brasa, raio, sangue, lua) e o leva um grau adiante, cobrando da mão que a segura.',
+  },
+  {
+    setor: 'fuhaku', ramo: 'Asas',
+    tema: 'O vento nas costas: chegar antes e não estar onde o golpe cai.',
+    progressao: 'O Passo do Vento vira largada, vento repartido e salto; o salto vira planar (Asa-Branca) e voo (Garça de Vendaval), e a esquiva aprende a marcar e depois a cortar quem errou. O Voto troca cura e preparo por ataque sem pausa.',
+  },
+  {
+    setor: 'fuhaku', ramo: 'Vendaval',
+    tema: 'Vestir o vento até não sobrar corpo: a transformação que cobra em Sanidade.',
+    progressao: 'Véu, Manto, Corpo do Vendaval: cada estágio é mais leve, drena mais lembrança e devolve o corpo mais mudo. Dentro da forma, o corte perde o dono e depois o próprio corpo vira lâminas.',
+  },
+  {
+    setor: 'fuhaku', ramo: 'Campo',
+    tema: 'O Dente-de-leão: o vento em volta de todos, a favor de uns e contra outros.',
+    progressao: 'O campo rotacional ganha um centro calmo que cura, aperta-se em sementes que cortam, recebe o Olho do Tufão vindo de cima e se abre no Domínio, o Céu de Sementes Brancas.',
   },
 ];

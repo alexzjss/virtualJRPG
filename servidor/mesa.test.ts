@@ -380,6 +380,32 @@ describe('grafo e mestre', () => {
     expect((await k.receber('fichas')).fichas.find((f) => f.id === 'mikhail')?.nos).toEqual(['fuhaku-corte']);
   });
 
+  it('mestre.liberar tranca/destranca uma linha e libera o aprendizado do nó trancado', async () => {
+    await subir();
+    const k = await jogador('kurashi');
+    const m = await mestre();
+    // nó trancado por requerLiberacao: recusado antes de liberar
+    k.enviar({ t: 'aprender', ficha: 'shinkai', no: 'no-trancado' });
+    expect((await k.receber('erro')).msg).toMatch(/liberação do mestre/);
+    // mestre libera o elemento indra → ficha.liberados propagado por 'fichas'
+    m.enviar({ t: 'mestre.liberar', ficha: 'shinkai', elemento: 'indra', liberar: true });
+    expect((await k.receber('fichas')).fichas.find((f) => f.id === 'shinkai')?.liberados).toEqual(['indra']);
+    await m.receber('fichas');
+    k.enviar({ t: 'aprender', ficha: 'shinkai', no: 'no-trancado' });
+    expect((await k.receber('fichas')).fichas.find((f) => f.id === 'shinkai')?.nos).toContain('no-trancado');
+    await m.receber('fichas');
+    // trancar de volta remove a liberação (o nó aprendido fica)
+    m.enviar({ t: 'mestre.liberar', ficha: 'shinkai', elemento: 'indra', liberar: false });
+    expect((await k.receber('fichas')).fichas.find((f) => f.id === 'shinkai')?.liberados).toEqual([]);
+    // validações: elemento inexistente, liberar sem ficha e jogador comum não usa mestre.*
+    m.enviar({ t: 'mestre.liberar', ficha: 'shinkai', elemento: 'zeus' as never, liberar: true });
+    expect((await m.receber('erro')).msg).toMatch(/vínculo/);
+    m.enviar({ t: 'mestre.liberar', ficha: 'ninguem', elemento: 'indra', liberar: true });
+    expect((await m.receber('erro')).msg).toMatch(/ficha inexistente/);
+    k.enviar({ t: 'mestre.liberar', ficha: 'shinkai', elemento: 'indra', liberar: true });
+    expect((await k.receber('erro')).msg).toMatch(/mestre/);
+  });
+
   it('mestre.xp, mestre.despertar e mestre.zona', async () => {
     await subir();
     const k = await jogador('kurashi');

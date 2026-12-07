@@ -1,5 +1,5 @@
 // Entrada de teclado + mouse (mapa de teclas documentado em contratos.ts).
-// Espaço dispara 'confirmar' E 'esquivar'; Esc dispara 'cancelar' E 'menu' — o contexto decide qual vale.
+// Esc dispara 'cancelar' E 'menu' — o contexto decide qual vale.
 import type { Acao, Entrada } from './contratos';
 
 const TECLAS: Record<string, Acao[]> = {
@@ -14,10 +14,12 @@ const TECLAS: Record<string, Acao[]> = {
   ShiftLeft: ['correr'],
   ShiftRight: ['correr'],
   KeyE: ['interagir'],
-  KeyF: ['aparar'],
+  KeyJ: ['aparar'],
+  KeyK: ['esquivar'],
+  KeyL: ['especial'],
   KeyG: ['grafo'],
   KeyV: ['estilo'],
-  Space: ['confirmar', 'esquivar'],
+  Space: ['confirmar'],
   Enter: ['confirmar'],
   Escape: ['cancelar', 'menu'],
 };

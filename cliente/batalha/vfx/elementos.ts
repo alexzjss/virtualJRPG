@@ -12,16 +12,16 @@ export interface EstiloElemento {
   glifo: string;
   /** forma do projétil e das partículas */
   forma: FormaParticula;
-  /** som do impacto (arquivos de /audio/fx) */
+  /** som do impacto: fx/el-<elemento> (skill audio-jogo) */
   som: string;
 }
 
-const def = (el: Elemento, glifo: string, forma: FormaParticula, som: string, cor2?: string): EstiloElemento => ({
+const def = (el: Elemento, glifo: string, forma: FormaParticula, _somAntigo: string, cor2?: string): EstiloElemento => ({
   cor: CORES_ELEMENTO[el],
   cor2: cor2 ?? corSombra(CORES_ELEMENTO[el]),
   glifo,
   forma,
-  som,
+  som: `fx/el-${el}`,
 });
 
 export const ESTILOS: Record<Elemento, EstiloElemento> = {

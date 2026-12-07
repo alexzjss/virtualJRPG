@@ -28,7 +28,8 @@ export type MsgCliente =
   | { t: 'mestre.assumir'; combatente: string; assumir: boolean } // toma/solta o controle de um inimigo
   | { t: 'mestre.zona'; zona: string }                          // id fixo ou 'gerar:masmorra:<semente>'
   | { t: 'mestre.xp'; ficha: string; v: number }
-  | { t: 'mestre.despertar'; ficha: string; vinculo: string };
+  | { t: 'mestre.despertar'; ficha: string; vinculo: string }
+  | { t: 'mestre.liberar'; ficha: string; elemento: string; liberar: boolean }; // libera/tranca as linhas de infusão de um Vínculo alheio
 
 // servidor → cliente
 export type MsgServidor =

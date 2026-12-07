@@ -1,5 +1,6 @@
-// Sobreposição 2D da batalha (DOM + canvas, só dentro de cliente/batalha): cut-in anime, barras de tinta e título da cutscene,
-// linhas de velocidade em tela, flash chapado, transição de entrada, rótulos e o brilho de telegrafo.
+// Sobreposição 2D da batalha (DOM + canvas, só dentro de cliente/batalha): título da forma em faixa vertical de papel,
+// corte nos olhos, quadro de impacto invertido, barras de tinta, linhas de velocidade, vinheta, flash chapado,
+// transição de entrada, rótulos, chamada de Choque e o brilho de telegrafo.
 // As animações são CSS (tempo real) e cada elemento se remove sozinho por setTimeout: nada fica preso se a aba perder o foco.
 import './batalha.css';
 
@@ -8,13 +9,20 @@ export interface Sobreposicao {
   flash(cor: string, ms?: number): void;
   /** linhas de velocidade radiais por `seg` segundos; foco em pixels de tela (padrão: centro) */
   linhas(cor: string, seg: number, foco?: { x: number; y: number }): void;
-  /** cut-in (~0,78 s): retrato ou silhueta na cor do personagem, kanji e nome */
-  cutin(d: { nome: string; cor: string; retrato?: string; kanji: string; inimigo: boolean }): void;
+  /** corte nos olhos (~0,8 s): faixa horizontal com o retrato (ou silhueta de olhos acesos) e riscos */
+  cutin(d: { cor: string; retrato?: string; inimigo: boolean }): void;
+  /** título da forma: faixa vertical de papel com o kanji, "Estilo de <Vínculo> · Nª Forma" e o nome da técnica */
+  tituloForma(d: { kanji: string; estilo?: string; nome: string; cor: string; inimigo: boolean; ms?: number }): void;
+  /** quadro de impacto: a tela inverte em preto e branco por ~2 quadros, com o traço do corte */
+  impacto(ms?: number, angulo?: number): void;
   barras(ligar: boolean): void;
+  /** kanji gigante da cutscene de ápice */
   titulo(nome: string, kanji: string, cor: string): void;
   dica(texto: string | null): void;
   rotulo(x: number, y: number, texto: string, cor?: string): void;
   brilho(x: number, y: number): void;
+  /** chamada grande no centro (CHOQUE — L, VOTO) */
+  chamada(texto: string, sub: string, cor: string, ms?: number): void;
   /** corte de tinta que estilhaça + nomes dos inimigos */
   entrada(nomes: string[]): void;
   cortina(ligar: boolean): void;
@@ -29,18 +37,25 @@ const el = (classe: string, texto?: string): HTMLDivElement => {
   return d;
 };
 
-/** busto em silhueta para quem não tem retrato */
-function silhueta(cor: string): SVGSVGElement {
+/** olhos em silhueta para quem não tem retrato */
+function olhosSilhueta(cor: string): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 200 260');
-  const caminho = document.createElementNS(ns, 'path');
-  caminho.setAttribute('d', 'M100 18c-30 0-48 22-46 54 1 20 9 36 22 46l-4 18C40 144 14 160 8 196l-6 64h196l-6-64c-6-36-32-52-64-60l-4-18c13-10 21-26 22-46 2-32-16-54-46-54z');
-  caminho.setAttribute('fill', '#10161c');
+  svg.setAttribute('viewBox', '0 0 400 120');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  const fundo = document.createElementNS(ns, 'path');
+  fundo.setAttribute('d', 'M0 0h400v120H0z');
+  fundo.setAttribute('fill', '#0b0d12');
+  const franja = document.createElementNS(ns, 'path');
+  franja.setAttribute('d', 'M0 0h400v30l-40 26-30-30-36 34-34-36-40 30-36-32-40 36-36-34-34 30-34-28L0 44z');
+  franja.setAttribute('fill', '#14171f');
+  const olhos = document.createElementNS(ns, 'path');
+  olhos.setAttribute('d', 'M92 70l70-10 14 18-66 12zM308 70l-70-10-14 18 66 12z');
+  olhos.setAttribute('fill', cor);
   const brilho = document.createElementNS(ns, 'path');
-  brilho.setAttribute('d', 'M70 84l22 8-20 8zM130 84l-22 8 20 8z');
-  brilho.setAttribute('fill', cor);
-  svg.append(caminho, brilho);
+  brilho.setAttribute('d', 'M120 70l22-3 2 6-20 3zM280 70l-22-3-2 6 20 3z');
+  brilho.setAttribute('fill', '#fff');
+  svg.append(fundo, olhos, brilho, franja);
   return svg;
 }
 
@@ -50,7 +65,7 @@ export function criarSobreposicao(canvasCena: HTMLCanvasElement): Sobreposicao {
   const tela = document.createElement('canvas');
   const g = tela.getContext('2d');
   const cortina = el('bt-cortina');
-  const fixos = [tela, cortina, el('bt-barra cima'), el('bt-barra baixo')];
+  const fixos = [el('bt-vinheta'), tela, cortina, el('bt-barra cima'), el('bt-barra baixo')];
   raiz.append(...fixos);
   const temporizadores = new Set<ReturnType<typeof setTimeout>>();
   let dicaEl: HTMLDivElement | null = null;
@@ -78,11 +93,11 @@ export function criarSobreposicao(canvasCena: HTMLCanvasElement): Sobreposicao {
     const fx = linhasFoco?.x ?? l / 2;
     const fy = linhasFoco?.y ?? a / 2;
     const raio = Math.hypot(l, a);
-    for (let i = 0; i < 46; i++) {
-      const ang = (i / 46) * Math.PI * 2 + Math.random() * 0.12;
-      const abre = 0.004 + Math.random() * 0.016;
-      const dentro = raio * (0.2 + Math.random() * 0.22);
-      g.fillStyle = i % 3 === 0 ? '#10161c' : linhasCor;
+    for (let i = 0; i < 54; i++) {
+      const ang = (i / 54) * Math.PI * 2 + Math.random() * 0.12;
+      const abre = 0.003 + Math.random() * 0.014;
+      const dentro = raio * (0.22 + Math.random() * 0.22);
+      g.fillStyle = i % 3 === 0 ? '#0b0d12' : linhasCor;
       g.beginPath();
       g.moveTo(fx + Math.cos(ang) * dentro, fy + Math.sin(ang) * dentro);
       g.lineTo(fx + Math.cos(ang - abre) * raio, fy + Math.sin(ang - abre) * raio);
@@ -114,23 +129,39 @@ export function criarSobreposicao(canvasCena: HTMLCanvasElement): Sobreposicao {
       acumulado = 1;
     },
     cutin(d) {
-      const c = el(`bt-cutin${d.inimigo ? ' inimigos' : ''}`);
+      const c = el(`bt-olhos${d.inimigo ? ' inimigos' : ''}`);
       c.style.setProperty('--cor', d.cor);
       const ret = el('retrato');
       if (d.retrato) {
         const img = new Image();
-        img.onerror = () => ret.replaceChildren(silhueta(d.cor)); // sem arte: silhueta na cor do personagem
+        img.onerror = () => ret.replaceChildren(olhosSilhueta(d.cor)); // sem arte: olhos acesos na cor do personagem
         img.src = d.retrato;
         ret.append(img);
-      } else ret.append(silhueta(d.cor));
-      c.append(ret, el('kanji', d.kanji), el('nome', d.nome));
-      raiz.classList.add('barras');
-      breve(c, 800);
-      const id = setTimeout(() => {
-        raiz.classList.remove('barras');
-        temporizadores.delete(id);
-      }, 700);
-      temporizadores.add(id);
+      } else ret.append(olhosSilhueta(d.cor));
+      c.append(ret, el('riscos'));
+      breve(c, 820);
+    },
+    tituloForma(d) {
+      const ms = d.ms ?? 1050;
+      const t = el(`bt-forma${d.inimigo ? ' inimigos' : ''}`);
+      t.style.setProperty('--cor', d.cor);
+      t.style.setProperty('--ms', `${ms}ms`);
+      const papel = el('papel');
+      papel.append(el(`k${d.kanji.length > 2 ? ' longo' : ''}`, d.kanji), el('selo'));
+      const txt = el('txt');
+      if (d.estilo) txt.append(el('e', d.estilo));
+      txt.append(el('n', d.nome));
+      t.append(papel, txt);
+      breve(t, ms);
+    },
+    impacto(ms = 80, angulo = -24) {
+      // gancho de captura: window.__btImpactoMs segura o quadro para a foto
+      const seg = (window as unknown as { __btImpactoMs?: number }).__btImpactoMs ?? ms;
+      const q = el('bt-impacto');
+      const r = el('risco');
+      r.style.rotate = `${angulo}deg`;
+      q.append(r);
+      breve(q, seg);
     },
     barras(ligar) {
       raiz.classList.toggle('barras', ligar);
@@ -167,6 +198,13 @@ export function criarSobreposicao(canvasCena: HTMLCanvasElement): Sobreposicao {
       b.style.left = `${x}px`;
       b.style.top = `${y}px`;
       breve(b, 430);
+    },
+    chamada(texto, sub, cor, ms = 900) {
+      const c = el('bt-chamada');
+      c.style.setProperty('--cor', cor);
+      c.style.setProperty('--ms', `${ms}ms`);
+      c.append(el('t', texto), el('s', sub));
+      breve(c, ms);
     },
     entrada(nomes) {
       // quatro cacos de tinta cobrem a tela, um risco branco corta e eles voam

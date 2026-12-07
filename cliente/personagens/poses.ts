@@ -86,9 +86,11 @@ const { sai, estalo, volta, entra, suave, linear } = curvas;
 // =====================================================================================================
 // HUMANOIDE (também colosso, espectro e VRM)
 // =====================================================================================================
+// postura de herói: peso numa perna, tronco em 3/4, peito aberto, braços soltos longe do corpo (linha de ação em curva)
 const PARADO = P({
-  bracoE: [0.05, 0, 0.13], anteE: [-0.18, 0, 0], bracoD: [0.05, 0, -0.13], anteD: [-0.18, 0, 0],
-  coxaE: [0, 0, 0.06], coxaD: [0, 0, -0.06],
+  quadril: [0, -0.24, 0.045], coluna: [0.02, 0.08, -0.035], peito: [-0.05, 0.1, -0.03], cabeca: [0.04, 0.08, 0.02],
+  bracoE: [0.1, 0, 0.2], anteE: [-0.32, 0, 0], bracoD: [0.0, 0, -0.24], anteD: [-0.4, 0, 0],
+  coxaE: [-0.07, 0, 0.14], pernaE: [0.12, 0, 0], coxaD: [0.07, 0, -0.1], pernaD: [0.05, 0, 0],
 });
 const GUARDA_P: Parcial = {
   quadril: [0, -0.4, 0], coluna: [0.1, 0, 0], peito: [0.08, 0.2, 0], cabeca: [-0.05, 0.25, 0],

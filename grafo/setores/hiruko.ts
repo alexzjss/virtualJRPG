@@ -1,9 +1,12 @@
 // Setor Hiruko — mutação do corpo e Doença como recurso de risco. Trancado a quem tem o Vínculo (Thomas).
-// Ramos: Mutação (Evolução Forçada, formas, Domínio) · Força (golpes que cobram Doença) · Agarrão (Suplex e a sanguessuga) ·
-// Peste (veneno e Doença passada adiante) · Instinto (esquiva e reações).
+// Ramos: Mutação (Evolução Forçada, formas, Domínio) · Muda (a transformação em três estágios, paga em Sanidade) ·
+// Força (golpes que cobram Doença) · Chute (o Chute Doentio e as linhas dele) · Agarrão (Suplex e a sanguessuga) ·
+// Peste (veneno e Doença passada adiante) · Instinto (esquiva, reações e Voto).
+// Tema e progressão de cada linha: RAMOS_HIRUKO, no fim. Estilo de Hiruko: dez Formas numeradas (`numero`).
+// Linhas trancadas (`requerLiberacao`): Força Doentia Titânica, de Brasa e Lunar; Chute Doentio Rubro, Trovejante e de Vendaval.
 // Doença: `acumular` em 'self' é o preço; em 'alvo'/'inimigos' é contágio, que `contra` e `detonar` 'doenca' cobram depois.
 // Tudo nasce das 5 técnicas atuais de Thomas (`atual: true`); nenhuma técnica atual depende de nó novo.
-import type { NoGrafo } from '../../shared/tipos';
+import type { NoGrafo, RamoInfo } from '../../shared/tipos';
 
 export const HIRUKO: NoGrafo[] = [
   // ───────────── Mutação ─────────────
@@ -31,6 +34,14 @@ export const HIRUKO: NoGrafo[] = [
     elemento: 'hiruko', attr: 'CON', alvo: 'self', ct: 60, custo: { hpPct: 8 },
     efeitos: [{ t: 'purificar', em: 'self' }, { t: 'ganhar', rec: 'aura', v: 6, em: 'self' }],
     anim: { familia: 'buff', camera: 'aproximacao' },
+  },
+  {
+    id: 'hiruko-evolucao-emprestada', nome: 'Evolução Emprestada', setor: 'hiruko', ramo: 'Mutação', tipo: 'cura',
+    desc: 'A mão no ferimento do aliado, e a mutação passa para ele: a carne dele fecha com tecido que não é dele. Quem empresta fica com a Doença da troca.',
+    grau: 2, xp: 30, rel: 'derivada', requer: ['hiruko-evolucao-forcada'],
+    elemento: 'hiruko', attr: 'CON', alvo: 'aliado', poder: 14, ct: 100, custo: { aura: 6 },
+    efeitos: [{ t: 'acumular', cond: 'doenca', n: 3, em: 'self' }],
+    anim: { familia: 'cura', camera: 'ombro' },
   },
   {
     id: 'hiruko-evolucao-acelerada', nome: 'Evolução Acelerada', setor: 'hiruko', ramo: 'Mutação', tipo: 'cura',
@@ -132,27 +143,70 @@ export const HIRUKO: NoGrafo[] = [
     },
     anim: { familia: 'dominio', camera: 'orbita', cutin: true, cutscene: true, kanji: '葦船' },
   },
+  // ───────────── Muda ─────────────
+  // Transformação em três estágios. Cada estágio substitui o anterior; cada pele largada leva Sanidade e devolve Doença.
+  {
+    id: 'hiruko-primeira-muda', nome: 'Primeira Muda', setor: 'hiruko', ramo: 'Muda', tipo: 'forma',
+    desc: 'A mutação acelerada não para na ferida: a pele velha racha nas costas e o corpo sai dela mais largo. Cada turno assim deixa para trás um pouco de quem a vestia; quando a forma acaba, a Doença já andou.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['hiruko-evolucao-acelerada'],
+    elemento: 'hiruko', attr: 'CON', alvo: 'self', ct: 100, custo: { aura: 8 },
+    forma: {
+      turnos: 3, estagio: 1, mods: { atk: 6, def: 4, agi: 4 }, dreno: { rec: 'san', v: 1 },
+      fim: [{ t: 'acumular', cond: 'doenca', n: 3, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'aproximacao', kanji: '脱皮' },
+  },
+  {
+    id: 'hiruko-segunda-muda', nome: 'Segunda Muda', setor: 'hiruko', ramo: 'Muda', tipo: 'forma',
+    desc: 'A segunda pele cai e o que aparece embaixo tem juntas a mais. O corpo é forte e estranho a si mesmo. Quando volta, traz um estágio de Doença e um turno de pavor do que foi.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['hiruko-primeira-muda'],
+    elemento: 'hiruko', attr: 'CON', alvo: 'self', ct: 100, custo: { aura: 12 },
+    forma: {
+      turnos: 3, estagio: 2, mods: { atk: 12, def: 6, agi: 8 }, dreno: { rec: 'san', v: 2 },
+      fim: [{ t: 'acumular', cond: 'doenca', n: 5, em: 'self' }, { t: 'cond', cond: 'medo', turnos: 1, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, kanji: '再脱' },
+  },
+  {
+    id: 'hiruko-ultima-muda', nome: 'Última Muda', setor: 'hiruko', ramo: 'Muda', tipo: 'forma',
+    desc: 'Não sobra pele de gente para trocar. O que fica de pé não lembra o próprio nome nem sente falta dele. Três turnos; depois, dois estágios de Doença, dois turnos de pavor, e um corpo que mal se levanta.',
+    grau: 5, xp: 120, rel: 'evolucao', requer: ['hiruko-segunda-muda'],
+    elemento: 'hiruko', attr: 'CON', alvo: 'self', ct: 100, custo: { aura: 18 },
+    forma: {
+      turnos: 3, estagio: 3, mods: { atk: 20, def: 8, agi: 12, hpMax: 15 }, dreno: { rec: 'san', v: 3 },
+      fim: [
+        { t: 'acumular', cond: 'doenca', n: 10, em: 'self' },
+        { t: 'cond', cond: 'medo', turnos: 2, em: 'self' },
+        { t: 'cond', cond: 'exausto', turnos: 1, em: 'self' },
+      ],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, cutscene: true, kanji: '蛻' },
+  },
+  {
+    id: 'hiruko-pele-largada', nome: 'Pele Largada', setor: 'hiruko', ramo: 'Muda', tipo: 'suporte',
+    desc: 'A pele recém-trocada é largada de propósito no caminho do golpe. Vai com ela o veneno, a queimadura e o que mais estivesse grudado; o golpe acerta uma casca vazia.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['hiruko-primeira-muda'], naForma: 'hiruko-primeira-muda',
+    elemento: 'hiruko', attr: 'CON', alvo: 'self', ct: 50, custo: { aura: 7 },
+    efeitos: [{ t: 'purificar', em: 'self' }, { t: 'cond', cond: 'evasao', turnos: 1, em: 'self' }],
+    anim: { familia: 'buff', camera: 'lateral' },
+  },
+  {
+    id: 'hiruko-membros-a-mais', nome: 'Membros a Mais', setor: 'hiruko', ramo: 'Muda', tipo: 'ataque',
+    desc: 'As juntas que a segunda muda trouxe servem para alguma coisa: dois golpes vindos de ângulos que um braço não alcança. Quem os recebe pode sentir medo antes da dor; quem os dá perde mais um pouco de si.',
+    grau: 4, xp: 70, rel: 'derivada', requer: ['hiruko-segunda-muda'], naForma: 'hiruko-segunda-muda',
+    elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 30, golpes: 2, ct: 90, custo: { aura: 12, san: 2 },
+    efeitos: [{ t: 'cond', cond: 'medo', turnos: 1, chance: 50 }],
+    anim: { familia: 'soco', camera: 'corte-seco', cutin: true, kanji: '異肢' },
+  },
 
   // ───────────── Força ─────────────
   {
     id: 'hiruko-forca-doentia', nome: 'Força Doentia', setor: 'hiruko', ramo: 'Força', tipo: 'ataque', atual: true,
     desc: 'Uma violência muito além do que o músculo foi feito para dar. Ele se desgasta a cada uso: a Doença avança um estágio.',
-    grau: 2, xp: 30, rel: 'derivada', requer: ['hiruko-evolucao-forcada'],
+    numero: 2, grau: 2, xp: 30, rel: 'derivada', requer: ['hiruko-evolucao-forcada'],
     elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 13, ct: 100, custo: { aura: 5 },
     efeitos: [{ t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
-    anim: { familia: 'soco', camera: 'aproximacao' },
-  },
-  {
-    id: 'hiruko-febre-de-combate', nome: 'Febre de Combate', setor: 'hiruko', ramo: 'Instinto', tipo: 'passiva',
-    desc: 'Com o corpo perto de cair, a febre sobe e os golpes pesam mais por três turnos. A Doença sobe junto.',
-    grau: 2, xp: 30, rel: 'derivada', requer: ['hiruko-forca-doentia'],
-    elemento: 'hiruko',
-    passiva: {
-      gatilho: {
-        em: 'hpBaixo',
-        efeitos: [{ t: 'cond', cond: 'atkUp', turnos: 3, em: 'self' }, { t: 'acumular', cond: 'doenca', n: 3, em: 'self' }],
-      },
-    },
+    anim: { familia: 'soco', camera: 'aproximacao', kanji: '病力' },
   },
   {
     id: 'hiruko-velha-conhecida', nome: 'Velha Conhecida', setor: 'hiruko', ramo: 'Força', tipo: 'passiva',
@@ -186,29 +240,9 @@ export const HIRUKO: NoGrafo[] = [
     anim: { familia: 'soco', camera: 'corte-seco', cutin: true, kanji: '末期' },
   },
   {
-    id: 'hiruko-chute-doentio', nome: 'Chute Doentio', setor: 'hiruko', ramo: 'Força', tipo: 'ataque', atual: true,
-    desc: 'Um chute agressivo, de uma vez só, carregado de uma energia estranha que fica no alvo como veneno. Cada uso avança um estágio da Doença.',
-    grau: 3, xp: 50, rel: 'evolucao', requer: ['hiruko-forca-doentia'],
-    elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 17, ct: 100, custo: { aura: 7 },
-    efeitos: [{ t: 'cond', cond: 'veneno', turnos: 2, chance: 60 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
-    anim: { familia: 'chute', camera: 'lateral' },
-  },
-  {
-    id: 'hiruko-chute-necrosante', nome: 'Chute Necrosante', setor: 'hiruko', ramo: 'Força', tipo: 'ataque',
-    desc: 'Onde o pé acerta, a carne escurece. Em corpo já envenenado o estrago é pior; a perna que chutou sai um estágio mais doente.',
-    grau: 4, xp: 70, rel: 'evolucao', requer: ['hiruko-chute-doentio'],
-    elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 28, ct: 100, custo: { aura: 13 },
-    efeitos: [
-      { t: 'contra', cond: 'veneno', mult: 1.5 },
-      { t: 'cond', cond: 'veneno', turnos: 3 },
-      { t: 'acumular', cond: 'doenca', n: 5, em: 'self' },
-    ],
-    anim: { familia: 'chute', camera: 'corte-seco', cutin: true, kanji: '腐' },
-  },
-  {
     id: 'hiruko-febre-terminal', nome: 'Febre Terminal', setor: 'hiruko', ramo: 'Força', tipo: 'ataque',
     desc: 'Toda a Doença do corpo é empurrada para um golpe só e sai junto com ele. Quanto mais perto do fim, mais forte; depois, o corpo fica limpo, vazio e sem conseguir levantar.',
-    grau: 5, xp: 125, rel: 'fusao', requer: ['hiruko-forca-terminal', 'hiruko-chute-necrosante'],
+    numero: 10, grau: 5, xp: 125, rel: 'fusao', requer: ['hiruko-forca-terminal', 'hiruko-chute-necrosante'],
     elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 50, ct: 100, limite: true,
     efeitos: [
       { t: 'furia', mult: 2 },
@@ -230,15 +264,177 @@ export const HIRUKO: NoGrafo[] = [
     ],
     anim: { familia: 'soco', camera: 'travelling' },
   },
+  {
+    id: 'hiruko-tripla-juramento-dos-tres', nome: 'Juramento dos Três', setor: 'hiruko', ramo: 'Força', tipo: 'ataque',
+    desc: 'Três mãos fechadas sobre a mesma promessa. A febre é a última a chegar: entra pelas feridas que o vento abriu nos corpos que o raio travou, e fica. O sangue do juramento é dos três.',
+    grau: 5, xp: 110, rel: 'tripla', requer: ['hiruko-forca-terminal'],
+    dupla: { parceiro: 'indra-tripla-juramento-dos-tres', parceiro2: 'fuhaku-tripla-juramento-dos-tres' },
+    elemento: 'hiruko', attr: 'FOR', alvo: 'inimigos', poder: 36, ct: 120, custo: { aura: 18, hpPct: 8 },
+    efeitos: [{ t: 'cond', cond: 'veneno', turnos: 2, chance: 50 }],
+    anim: { familia: 'area', camera: 'orbita', cutin: true, kanji: '三誓' },
+  },
+  // Linhas trancadas da Força Doentia.
+  {
+    id: 'hiruko-forca-doentia-titanica', nome: 'Força Doentia Titânica', setor: 'hiruko', ramo: 'Força', tipo: 'ataque',
+    desc: 'A mesma violência, com um peso de pedra que o músculo pediu emprestado. O golpe racha a postura do alvo; os ossos de quem bateu rangem, e a Doença avança um estágio.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'atlas', requerLiberacao: 'atlas', requer: ['hiruko-forca-doentia'],
+    elemento: 'atlas', attr: 'FOR', alvo: 'inimigo', poder: 21, ct: 100, custo: { aura: 9 },
+    efeitos: [{ t: 'quebra', v: 20 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'soco', camera: 'aproximacao' },
+  },
+  {
+    id: 'hiruko-forca-do-mundo-nas-costas', nome: 'Força do Mundo nas Costas', setor: 'hiruko', ramo: 'Força', tipo: 'ataque',
+    desc: 'A força titânica deixa de ser soco e vira queda: o corpo inteiro desce como quem larga o mundo que carregava. O alvo pode ir ao chão com a postura em pedaços. Mais um estágio de Doença.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['hiruko-forca-doentia-titanica'],
+    elemento: 'atlas', attr: 'FOR', alvo: 'inimigo', poder: 31, ct: 100, custo: { aura: 13 },
+    efeitos: [
+      { t: 'quebra', v: 30 },
+      { t: 'cond', cond: 'derrubado', turnos: 1, chance: 60 },
+      { t: 'acumular', cond: 'doenca', n: 5, em: 'self' },
+    ],
+    anim: { familia: 'soco', camera: 'aerea', cutin: true, kanji: '担' },
+  },
+  {
+    id: 'hiruko-forca-doentia-de-brasa', nome: 'Força Doentia de Brasa', setor: 'hiruko', ramo: 'Força', tipo: 'ataque',
+    desc: 'A mesma violência, agora com a febre acesa de verdade. O punho sai fumegando e queima onde encosta; a febre sobe junto, e a Doença avança um estágio.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'kagutsuchi', requerLiberacao: 'kagutsuchi', requer: ['hiruko-forca-doentia'],
+    elemento: 'kagutsuchi', attr: 'FOR', alvo: 'inimigo', poder: 21, ct: 100, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'queimadura', turnos: 2, chance: 70 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'soco', camera: 'aproximacao' },
+  },
+  {
+    id: 'hiruko-forca-da-febre-branca', nome: 'Força da Febre Branca', setor: 'hiruko', ramo: 'Força', tipo: 'ataque',
+    desc: 'A força de brasa queima mais quanto menos vida resta para alimentar o fogo. O punho fica branco e o alvo arde por três turnos. A conta é a de sempre: um estágio.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['hiruko-forca-doentia-de-brasa'],
+    elemento: 'kagutsuchi', attr: 'FOR', alvo: 'inimigo', poder: 31, ct: 100, custo: { aura: 13 },
+    efeitos: [
+      { t: 'furia', mult: 1.5 },
+      { t: 'cond', cond: 'queimadura', turnos: 3 },
+      { t: 'acumular', cond: 'doenca', n: 5, em: 'self' },
+    ],
+    anim: { familia: 'soco', camera: 'corte-seco', cutin: true, kanji: '白熱' },
+  },
+  {
+    id: 'hiruko-forca-doentia-lunar', nome: 'Força Doentia Lunar', setor: 'hiruko', ramo: 'Força', tipo: 'ataque',
+    desc: 'A mesma violência, dada por um corpo que não lembra por que bate. O golpe vem sem raiva e sem aviso, e quem o recebe pode sentir medo. Custa juízo, e a Doença avança um estágio.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'tsukuyomi', requerLiberacao: 'tsukuyomi', requer: ['hiruko-forca-doentia'],
+    elemento: 'tsukuyomi', attr: 'FOR', alvo: 'inimigo', poder: 21, ct: 100, custo: { aura: 8, san: 1 },
+    efeitos: [{ t: 'cond', cond: 'medo', turnos: 1, chance: 50 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'soco', camera: 'aproximacao' },
+  },
+  {
+    id: 'hiruko-forca-do-sonambulo', nome: 'Força do Sonâmbulo', setor: 'hiruko', ramo: 'Força', tipo: 'ataque',
+    desc: 'A força lunar é dada de olhos fechados: o corpo bate dormindo, e o medo que ele espalha é certo. Um pouco do juízo de quem o golpeia vai embora com o golpe. Acordar custa juízo e mais um estágio de Doença.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['hiruko-forca-doentia-lunar'],
+    elemento: 'tsukuyomi', attr: 'FOR', alvo: 'inimigo', poder: 31, ct: 100, custo: { aura: 12, san: 3 },
+    efeitos: [
+      { t: 'cond', cond: 'medo', turnos: 2 },
+      { t: 'drenar', rec: 'san', pct: 30 },
+      { t: 'acumular', cond: 'doenca', n: 5, em: 'self' },
+    ],
+    anim: { familia: 'soco', camera: 'corte-seco', cutin: true, kanji: '夢遊' },
+  },
+
+  // ───────────── Chute ─────────────
+  {
+    id: 'hiruko-chute-doentio', nome: 'Chute Doentio', setor: 'hiruko', ramo: 'Chute', tipo: 'ataque', atual: true,
+    desc: 'Um chute agressivo, de uma vez só, carregado de uma energia estranha que fica no alvo como veneno. Cada uso avança um estágio da Doença.',
+    numero: 5, grau: 3, xp: 50, rel: 'evolucao', requer: ['hiruko-forca-doentia'],
+    elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 17, ct: 100, custo: { aura: 7 },
+    efeitos: [{ t: 'cond', cond: 'veneno', turnos: 2, chance: 60 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'chute', camera: 'lateral', kanji: '病蹴' },
+  },
+  {
+    id: 'hiruko-chute-necrosante', nome: 'Chute Necrosante', setor: 'hiruko', ramo: 'Chute', tipo: 'ataque',
+    desc: 'Onde o pé acerta, a carne escurece. Em corpo já envenenado o estrago é pior; a perna que chutou sai um estágio mais doente.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['hiruko-chute-doentio'],
+    elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 28, ct: 100, custo: { aura: 13 },
+    efeitos: [
+      { t: 'contra', cond: 'veneno', mult: 1.5 },
+      { t: 'cond', cond: 'veneno', turnos: 3 },
+      { t: 'acumular', cond: 'doenca', n: 5, em: 'self' },
+    ],
+    anim: { familia: 'chute', camera: 'corte-seco', cutin: true, kanji: '腐' },
+  },
+
+  {
+    id: 'hiruko-rasteira-doentia', nome: 'Rasteira Doentia', setor: 'hiruko', ramo: 'Chute', tipo: 'ataque',
+    desc: 'O mesmo chute, baixo e em arco, passando pelas pernas de todos. A energia estranha se reparte, mais rala em cada um; a Doença cobra menos, mas cobra.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['hiruko-chute-doentio'],
+    elemento: 'hiruko', attr: 'FOR', alvo: 'inimigos', poder: 14, ct: 100, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'veneno', turnos: 2, chance: 50 }, { t: 'acumular', cond: 'doenca', n: 3, em: 'self' }],
+    anim: { familia: 'chute', camera: 'lateral' },
+  },
+  // Linhas trancadas do Chute Doentio.
+  {
+    id: 'hiruko-chute-doentio-rubro', nome: 'Chute Doentio Rubro', setor: 'hiruko', ramo: 'Chute', tipo: 'ataque',
+    desc: 'O mesmo chute, com o sangue doente empurrado até a canela. Onde acerta abre a pele, e a ferida não quer fechar. A Doença avança um estágio.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'shukketsu', requerLiberacao: 'shukketsu', requer: ['hiruko-chute-doentio'],
+    elemento: 'shukketsu', attr: 'FOR', alvo: 'inimigo', poder: 20, ct: 100, custo: { aura: 8, hpPct: 3 },
+    efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 3, chance: 70 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'chute', camera: 'lateral' },
+  },
+  {
+    id: 'hiruko-chute-hemorragico', nome: 'Chute Hemorrágico', setor: 'hiruko', ramo: 'Chute', tipo: 'ataque',
+    desc: 'O chute rubro procura a ferida que já está aberta e entra por ela. Em quem sangra, o estrago é pior; a perna sai um estágio mais doente.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['hiruko-chute-doentio-rubro'],
+    elemento: 'shukketsu', attr: 'FOR', alvo: 'inimigo', poder: 30, ct: 100, custo: { aura: 12, hpPct: 5 },
+    efeitos: [
+      { t: 'contra', cond: 'sangramento', mult: 1.5 },
+      { t: 'cond', cond: 'sangramento', turnos: 3 },
+      { t: 'acumular', cond: 'doenca', n: 5, em: 'self' },
+    ],
+    anim: { familia: 'chute', camera: 'corte-seco', cutin: true, kanji: '出血' },
+  },
+  {
+    id: 'hiruko-chute-doentio-trovejante', nome: 'Chute Doentio Trovejante', setor: 'hiruko', ramo: 'Chute', tipo: 'ataque',
+    desc: 'O mesmo chute, com um raio emprestado correndo no nervo da perna. O pé chega antes da ordem e pode travar o alvo; o nervo fica queimado e a Doença avança um estágio.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'indra', requerLiberacao: 'indra', requer: ['hiruko-chute-doentio'],
+    elemento: 'indra', attr: 'FOR', alvo: 'inimigo', poder: 20, ct: 100, custo: { aura: 8 },
+    efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 40 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'chute', camera: 'lateral' },
+  },
+  {
+    id: 'hiruko-chute-do-nervo-exposto', nome: 'Chute do Nervo Exposto', setor: 'hiruko', ramo: 'Chute', tipo: 'ataque',
+    desc: 'O chute trovejante dispara mais cedo do que o corpo aguenta. O alvo pode travar e a vez seguinte chega logo; a perna treme sozinha por um estágio inteiro de Doença.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['hiruko-chute-doentio-trovejante'],
+    elemento: 'indra', attr: 'FOR', alvo: 'inimigo', poder: 30, ct: 80, custo: { aura: 13 },
+    efeitos: [
+      { t: 'cond', cond: 'paralisia', turnos: 1, chance: 60 },
+      { t: 'acelerar', v: 20, em: 'self' },
+      { t: 'acumular', cond: 'doenca', n: 5, em: 'self' },
+    ],
+    anim: { familia: 'chute', camera: 'corte-seco', cutin: true, kanji: '痙' },
+  },
+  {
+    id: 'hiruko-chute-doentio-de-vendaval', nome: 'Chute Doentio de Vendaval', setor: 'hiruko', ramo: 'Chute', tipo: 'ataque',
+    desc: 'O mesmo chute, com um vento emprestado enrolado na perna. O alvo é arrancado do lugar e vai parar no fundo da fila. A Doença avança um estágio.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'fuhaku', requerLiberacao: 'fuhaku', requer: ['hiruko-chute-doentio'],
+    elemento: 'fuhaku', attr: 'FOR', alvo: 'inimigo', poder: 20, ct: 100, custo: { aura: 8 },
+    efeitos: [{ t: 'empurrar', v: 30 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'chute', camera: 'lateral' },
+  },
+  {
+    id: 'hiruko-chute-do-vento-podre', nome: 'Chute do Vento Podre', setor: 'hiruko', ramo: 'Chute', tipo: 'ataque',
+    desc: 'O chute de vendaval leva junto o cheiro do corpo doente. O alvo vai para o fundo da fila e chega lá envenenado. A perna paga o estágio de sempre.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['hiruko-chute-doentio-de-vendaval'],
+    elemento: 'fuhaku', attr: 'FOR', alvo: 'inimigo', poder: 30, ct: 100, custo: { aura: 13 },
+    efeitos: [
+      { t: 'empurrar', v: 40 },
+      { t: 'cond', cond: 'veneno', turnos: 3 },
+      { t: 'acumular', cond: 'doenca', n: 5, em: 'self' },
+    ],
+    anim: { familia: 'chute', camera: 'travelling', cutin: true, kanji: '腐風' },
+  },
 
   // ───────────── Agarrão ─────────────
   {
     id: 'hiruko-suplex', nome: 'Suplex', setor: 'hiruko', ramo: 'Agarrão', tipo: 'ataque', atual: true,
     desc: 'Agarrar e arremessar com a violência de quem já não sente a própria dor. O alvo pode ficar no chão; a Doença avança um estágio.',
-    grau: 1, xp: 15, rel: 'raiz', requer: [],
+    numero: 1, grau: 1, xp: 15, rel: 'raiz', requer: [],
     elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 8, ct: 100, custo: { aura: 3 },
     efeitos: [{ t: 'cond', cond: 'derrubado', turnos: 1, chance: 25 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
-    anim: { familia: 'agarrao', camera: 'lateral' },
+    anim: { familia: 'agarrao', camera: 'lateral', kanji: '投' },
   },
   {
     id: 'hiruko-contra-agarrao', nome: 'Contra-Agarrão', setor: 'hiruko', ramo: 'Agarrão', tipo: 'passiva',
@@ -246,6 +442,13 @@ export const HIRUKO: NoGrafo[] = [
     grau: 2, xp: 25, rel: 'derivada', requer: ['hiruko-suplex'],
     elemento: 'hiruko',
     passiva: { gatilho: { em: 'aparoPerfeito', efeitos: [{ t: 'cond', cond: 'derrubado', turnos: 1, chance: 50 }] } },
+  },
+  {
+    id: 'hiruko-queda-de-resposta', nome: 'Queda de Resposta', setor: 'hiruko', ramo: 'Agarrão', tipo: 'passiva',
+    desc: 'O braço segurado no aparo perfeito agora é puxado até o fim. O dono dele vai por cima do ombro e bate no chão, sem que ninguém tenha decidido arremessar.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['hiruko-contra-agarrao'],
+    elemento: 'hiruko',
+    passiva: { gatilho: { em: 'aparoPerfeito', efeitos: [{ t: 'golpe', poder: 14, elemento: 'hiruko' }] } },
   },
   {
     id: 'hiruko-suplex-quebra-espinha', nome: 'Suplex Quebra-Espinha', setor: 'hiruko', ramo: 'Agarrão', tipo: 'ataque',
@@ -256,21 +459,29 @@ export const HIRUKO: NoGrafo[] = [
     anim: { familia: 'agarrao', camera: 'lateral' },
   },
   {
+    id: 'hiruko-arremesso-de-corpo', nome: 'Arremesso de Corpo', setor: 'hiruko', ramo: 'Agarrão', tipo: 'ataque',
+    desc: 'O arremesso não termina no chão: termina nos outros. O corpo erguido é jogado contra a fileira e leva dois consigo. A Doença avança um estágio.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['hiruko-suplex-quebra-espinha'],
+    elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 19, ct: 100, custo: { aura: 9 },
+    efeitos: [{ t: 'ricochete', n: 2, mult: 0.5 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'agarrao', camera: 'travelling' },
+  },
+  {
     id: 'hiruko-bate-estaca', nome: 'Bate-Estaca', setor: 'hiruko', ramo: 'Agarrão', tipo: 'ataque',
     desc: 'O alvo sobe de cabeça para baixo e desce com o peso dos dois. Racha postura, guarda e chão, e custa mais um estágio de Doença.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['hiruko-suplex-quebra-espinha'],
+    numero: 6, grau: 3, xp: 45, rel: 'evolucao', requer: ['hiruko-suplex-quebra-espinha'],
     elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 23, ct: 100, custo: { aura: 10 },
     efeitos: [
       { t: 'cond', cond: 'derrubado', turnos: 1, chance: 60 },
       { t: 'quebra', v: 15 },
       { t: 'acumular', cond: 'doenca', n: 5, em: 'self' },
     ],
-    anim: { familia: 'agarrao', camera: 'aerea' },
+    anim: { familia: 'agarrao', camera: 'aerea', kanji: '杭' },
   },
   {
     id: 'hiruko-enterro-vivo', nome: 'Enterro Vivo', setor: 'hiruko', ramo: 'Agarrão', tipo: 'ataque',
     desc: 'O arremesso não para no chão: o alvo é enfiado nele até os ombros. O corpo que fez isso sente cada fibra que rasgou, e adoece mais um estágio.',
-    grau: 4, xp: 75, rel: 'evolucao', requer: ['hiruko-bate-estaca'],
+    numero: 8, grau: 4, xp: 75, rel: 'evolucao', requer: ['hiruko-bate-estaca'],
     elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 33, ct: 110, custo: { aura: 14 },
     efeitos: [
       { t: 'cond', cond: 'derrubado', turnos: 1 },
@@ -283,10 +494,10 @@ export const HIRUKO: NoGrafo[] = [
   {
     id: 'hiruko-abraco-de-sanguessuga', nome: 'Abraço de Sanguessuga', setor: 'hiruko', ramo: 'Agarrão', tipo: 'ataque',
     desc: 'Em vez de arremessar, segurar. A pele do antebraço abre em ventosas e bebe o que alcança, enquanto o alvo tenta se soltar.',
-    grau: 2, xp: 25, rel: 'derivada', requer: ['hiruko-suplex'],
+    numero: 4, grau: 2, xp: 25, rel: 'derivada', requer: ['hiruko-suplex'],
     elemento: 'hiruko', attr: 'FOR', alvo: 'inimigo', poder: 13, ct: 100, custo: { aura: 5 },
     efeitos: [{ t: 'drenar', rec: 'hp', pct: 50 }, { t: 'cond', cond: 'enraizado', turnos: 1, chance: 50 }],
-    anim: { familia: 'agarrao', camera: 'aproximacao' },
+    anim: { familia: 'agarrao', camera: 'aproximacao', kanji: '蛭' },
   },
   {
     id: 'hiruko-succao-profunda', nome: 'Sucção Profunda', setor: 'hiruko', ramo: 'Agarrão', tipo: 'ataque',
@@ -311,18 +522,35 @@ export const HIRUKO: NoGrafo[] = [
   },
 
   // ───────────── Peste ─────────────
+  // Escala do cuspe: Cuspe Viral → Escarro Negro → Bile de Hiruko (Choque); em área: Nuvem de Esporos.
   {
     id: 'hiruko-cuspe-viral', nome: 'Cuspe Viral', setor: 'hiruko', ramo: 'Peste', tipo: 'ataque',
     desc: 'O que a mutação não aproveitou sobe pela garganta e é cuspido no inimigo. Queima a pele dele e a boca de quem cuspiu.',
-    grau: 2, xp: 25, rel: 'derivada', requer: ['hiruko-evolucao-forcada'],
+    numero: 3, grau: 2, xp: 25, rel: 'derivada', requer: ['hiruko-evolucao-forcada'],
     elemento: 'hiruko', attr: 'CON', alvo: 'inimigo', poder: 13, ct: 70, custo: { aura: 5 },
     efeitos: [{ t: 'cond', cond: 'veneno', turnos: 2, chance: 70 }],
+    anim: { familia: 'projetil', camera: 'ombro', kanji: '唾' },
+  },
+  {
+    id: 'hiruko-escarro-negro', nome: 'Escarro Negro', setor: 'hiruko', ramo: 'Peste', tipo: 'ataque',
+    desc: 'O mesmo cuspe, puxado mais do fundo. Sai escuro, grosso, e o veneno dele dura três turnos. A garganta fica em carne viva.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['hiruko-cuspe-viral'],
+    elemento: 'hiruko', attr: 'CON', alvo: 'inimigo', poder: 21, ct: 75, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'veneno', turnos: 3, chance: 80 }],
     anim: { familia: 'projetil', camera: 'ombro' },
   },
   {
+    id: 'hiruko-bile-de-hiruko', nome: 'Bile de Hiruko', setor: 'hiruko', ramo: 'Peste', tipo: 'ataque',
+    desc: 'O escarro vira jorro: tudo o que o corpo rejeitou sai de uma vez, numa torrente que empurra o que encontra pela frente. Envenena por três turnos. Esvaziar-se assim adianta a Doença um estágio.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['hiruko-escarro-negro'],
+    elemento: 'hiruko', attr: 'CON', alvo: 'inimigo', poder: 31, ct: 100, choque: true, custo: { aura: 13 },
+    efeitos: [{ t: 'cond', cond: 'veneno', turnos: 3 }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'onda', camera: 'ombro', cutin: true, kanji: '胆' },
+  },
+  {
     id: 'hiruko-nuvem-de-esporos', nome: 'Nuvem de Esporos', setor: 'hiruko', ramo: 'Peste', tipo: 'ataque',
-    desc: 'A pele das costas racha e solta uma nuvem fina sobre todos os inimigos. Fabricar aquilo adoece o próprio corpo.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['hiruko-cuspe-viral'],
+    desc: 'O que o escarro levava agora sai pela pele das costas, que racha e solta uma nuvem fina sobre todos os inimigos. Fabricar aquilo adoece o próprio corpo.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['hiruko-escarro-negro'],
     elemento: 'hiruko', attr: 'CON', alvo: 'inimigos', poder: 14, ct: 100, custo: { aura: 10 },
     efeitos: [{ t: 'cond', cond: 'veneno', turnos: 3, chance: 70 }, { t: 'acumular', cond: 'doenca', n: 3, em: 'self' }],
     anim: { familia: 'area', camera: 'aerea' },
@@ -337,10 +565,18 @@ export const HIRUKO: NoGrafo[] = [
   {
     id: 'hiruko-contagio', nome: 'Contágio', setor: 'hiruko', ramo: 'Peste', tipo: 'ataque',
     desc: 'Um golpe de mão aberta, com a palma ferida de propósito. A Doença passa para o alvo: um estágio inteiro, e a fraqueza que vem com ele.',
-    grau: 3, xp: 40, rel: 'derivada', requer: ['hiruko-cuspe-viral'],
+    numero: 7, grau: 3, xp: 40, rel: 'derivada', requer: ['hiruko-cuspe-viral'],
     elemento: 'hiruko', attr: 'CON', alvo: 'inimigo', poder: 19, ct: 100, custo: { aura: 8 },
     efeitos: [{ t: 'acumular', cond: 'doenca', n: 5, em: 'alvo' }, { t: 'cond', cond: 'fraco', turnos: 2 }],
-    anim: { familia: 'soco', camera: 'ombro' },
+    anim: { familia: 'soco', camera: 'ombro', kanji: '染' },
+  },
+  {
+    id: 'hiruko-quarentena', nome: 'Quarentena', setor: 'hiruko', ramo: 'Peste', tipo: 'suporte',
+    desc: 'A mão aberta do Contágio, ao contrário: encosta no aliado e puxa para si o que o está matando. Ele fica limpo. A Doença de quem puxou avança um estágio.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['hiruko-contagio'],
+    elemento: 'hiruko', attr: 'CON', alvo: 'aliado', ct: 70, custo: { aura: 6 },
+    efeitos: [{ t: 'purificar' }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
+    anim: { familia: 'cura', camera: 'ombro' },
   },
   {
     id: 'hiruko-surto', nome: 'Surto', setor: 'hiruko', ramo: 'Peste', tipo: 'ataque',
@@ -381,6 +617,13 @@ export const HIRUKO: NoGrafo[] = [
     anim: { familia: 'buff', camera: 'lateral' },
   },
   {
+    id: 'hiruko-corpo-que-lembra', nome: 'Corpo Que Lembra', setor: 'hiruko', ramo: 'Instinto', tipo: 'passiva',
+    desc: 'O salto envenenado deixa o corpo armado. O impulso que sobra da Esquiva Doentia vai inteiro para o próximo golpe.',
+    grau: 3, xp: 35, rel: 'maestria', requer: ['hiruko-esquiva-doentia'],
+    elemento: 'hiruko',
+    passiva: { amplia: { no: 'hiruko-esquiva-doentia', efeitos: [{ t: 'cond', cond: 'atkUp', turnos: 1, em: 'self' }] } },
+  },
+  {
     id: 'hiruko-reflexo-infectado', nome: 'Reflexo Infectado', setor: 'hiruko', ramo: 'Instinto', tipo: 'passiva',
     desc: 'O corpo que desvia por um fio deixa suor no caminho. Quem atravessa aquilo leva veneno para casa.',
     grau: 3, xp: 40, rel: 'derivada', requer: ['hiruko-esquiva-doentia'],
@@ -388,11 +631,77 @@ export const HIRUKO: NoGrafo[] = [
     passiva: { gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'cond', cond: 'veneno', turnos: 2 }] } },
   },
   {
+    id: 'hiruko-mordida-de-passagem', nome: 'Mordida de Passagem', setor: 'hiruko', ramo: 'Instinto', tipo: 'passiva',
+    desc: 'O corpo que desvia por um fio não deixa mais só suor. Na passagem, a boca que tem dentes demais arranca um pedaço de quem errou; ninguém mandou.',
+    grau: 4, xp: 65, rel: 'evolucao', requer: ['hiruko-reflexo-infectado'],
+    elemento: 'hiruko',
+    passiva: { gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'golpe', poder: 14, elemento: 'hiruko' }] } },
+  },
+  {
     id: 'hiruko-bote-doentio', nome: 'Bote Doentio', setor: 'hiruko', ramo: 'Instinto', tipo: 'ataque',
     desc: 'O mesmo salto envenenado, agora para a frente. O corpo chega no alvo antes do próprio grito, e já pronto para o próximo; a Doença cobra o estágio dela.',
-    grau: 4, xp: 65, rel: 'derivada', requer: ['hiruko-esquiva-doentia'],
+    numero: 9, grau: 4, xp: 65, rel: 'derivada', requer: ['hiruko-esquiva-doentia'],
     elemento: 'hiruko', attr: 'AGI', alvo: 'inimigo', poder: 28, ct: 55, custo: { aura: 12 },
     efeitos: [{ t: 'acelerar', v: 20, em: 'self' }, { t: 'acumular', cond: 'doenca', n: 5, em: 'self' }],
     anim: { familia: 'investida', camera: 'travelling', cutin: true, kanji: '跳' },
+  },
+  {
+    id: 'hiruko-febre-de-combate', nome: 'Febre de Combate', setor: 'hiruko', ramo: 'Instinto', tipo: 'passiva',
+    desc: 'Com o corpo perto de cair, a febre sobe e os golpes pesam mais por três turnos. A Doença sobe junto.',
+    grau: 2, xp: 30, rel: 'derivada', requer: ['hiruko-forca-doentia'],
+    elemento: 'hiruko',
+    passiva: {
+      gatilho: {
+        em: 'hpBaixo',
+        efeitos: [{ t: 'cond', cond: 'atkUp', turnos: 3, em: 'self' }, { t: 'acumular', cond: 'doenca', n: 3, em: 'self' }],
+      },
+    },
+  },
+
+  {
+    id: 'hiruko-voto-do-rejeitado', nome: 'Voto do Rejeitado', setor: 'hiruko', ramo: 'Instinto', tipo: 'voto',
+    desc: 'Quem foi largado para morrer não deve nada à saúde. Jurado isto, a força da febre só vem com o corpo abaixo da metade da vida, e então vem inteira.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['hiruko-febre-de-combate'],
+    elemento: 'hiruko', alvo: 'self', ct: 30,
+    voto: { mods: { atk: 12, crit: 8 }, restricao: { t: 'hpAbaixo', pct: 50 } },
+    anim: { familia: 'buff', camera: 'aproximacao', kanji: '誓' },
+  },
+];
+
+export const RAMOS_HIRUKO: RamoInfo[] = [
+  {
+    setor: 'hiruko', ramo: 'Mutação',
+    tema: 'A Evolução Forçada: o corpo que se refaz no meio da luta.',
+    progressao: 'A cura apressa, desenfreia e chega ao Segundo Coração; emprestada, fecha a carne de um aliado. O corpo refeito toma forma de presa, de couraça, de Quimera e de Filho Rejeitado, pagas em HP, até o Domínio Ashibune.',
+  },
+  {
+    setor: 'hiruko', ramo: 'Muda',
+    tema: 'Trocar de pele até não sobrar a de gente: a transformação que cobra em Sanidade.',
+    progressao: 'Primeira, Segunda, Última Muda: cada estágio é mais forte, drena mais juízo e devolve mais Doença e pavor. Dentro da forma, a pele largada vira esquiva e as juntas a mais viram golpe.',
+  },
+  {
+    setor: 'hiruko', ramo: 'Força',
+    tema: 'A Força Doentia: bater além do que o músculo aguenta, um estágio de Doença por golpe.',
+    progressao: 'A força vira febril e terminal, crescendo com a vida que falta, e fecha na Febre Terminal e no Juramento dos Três. Ao lado correm a Força Titânica, que racha a postura, a de Brasa, que queima, e a Lunar, que bate sem lembrar por quê.',
+  },
+  {
+    setor: 'hiruko', ramo: 'Chute',
+    tema: 'O Chute Doentio: a energia estranha que fica no alvo.',
+    progressao: 'O chute envenena, depois necrosa o que já estava envenenado; baixo e em arco, alcança todos. As linhas Rubra, Trovejante e de Vendaval trocam o veneno por sangue aberto, nervo travado e empurrão.',
+  },
+  {
+    setor: 'hiruko', ramo: 'Agarrão',
+    tema: 'Agarrar: arremessar o corpo do outro ou beber dele.',
+    progressao: 'O Suplex quebra a espinha, crava como estaca e enterra; o arremesso aprende a acertar a fileira e a responder ao aparo. Segurar em vez de soltar abre a linha da sanguessuga, do Abraço à Sucção Profunda.',
+  },
+  {
+    setor: 'hiruko', ramo: 'Peste',
+    tema: 'O que o corpo rejeita, posto para fora: veneno e Doença passados adiante.',
+    progressao: 'O Cuspe Viral engrossa em Escarro Negro e jorra como Bile de Hiruko; pela pele vira Nuvem de Esporos. Pela mão aberta, a Doença é plantada (Contágio), colhida (Surto) ou tomada de um aliado (Quarentena).',
+  },
+  {
+    setor: 'hiruko', ramo: 'Instinto',
+    tema: 'O corpo doente reage antes da cabeça.',
+    progressao: 'A Esquiva Doentia deixa veneno e depois dentes no caminho de quem errou, e vira bote para a frente. Perto de cair, a febre sobe; o Voto do Rejeitado jura lutar só nesse limite.',
   },
 ];

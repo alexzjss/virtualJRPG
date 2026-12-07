@@ -72,7 +72,7 @@ describe('d100 rolar-baixo', () => {
   it('chance = 70 + (atributo − AGI)/2; d100 ≤ chance acerta', () => {
     const { rol, ev } = rolar(70);
     expect(rol).toMatchObject({ d100: 70, chance: 70, res: 'acerto', golpe: 0 });
-    expect(danos(ev)).toEqual([15]); // 20 × (0,5 + 50/100) − CON/10
+    expect(danos(ev)).toEqual([11]); // 20 × (0,5 + 50/100) × 0,8 (falha) − CON/10
   });
   it('acima da chance erra', () => {
     const { rol, ev } = rolar(71);
@@ -83,7 +83,7 @@ describe('d100 rolar-baixo', () => {
   it('d100 ≤ chance/10 + SOR/10 é crítico (×1,5)', () => {
     const { rol, ev } = rolar(12);
     expect(rol.res).toBe('critico');
-    expect(evs(ev, 'dano')[0]).toMatchObject({ v: 25, critico: true }); // 20 × 1,5 − 5
+    expect(evs(ev, 'dano')[0]).toMatchObject({ v: 19, critico: true }); // 20 × 0,8 × 1,5 − 5
     expect(rolar(13).rol.res).toBe('acerto');
   });
   it('96–100 é desastre: erra e perde 20 de espera', () => {
@@ -113,13 +113,13 @@ describe('dano', () => {
     expect(motor.telegrafar(e, { ator: e.daVez!, tipo: 'defender' }).golpes).toEqual([]);
     vez(e, 'h');
     expect(motor.telegrafar(e, atacar('h', 'x-1')).anim.familia).toBe('corte');
-    expect(danos(agir(e, atacar('h', 'x-1')))).toEqual([5]); // (2 + 8) × 1 − 5
+    expect(danos(agir(e, atacar('h', 'x-1')))).toEqual([3]); // (2 + 8) × 0,8 − 5
   });
   it('multi-golpe divide o poder e rola cada golpe', () => {
     const { e } = batalha([heroi()], [def('x')]);
     const ev = agir(e, usar('h', DUPLO, 'x-1'));
     expect(evs(ev, 'rolagem').map((r) => r.golpe)).toEqual([0, 1]);
-    expect(danos(ev)).toEqual([8, 8]); // 10 − 2,5 = 7,5 por golpe
+    expect(danos(ev)).toEqual([6, 6]); // 10 × 0,8 − 2,5 = 5,5 por golpe
   });
   it('dano mínimo é 1', () => {
     const duro = def('x', { attrs: { ...def('x').attrs, CON: 100 } });
@@ -130,9 +130,9 @@ describe('dano', () => {
   });
   it('fraqueza ×1,5 e resistência ×0,5', () => {
     const a = batalha([heroi()], [def('x', { fraquezas: ['indra'] })]);
-    expect(evs(agir(a.e, usar('h', GOLPE, 'x-1')), 'dano')[0]).toMatchObject({ v: 23, fraqueza: true });
+    expect(evs(agir(a.e, usar('h', GOLPE, 'x-1')), 'dano')[0]).toMatchObject({ v: 17, fraqueza: true });
     const b = batalha([heroi()], [def('x', { resistencias: ['indra'] })]);
-    expect(evs(agir(b.e, usar('h', GOLPE, 'x-1')), 'dano')[0]).toMatchObject({ v: 8, resistido: true });
+    expect(evs(agir(b.e, usar('h', GOLPE, 'x-1')), 'dano')[0]).toMatchObject({ v: 6, resistido: true });
   });
 });
 
@@ -141,16 +141,16 @@ describe('timing de ataque', () => {
     const { e } = batalha([heroi()], [def('x')]);
     return agir(e, usar('h', GOLPE, 'x-1'), [{ seq: 1, combatente: 'h', ataque: [q] }]);
   };
-  it('perfeito ×1,25, bom ×1,1, falha ×1', () => {
+  it('perfeito ×1,25, bom ×1,0, falha ×0,8', () => {
     expect(danos(com('perfeito'))).toEqual([20]);
-    expect(danos(com('bom'))).toEqual([17]);
-    expect(danos(com('falha'))).toEqual([15]);
+    expect(danos(com('bom'))).toEqual([15]);
+    expect(danos(com('falha'))).toEqual([11]);
     expect(evs(com('perfeito'), 'dano')[0].timing).toBe('perfeito');
   });
-  it('IA usa sempre ×1', () => {
+  it('IA usa sempre ×0,8 (sem timing = falha)', () => {
     const { e } = batalha([heroi()], [def('x', { nos: [GOLPE] })]);
     const ev = agir(e, usar('x-1', GOLPE, 'h'), [{ seq: 1, combatente: 'x-1', ataque: ['perfeito'] }]);
-    expect(danos(ev)).toEqual([15]);
+    expect(danos(ev)).toEqual([11]);
   });
   it('mesmo Rng, mesmo resultado', () => {
     const rodar = () => {

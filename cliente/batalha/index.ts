@@ -1,27 +1,23 @@
 // Cena de batalha 3D: arena por tema, formação, diretor de câmera, coreografia por família, VFX por elemento,
-// cut-in anime, cutscene de ápice e comandos de timing (ataque, aparo, esquiva).
-// Convenções: .devin/skills/coreografia-combate e .devin/skills/cel-anime-3d.
-// Peças: arena.ts · camera.ts · coreografia.ts · vfx/ · sobreposicao.ts · util.ts (relógio de cena).
+// direção de cena Demon Slayer (respiração → título da forma → avanço → impacto → zanshin), cutscene de ápice, QTE estilo Storm
+// (ui.qte / ui.martelar), Choque de feixes, Votos, falas e estágios de transformação.
+// Convenções: .devin/skills/{arte-anime,animacao-kimetsu,coreografia-combate,qte-storm,cel-anime-3d,audio-jogo}.
+// Peças: arena.ts · camera.ts · coreografia.ts · qte.ts · vfx/ · sobreposicao.ts · util.ts (relógio de cena).
 import * as THREE from 'three';
 import type { CenaBatalha, Contexto } from '../nucleo/contratos';
-import type { Combatente, Condicao, EstadoBatalha, EventoBatalha, FamiliaAnim, Lado, Qualidade, RespostaTiming, Telegrafo, TipoDefesa } from '../../shared/tipos';
+import type { Combatente, Condicao, Elemento, EstadoBatalha, EventoBatalha, FamiliaAnim, Lado, NoGrafo, Qualidade, RespostaTiming, Telegrafo, TipoDefesa } from '../../shared/tipos';
 import { criarArena } from './arena';
 import { criarDiretorCamera } from './camera';
 import { FAMILIAS, FAMILIAS_GRUPO, executarBatida, tocar, voltarParaCasa, type Ator, type Palco } from './coreografia';
 import { criarSobreposicao } from './sobreposicao';
 import { comTeto, criarRelogio, paraTela } from './util';
-import { criarPecas, descartarMateriaisFx, estiloDe } from './vfx';
+import { JANELA, planejarAtaque, planejarDefesa, respostaAtaque, respostaDefesa } from './qte';
+import { criarPecas, descartarMateriaisFx, estiloDe, type FeixeVivo } from './vfx';
 
 export { TEMAS_ARENA } from './arena';
 export { LISTA_FAMILIAS, FAMILIAS } from './coreografia';
 export { ESTILOS as ESTILOS_ELEMENTO } from './vfx';
 
-// janelas de timing (skill coreografia-combate), em segundos
-const JANELA = {
-  ataque: { perfeito: 0.07, bom: 0.16 },
-  aparar: { perfeito: 0.08, bom: 0.17 },
-  esquivar: { perfeito: 0.13, bom: 0.26 },
-};
 const TELEGRAFO_ANTES = 0.5;
 const TETO_SEGURA_MS = 1500;
 // tempo até o impacto de cada batida depois da primeira: irregular, não metrônomo
@@ -30,7 +26,17 @@ const RITMO = {
   ataque: [0.48, 0.38, 0.62, 0.42, 0.54],
   defesa: [0.66, 0.54, 0.8, 0.58, 0.7],
 };
-const PRIMEIRA = { livre: 0.55, ataque: 0.66, defesa: 0.82 };
+const PRIMEIRA = { livre: 0.55, ataque: 0.72, defesa: 0.82 };
+
+const ORDINAIS = ['Primeira', 'Segunda', 'Terceira', 'Quarta', 'Quinta', 'Sexta', 'Sétima', 'Oitava', 'Nona', 'Décima', 'Décima Primeira', 'Décima Segunda'];
+const NOME_SETOR: Record<string, string> = {
+  indra: 'Indra', fuhaku: 'Fuhaku', hiruko: 'Hiruko', kagutsuchi: 'Kagutsuchi', susanoo: 'Susanoo', atlas: 'Atlas', amaterasu: 'Amaterasu',
+  tsukuyomi: 'Tsukuyomi', shukketsu: 'Shukketsu', marcial: 'Marcial', aura: 'Aura', oculto: 'Oculto',
+};
+const ROMANOS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
+/** "Estilo de Indra · Terceira Forma" para nós com `numero` */
+const estiloForma = (no?: NoGrafo): string | undefined =>
+  no?.numero ? `Estilo de ${NOME_SETOR[no.setor] ?? no.setor} · ${ORDINAIS[no.numero - 1] ?? `${no.numero}ª`} Forma` : undefined;
 
 const COR_COND: Partial<Record<Condicao, string>> = {
   queimadura: '#ff5a2a', sangramento: '#d1123f', veneno: '#8fd400',
@@ -45,21 +51,6 @@ const NOME_COND: Partial<Record<Condicao, string>> = {
 const corCond = (c: Condicao): string => COR_COND[c] ?? '#b48cff';
 const nomeCond = (c: Condicao): string => NOME_COND[c] ?? c.toUpperCase();
 
-interface Janela {
-  tipo: 'ataque' | 'defesa';
-  T: number;
-  abre: number;
-  /** índices em tel.golpes */
-  golpes: number[];
-  usada: boolean;
-  q: Qualidade;
-  def: TipoDefesa;
-  defensores: Ator[];
-  alvo: Ator;
-  /** falsos quando a defesa não vale para nenhum golpe da janela (bandeiras do telégrafo) */
-  aparavel?: boolean;
-  esquivavel?: boolean;
-}
 interface Batida {
   indices: number[];
   alvos: Ator[];
@@ -90,6 +81,14 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
     }
   };
   const palco: Palco = { relogio, pecas, som };
+  /** gancho de depuração/captura: a página pode ouvir os marcos da encenação em window.__btMarco */
+  const marco = (nome: string) => {
+    try {
+      (window as unknown as { __btMarco?: (n: string) => void }).__btMarco?.(nome);
+    } catch {
+      /* gancho opcional */
+    }
+  };
   const tela = (p: THREE.Vector3) => paraTela(p, cam.camera, canvas);
   const telaDe = (a: Ator, ancora: 'cabeca' | 'peito' = 'peito') => tela(a.rig.ancora(ancora, new THREE.Vector3()));
   const depois = (ms: number, fn: () => void) => {
@@ -126,13 +125,6 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
   const numero = (x: number, y: number, texto: string, tipo: Parameters<Contexto['ui']['numero']>[0]['tipo']) => {
     try {
       ctx.ui.numero({ x, y, texto, tipo });
-    } catch (e) {
-      console.error(e);
-    }
-  };
-  const anel = (d: Parameters<Contexto['ui']['anelTiming']>[0]) => {
-    try {
-      ctx.ui.anelTiming(d);
     } catch (e) {
       console.error(e);
     }
@@ -328,6 +320,14 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
   };
 
   // ---------- estados persistentes: forma, limite, quebrado, domínio ----------
+  const tecnicaDe = (no?: string): NoGrafo | undefined => {
+    if (!no) return undefined;
+    try {
+      return ctx.motor.tecnica(no) ?? ctx.grafo?.porId?.[no];
+    } catch {
+      return undefined;
+    }
+  };
   const corDoNo = (no: string, reserva: string): string => {
     try {
       const el = ctx.motor.tecnica(no)?.elemento ?? ctx.grafo?.porId?.[no]?.elemento;
@@ -342,7 +342,11 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
     a.auraForma?.remover();
     a.auraForma = undefined;
     a.noForma = no;
-    if (no) a.auraForma = pecas.aura(() => a.rig.raiz.position, corDoNo(no, a.cor), { raio: a.raio * 1.9, alt: a.rig.altura * 1.3 });
+    const est = no ? tecnicaDe(no)?.forma?.estagio ?? 1 : 0;
+    a.estagio = est;
+    a.corForma = no ? corDoNo(no, a.cor) : undefined;
+    // cada estágio sobe a aura e carrega as marcas (tinta) no corpo
+    if (no) a.auraForma = pecas.aura(() => a.rig.raiz.position, corDoNo(no, a.cor), { raio: a.raio * (1.6 + 0.35 * est), alt: a.rig.altura * (1.0 + 0.3 * est) });
   };
   const definirLimite = (a: Ator, pronto: boolean) => {
     if (pronto === !!a.auraLimite) return;
@@ -350,7 +354,8 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
     a.auraLimite = pronto ? pecas.aura(() => a.rig.raiz.position, '#ffd23a', { raio: a.raio * 1.45, alt: a.rig.altura * 0.75, cor2: '#ff8a1a' }) : undefined;
   };
   const tintaDe = (a: Ator): Ator['tintaBase'] =>
-    a.quebrado ? { cor: '#5a78c8', forca: 0.55 } : a.conds.includes('aflicao') ? { cor: '#9b2fd6', forca: 0.45 } : null;
+    a.quebrado ? { cor: '#5a78c8', forca: 0.55 } : a.conds.includes('aflicao') ? { cor: '#9b2fd6', forca: 0.45 }
+      : a.estagio && a.corForma ? { cor: a.corForma, forca: Math.min(0.5, 0.1 + 0.12 * a.estagio) } : null;
   const definirQuebrado = (a: Ator, q: boolean) => {
     if (a.quebrado === q) return;
     a.quebrado = q;
@@ -419,9 +424,10 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
       tetoSegura = null;
     }
     relogio.escala = 1;
-    janelas = [];
-    anel(null);
+    defesaViva = null;
+    fecharChoque();
     arena.escurecer(0);
+    arena.chapar(null);
     sobre.barras(false);
     sobre.dica(null);
     const era = acao;
@@ -435,91 +441,112 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
   };
   /** depois dos golpes: câmera lenta leve até `resultado()` chegar, com teto de 1,5 s */
   const iniciarSegura = () => {
-    relogio.escala = 0.35;
+    relogio.escala = Math.min(relogio.escala, 0.35);
     tetoSegura = depois(TETO_SEGURA_MS, () => {
       tetoSegura = null;
       void finalizarAcao();
     });
   };
 
-  // ---------- timing ----------
-  let janelas: Janela[] = [];
-  const aoApertar = (tecla: 'confirmar' | 'aparar' | 'esquivar', tempoMs: number) => {
-    if (!janelas.length) return;
-    const tp = relogio.cenaEm(tempoMs);
-    const tipo = tecla === 'confirmar' ? 'ataque' : 'defesa';
-    const lim = JANELA[tecla === 'confirmar' ? 'ataque' : tecla];
-    const j = janelas.find((x) => x.tipo === tipo && !x.usada && tp >= x.abre && tp <= x.T + lim.bom);
-    if (!j) return;
-    // defesa vetada pelo telégrafo: o golpe não aceita esse tipo (mental → sem aparo; certeiro/enraizado → sem esquiva)
-    if (tecla === 'aparar' && j.aparavel === false) {
-      const p = telaDe(j.defensores[0] ?? j.alvo, 'cabeca');
-      sobre.rotulo(p.x, p.y - 20, 'SEM APARO', '#aab4c0');
-      return;
+  // ---------- QTE (skill qte-storm): a UI mostra os botões e mede; a cena dá o retorno em 3D ----------
+  const uiQte = (d: Parameters<Contexto['ui']['qte']>[0]): Promise<Qualidade[]> => {
+    try {
+      if (typeof ctx.ui.qte === 'function') return ctx.ui.qte(d);
+    } catch (e) {
+      console.error(e);
     }
-    if (tecla === 'esquivar' && j.esquivavel === false) {
-      const p = telaDe(j.defensores[0] ?? j.alvo, 'cabeca');
-      sobre.rotulo(p.x, p.y - 20, 'SEM ESQUIVA', '#aab4c0');
-      return;
+    return Promise.resolve(d.passos.map(() => 'falha' as Qualidade));
+  };
+  const uiMartelar = (d: Parameters<Contexto['ui']['martelar']>[0]): Promise<number> => {
+    try {
+      if (typeof ctx.ui.martelar === 'function') return ctx.ui.martelar(d);
+    } catch (e) {
+      console.error(e);
     }
-    j.usada = true;
-    const d = Math.abs(tp - j.T);
-    j.q = d <= lim.perfeito ? 'perfeito' : d <= lim.bom ? 'bom' : 'falha';
-    const cedo = tp < j.T;
-    if (tipo === 'ataque') {
-      const p = telaDe(j.alvo);
-      if (j.q === 'falha') sobre.rotulo(p.x, p.y - 30, cedo ? 'CEDO' : 'TARDE', '#aab4c0');
-      else {
-        numero(p.x, p.y - 40, j.q === 'perfeito' ? 'PERFEITO' : 'BOM', 'timing');
-        som(j.q === 'perfeito' ? 'fx/chime' : 'fx/tick', 0.7);
-        if (j.q === 'perfeito') pecas.anel(j.alvo.rig.ancora('peito', new THREE.Vector3()), '#ffd23a', { raio: 1.3, vertical: true, dur: 0.25 });
-      }
-      return;
-    }
-    j.def = tecla === 'aparar' ? 'aparar' : 'esquivar';
-    for (const a of j.defensores) {
-      const p = telaDe(a, 'cabeca');
-      const peito = a.rig.ancora('peito', new THREE.Vector3());
-      tocar(a.rig, j.def === 'aparar' ? 'aparar' : 'esquivar', 1.3);
-      if (j.q === 'falha') {
-        sobre.rotulo(p.x, p.y - 20, cedo ? 'CEDO' : 'TARDE', '#aab4c0');
-        continue;
-      }
-      numero(p.x, p.y - 30, j.q === 'perfeito' ? 'PERFEITO' : 'BOM', 'timing');
-      const fr = frenteDe(a);
-      const dir = new THREE.Vector3(fr.x - a.casa.x, 0, fr.z - a.casa.z).normalize();
-      if (j.def === 'aparar') {
-        // faísca de aparo à frente do defensor
-        const ponto = peito.clone().addScaledVector(dir, 0.55 * a.escala);
-        pecas.explosao(ponto, '#ffffff', { tam: j.q === 'perfeito' ? 1.1 : 0.7, dentes: 6, prof: 0.75, cor2: '#ffd23a', dur: 0.2 });
-        pecas.particulas(ponto, '#ffd23a', { n: j.q === 'perfeito' ? 7 : 4, forma: 'raioReto', vel: 6, velY: 2, tam: 0.5, dur: 0.25, apontar: true });
-        som('fx/aparar', j.q === 'perfeito' ? 1 : 0.6);
-        if (j.q === 'perfeito') {
-          cam.tremer(0.18);
-          sobre.flash('#ffffff', 90);
-        }
-      } else {
-        // rastro de esquiva: passo lateral com fitas rentes ao chão
-        const lado = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(a.casa.z >= 0 ? 1 : -1);
-        const ini = a.rig.raiz.position.clone();
-        const fora = a.casa.clone().addScaledVector(lado, 1.0).addScaledVector(dir, -0.35);
-        const rig = a.rig;
-        void relogio.animar(0.42, (k) => {
-          const vai = k < 0.3 ? 1 - Math.pow(1 - k / 0.3, 3) : k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35;
-          rig.raiz.position.lerpVectors(k < 0.3 ? ini : a.casa, fora, vai);
-        });
-        const yaw = Math.atan2(lado.x, lado.z);
-        pecas.rastro(new THREE.Vector3(a.casa.x, 0.25, a.casa.z), '#ffffff', { tam: 1.2 * a.escala, rotY: yaw, larg: 0.3, dur: 0.3 });
-        pecas.rastro(new THREE.Vector3(a.casa.x, 0.9 * a.escala, a.casa.z), a.cor, { tam: 1.0 * a.escala, rotY: yaw, larg: 0.5, dur: 0.34 });
-        som('fx/movimento-2', 0.8);
-      }
+    return Promise.resolve(0);
+  };
+  const cancelarQte = () => {
+    try {
+      ctx.ui.cancelarQTE?.();
+    } catch (e) {
+      console.error(e);
     }
   };
-  cancelarEntrada.push(
-    ctx.entrada.aoPressionar('confirmar', (t) => aoApertar('confirmar', t)),
-    ctx.entrada.aoPressionar('aparar', (t) => aoApertar('aparar', t)),
-    ctx.entrada.aoPressionar('esquivar', (t) => aoApertar('esquivar', t)),
-  );
+
+  /** retorno imediato da defesa no corpo do defensor: faísca de aparo ou passo de esquiva */
+  const feedbackDefesa = (a: Ator, tipo: 'aparar' | 'esquivar', q: Qualidade) => {
+    const peito = a.rig.ancora('peito', new THREE.Vector3());
+    tocar(a.rig, tipo, 1.3);
+    const fr = frenteDe(a);
+    const dir = new THREE.Vector3(fr.x - a.casa.x, 0, fr.z - a.casa.z).normalize();
+    if (tipo === 'aparar') {
+      const ponto = peito.clone().addScaledVector(dir, 0.55 * a.escala);
+      pecas.explosao(ponto, '#ffffff', { tam: q === 'perfeito' ? 1.2 : 0.75, dentes: 6, prof: 0.75, cor2: '#c8a45a', dur: 0.2 });
+      pecas.respingos(ponto, '#f0d48a', { n: q === 'perfeito' ? 7 : 4, vel: 5, tam: 0.1, dur: 0.3 });
+      som(q === 'perfeito' ? 'fx/aparo-perfeito' : 'fx/aparo', q === 'perfeito' ? 1 : 0.7);
+      if (q === 'perfeito') {
+        cam.tremer(0.18);
+        sobre.flash('#ffffff', 90);
+      }
+    } else {
+      // rastro de esquiva: passo lateral com fitas rentes ao chão
+      const lado = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(a.casa.z >= 0 ? 1 : -1);
+      const ini = a.rig.raiz.position.clone();
+      const fora = a.casa.clone().addScaledVector(lado, 1.0).addScaledVector(dir, -0.35);
+      const rig = a.rig;
+      void relogio.animar(0.42, (k) => {
+        const vai = k < 0.3 ? 1 - Math.pow(1 - k / 0.3, 3) : k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35;
+        rig.raiz.position.lerpVectors(k < 0.3 ? ini : a.casa, fora, vai);
+      });
+      const yaw = Math.atan2(lado.x, lado.z);
+      pecas.rastro(new THREE.Vector3(a.casa.x, 0.25, a.casa.z), '#ffffff', { tam: 1.2 * a.escala, rotY: yaw, larg: 0.3, dur: 0.3 });
+      pecas.rastro(new THREE.Vector3(a.casa.x, 0.9 * a.escala, a.casa.z), a.cor, { tam: 1.0 * a.escala, rotY: yaw, larg: 0.5, dur: 0.34 });
+      som('fx/esquiva', 0.8);
+    }
+  };
+  /** passos de defesa em aberto (instante real de cada um): J/K lidos no keydown só para o retorno em cena; quem pontua é a UI */
+  let defesaViva: { tipo: 'aparar' | 'esquivar'; emReal: number; defensores: Ator[]; usado: boolean }[] | null = null;
+  const aoTeclaDefesa = (ev: KeyboardEvent) => {
+    if (ev.repeat || !defesaViva) return;
+    const tipo = ev.code === 'KeyJ' ? 'aparar' : ev.code === 'KeyK' ? 'esquivar' : null;
+    if (!tipo) return;
+    const agora = performance.now();
+    const p = defesaViva.find((x) => !x.usado && Math.abs(agora - x.emReal) <= JANELA[x.tipo].bom);
+    if (!p || p.tipo !== tipo) return;
+    p.usado = true;
+    const q: Qualidade = Math.abs(agora - p.emReal) <= JANELA[tipo].perfeito ? 'perfeito' : 'bom';
+    for (const a of p.defensores) if (a.vivo) feedbackDefesa(a, tipo, q);
+  };
+  window.addEventListener('keydown', aoTeclaDefesa, true);
+  cancelarEntrada.push(() => window.removeEventListener('keydown', aoTeclaDefesa, true));
+
+  // ---------- Choque: dois feixes pintados se empurrando ----------
+  interface ChoqueVivo { fA: FeixeVivo; fB: FeixeVivo | null; k: number; ator: Ator; alvo: Ator; elA: Elemento; elB: Elemento }
+  let choqueVivo: ChoqueVivo | null = null;
+  const pontoChoque = (c: ChoqueVivo, alvo = new THREE.Vector3()) =>
+    alvo.lerpVectors(c.ator.rig.ancora('mao', new THREE.Vector3()), c.alvo.rig.ancora('peito', new THREE.Vector3()), c.k);
+  const abrirChoque = (ator: Ator, alvo: Ator, elA: Elemento, elB: Elemento, doisLados: boolean, larg = 1.1): ChoqueVivo => {
+    const c: ChoqueVivo = { fA: { remover() {} }, fB: null, k: doisLados ? 0.5 : 0.05, ator, alvo, elA, elB };
+    const vA = new THREE.Vector3();
+    const vB = new THREE.Vector3();
+    const vM = new THREE.Vector3();
+    c.fA = pecas.feixeVivo(() => ator.rig.ancora('mao', vA), () => pontoChoque(c, vM), elA, { larg });
+    if (doisLados) c.fB = pecas.feixeVivo(() => alvo.rig.ancora('peito', vB), () => pontoChoque(c, vM), elB, { larg });
+    return c;
+  };
+  const fecharChoque = () => {
+    choqueVivo?.fA.remover();
+    choqueVivo?.fB?.remover();
+    choqueVivo = null;
+  };
+  /** anéis de choque em traço e respingos no ponto de contato */
+  const faiscarChoque = (c: ChoqueVivo, forte = false) => {
+    const p = pontoChoque(c);
+    pecas.anel(p, '#ffffff', { raio: forte ? 2.6 : 1.5, vertical: true, dur: 0.3, espessura: 0.25 });
+    pecas.respingos(p, estiloDe(c.elA).cor, { n: 4, vel: 4, tam: 0.14 });
+    if (c.fB) pecas.respingos(p, estiloDe(c.elB).cor, { n: 4, vel: 4, tam: 0.14 });
+    cam.tremer(forte ? 0.4 : 0.14);
+  };
 
   /** agrupa os golpes do telegrafo em batidas (golpes simultâneos) */
   const montarBatidas = (tel: Telegrafo, fam: FamiliaAnim): Batida[] => {
@@ -567,7 +594,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
   };
 
   // ---------- cutscene de ápice ----------
-  const cutscene = async (tel: Telegrafo, ator: Ator, alvo: Ator) => {
+  const cutscene = async (tel: Telegrafo, ator: Ator, alvo: Ator, estiloTxt?: string) => {
     const estilo = estiloDe(tel.elemento);
     const kanji = tel.anim.kanji ?? estilo.glifo;
     let pulou = false;
@@ -583,38 +610,46 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
     const aura = pecas.aura(pes, estilo.cor, { raio: ator.raio * 1.8, alt: ator.rig.altura * 1.2, cor2: estilo.cor2 });
     let auraGrande: ReturnType<typeof pecas.aura> | null = null;
     try {
-      // plano 1: rosto em contra-plongée, o fundo escurece, a aura acende
+      // plano 1: respiração — rosto em contra-plongée, o fundo escurece, traços do elemento sobem do chão
       cam.rosto(ator.corpo, alvo === ator ? frenteDe(ator) : alvo.casa, { baixo: true, dist: 1.7 });
       tocar(ator.rig, 'conjurar', 0.6);
-      som('fx/tensao', 0.8);
+      pecas.tracos(pes(), estilo.cor, { n: 9, raio: ator.raio * 2.2, alt: ator.rig.altura * 1.4, dur: 0.9 });
+      sobre.cutin({ cor: ator.cor, retrato: ator.retrato, inimigo: ator.lado === 'inimigos' });
+      som('fx/cutin', 0.9);
       await esperarOu(1.0, parar);
-      // plano 2: órbita aberta, círculo no chão, lascas subindo, aura crescendo
+      // plano 2: órbita aberta, círculo no chão, aura crescendo
       if (!pulou) {
         cam.tecnica('orbita', ator.corpo, alvo === ator ? { p: frenteDe(ator), altura: 1.7, raio: 0.4 } : alvo.corpo, 1.5);
         pecas.circulo(pes(), estilo.cor, { raio: 2.6 * ator.escala, dur: 3.6, glifo: kanji.slice(0, 1) });
-        pecas.particulas(new THREE.Vector3(pes().x, 0.1, pes().z), estilo.cor2, { n: 9, forma: 'lasca', raio: 1.8, velY: 1.6, grav: -1.2, tam: 0.3, giro: 3, dur: 1.6 });
+        pecas.respingos(new THREE.Vector3(pes().x, 0.1, pes().z), estilo.cor2, { n: 9, vel: 2.2, tam: 0.16, grav: 2, dur: 1.2 });
         auraGrande = pecas.aura(pes, estilo.cor, { raio: ator.raio * 3.2, alt: ator.rig.altura * 2.3, cor2: estilo.cor2 });
-        som('fx/carga', 0.9);
+        som('fx/forma', 0.9);
         cam.tremer(0.12);
         await esperarOu(1.3, parar);
       }
-      // plano 3: o alvo visto de trás, com o ator ao fundo e linhas de velocidade
+      // plano 3: o alvo visto de trás, com o ator ao fundo; o cenário vira cor chapada com riscos
       if (!pulou && alvo !== ator) {
         const d = new THREE.Vector3(alvo.casa.x - ator.casa.x, 0, alvo.casa.z - ator.casa.z).normalize();
         const base = alvo.casa.clone().addScaledVector(d, 2.6 * Math.max(1, alvo.escala)).add(new THREE.Vector3(0, alvo.rig.altura * 0.9, 1.1));
         const olhar = ator.casa.clone().setY(ator.rig.altura * 0.6);
         cam.plano((t) => ({ pos: base.clone().addScaledVector(d, -t * 0.5), olhar, fov: 34, roll: -0.09 }), { corte: true });
+        auraGrande?.remover();
+        auraGrande = null;
+        arena.chapar(estilo.cor);
         sobre.linhas(estilo.cor, 0.85);
-        som('fx/whoosh', 0.7);
+        som('fx/passo', 0.7);
         await esperarOu(0.85, parar);
       }
-      // plano 4: título da técnica, flash chapado e pilar
+      // plano 4: título da forma em papel, pilar e tremor
       if (!pulou) {
+        arena.chapar(estilo.cor);
         cam.tecnica('aproximacao', ator.corpo, alvo === ator ? { p: frenteDe(ator), altura: 1.7, raio: 0.4 } : alvo.corpo, 1.2);
-        sobre.titulo(tel.nome, kanji, estilo.cor);
-        sobre.flash(estilo.cor, 200);
-        pecas.pilar(new THREE.Vector3(pes().x, 0, pes().z), estilo.cor, { raio: 1.3 * ator.escala, alt: 9, dur: 1.2 });
-        som('fx/gong', 1);
+        sobre.tituloForma({ kanji, estilo: estiloTxt, nome: tel.nome, cor: estilo.cor, inimigo: ator.lado === 'inimigos', ms: 1350 });
+        auraGrande?.remover();
+        auraGrande = null;
+        pecas.tracos(pes(), estilo.cor, { n: 12, raio: ator.raio * 3, alt: ator.rig.altura * 2.2, dur: 1.2 });
+        som('fx/titulo-forma', 1);
+        marco('apice');
         cam.tremer(0.35);
         tocar(ator.rig, 'erguer', 1);
         await esperarOu(1.35, parar);
@@ -625,9 +660,145 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
       auraGrande?.remover();
       sobre.barras(false);
       sobre.dica(null);
+      arena.chapar(null);
       arena.escurecer(0.45); // o fundo segue meio escuro até a ação terminar
       if (pulou) sobre.flash('#ffffff', 100);
     }
+  };
+
+  /** final secreto (5 estrelas): plano extra — rosto sobre fundo chapado, depois o golpe floresce de novo, maior */
+  const finalSecreto = async (tel: Telegrafo, ator: Ator, alvos: Ator[]) => {
+    const estilo = estiloDe(tel.elemento);
+    relogio.escala = 1;
+    arena.chapar(estilo.cor);
+    cam.rosto(ator.corpo, alvos[0]?.casa ?? frenteDe(ator), { baixo: true, dist: 1.5 });
+    sobre.titulo('FINAL SECRETO', tel.anim?.kanji ?? estilo.glifo, estilo.cor);
+    som('fx/qte-estrela', 0.9);
+    await relogio.esperar(0.55, true);
+    if (descartada) return;
+    if (alvos[0] && alvos[0] !== ator) cam.impacto(alvos[0].corpo, ator.corpo, 1);
+    for (const a of alvos) {
+      if (a === ator) continue;
+      const peito = a.rig.ancora('peito', new THREE.Vector3());
+      pecas.flor(peito, tel.elemento, { tam: 3.6 * a.escala, dur: 0.8 });
+      pecas.explosao(peito, '#ffffff', { tam: 2.2 * a.escala, dentes: 12, cor2: estilo.cor, dur: 0.25 });
+      piscar(a, '#ffffff', 90);
+    }
+    sobre.impacto(90, 18);
+    relogio.hitstop(140);
+    cam.tremer(0.6);
+    som('fx/critico', 1);
+    await relogio.esperar(0.6, true);
+    arena.chapar(null);
+  };
+
+  /** técnica com `tel.choque`: disparo → (chamada ao alvo) → feixes se empurrando enquanto os participantes martelam L */
+  const encenarChoque = async (tel: Telegrafo, ator: Ator, alvo: Ator, meus: string[], fam: FamiliaAnim): Promise<RespostaTiming[]> => {
+    const ch = tel.choque;
+    if (!ch) return [];
+    const estilo = estiloDe(tel.elemento);
+    const atacoEu = meus.includes(ator.id);
+    const meuAlvo = !atacoEu && meus.includes(alvo.id) && alvo.lado !== ator.lado;
+    const pe = new THREE.Vector3(ator.casa.x, 0.02, ator.casa.z);
+    cam.tecnica('lateral', ator.corpo, alvo.corpo, 3, true);
+    tocar(ator.rig, 'conjurar');
+    pecas.tracos(pe, estilo.cor, { n: 8, raio: ator.raio * 2, alt: ator.rig.altura * 1.3, dur: 0.8 });
+    pecas.anel(ator.rig.ancora('mao', new THREE.Vector3()), estilo.cor, { raio: 0.9 * ator.escala, vertical: true, dur: 0.7, espessura: 0.4 });
+    // o ator crava o disparo (1 botão); o alvo humano decide se entra no Choque (L em 900 ms)
+    const promAtq = atacoEu ? uiQte({ modo: 'ataque', passos: [{ tecla: 'j', emMs: 850 }], ancora: () => telaDe(alvo) }) : null;
+    let noAlvo: string | undefined;
+    if (meuAlvo && ch.opcoes.length) {
+      sobre.chamada('CHOQUE — L', tecnicaDe(ch.opcoes[0])?.nome ?? 'responder com técnica', estilo.cor, 900);
+      som('fx/qte-aviso', 0.8);
+      let apertou = false;
+      const soltar = ctx.entrada.aoPressionar('especial', () => (apertou = true));
+      const tecla = (ev: KeyboardEvent) => {
+        if (ev.code === 'KeyL') apertou = true;
+      };
+      window.addEventListener('keydown', tecla, true);
+      await esperarOu(0.9, () => apertou);
+      soltar();
+      window.removeEventListener('keydown', tecla, true);
+      if (apertou) noAlvo = ch.opcoes[0];
+    } else await relogio.esperar(0.85, true);
+    if (noAlvo === undefined && meuAlvo && ch.forcado) noAlvo = '';
+    if (descartada) return [];
+    const qAtaque: Qualidade = promAtq ? (await comTeto(promAtq, 700))?.[0] ?? 'falha' : 'falha';
+    const doisLados = !!ch.certo || !!noAlvo || (!!ch.forcado && ch.opcoes.length > 0 && !meuAlvo);
+    const elB: Elemento = tecnicaDe(noAlvo || ch.opcoes[0])?.elemento ?? 'aura';
+
+    // disparo: os feixes saem e a câmera orbita devagar o ponto de encontro
+    const c = abrirChoque(ator, alvo, tel.elemento, elB, doisLados, 1.1 * (1 + 0.15 * (ator.estagio ?? 0)));
+    choqueVivo = c;
+    tocar(ator.rig, FAMILIAS[fam].golpe);
+    if (doisLados) tocar(alvo.rig, 'conjurar');
+    som(`fx/el-${tel.elemento}`, 0.8);
+    som('fx/choque', doisLados ? 1 : 0.5);
+    marco('choque');
+    sobre.flash(estilo.cor, 120);
+    if (doisLados) sobre.chamada('CHOQUE', `${ator.nome} × ${alvo.nome}`, estilo.cor, 800);
+    arena.escurecer(0.6);
+    const meio = new THREE.Vector3().addVectors(ator.casa, alvo.casa).multiplyScalar(0.5);
+    const dist = ator.casa.distanceTo(alvo.casa);
+    const ang0 = Math.atan2(alvo.casa.x - ator.casa.x, alvo.casa.z - ator.casa.z) + Math.PI / 2;
+    cam.plano((t) => {
+      const ang = ang0 + 0.5 - t * 0.2;
+      return { pos: new THREE.Vector3(meio.x + Math.sin(ang) * (dist * 0.55 + 3.4), 1.0 + t * 0.1, meio.z + Math.abs(Math.cos(ang)) * (dist * 0.55 + 3.4)), olhar: new THREE.Vector3(meio.x, 1.15, meio.z), fov: 38, roll: 0.06 };
+    }, { corte: true });
+    const durMs = 2600;
+    const participa = atacoEu || (meuAlvo && doisLados) || (meuAlvo && ch.forcado);
+    relogio.escala = 0.35; // câmera lenta durante o martelar
+    const promForca = participa
+      ? uiMartelar({ tecla: 'l', duracaoMs: durMs, rotulo: 'MARTELE!', lados: { eu: atacoEu ? ator.nome : alvo.nome, rival: atacoEu ? alvo.nome : ator.nome } })
+      : (void uiMartelar({ tecla: 'l', duracaoMs: durMs, lados: { eu: ator.nome, rival: alvo.nome }, assistir: true }), null);
+    let passo = -1;
+    await relogio.animar(durMs / 1000, (k) => {
+      const p = Math.floor((k * durMs * 12) / 1000);
+      if (p === passo) return;
+      passo = p;
+      // dois lados: o ponto de contato oscila; um lado só: o feixe avança e pressiona o alvo
+      c.k = doisLados ? 0.5 + 0.09 * Math.sin(p * 0.9) + 0.05 * Math.sin(p * 2.3) : Math.min(0.86, 0.05 + k * 2.2) + 0.02 * Math.sin(p * 2);
+      if (p % 3 === 0) faiscarChoque(c);
+    }, true);
+    if (descartada) return [];
+    const forca = promForca ? (await comTeto(promForca, 700)) ?? 0 : undefined;
+    relogio.escala = 1;
+    const respostas: RespostaTiming[] = [];
+    if (atacoEu) respostas.push({ seq: tel.seq, combatente: ator.id, ataque: tel.golpes.map(() => qAtaque), forca });
+    if (!doisLados) {
+      // sem Choque: o feixe chega; o alvo humano ainda pode defender (botão indicado)
+      const pedida = meuAlvo ? tel.golpes.find((g) => g.alvo === alvo.id)?.defesa : undefined;
+      let promDef: Promise<Qualidade[]> | null = null;
+      if (pedida) {
+        const j = JANELA[pedida];
+        promDef = uiQte({ modo: 'defesa', passos: [{ tecla: pedida === 'aparar' ? 'j' : 'k', emMs: 700 }], ancora: () => telaDe(alvo, 'cabeca'), perfeitoMs: j.perfeito, bomMs: j.bom });
+        defesaViva = [{ tipo: pedida, emReal: performance.now() + 700, defensores: [alvo], usado: false }];
+      }
+      const k0 = c.k;
+      await relogio.animar(pedida ? 0.7 : 0.2, (k) => (c.k = k0 + (1 - k0) * k * k), true);
+      const peito = alvo.rig.ancora('peito', new THREE.Vector3());
+      pecas.flor(peito, tel.elemento, { tam: 2.6 * alvo.escala, dur: 0.6 });
+      pecas.explosao(peito, '#ffffff', { tam: 1.5 * alvo.escala, dentes: 10, cor2: estilo.cor, dur: 0.22 });
+      sobre.impacto(80, -20);
+      relogio.hitstop(120);
+      cam.tremer(0.45);
+      som('fx/impacto-forte', 0.9);
+      piscar(alvo, '#ffffff', 80);
+      fecharChoque();
+      const qDef = promDef ? (await comTeto(promDef, 500))?.[0] ?? 'falha' : 'falha';
+      defesaViva = null;
+      if (meuAlvo) {
+        respostas.push({
+          seq: tel.seq, combatente: alvo.id, forca: ch.forcado ? forca : undefined, choque: noAlvo,
+          defesa: tel.golpes.filter((g) => g.alvo === alvo.id).map(() => (pedida && qDef !== 'falha' ? { tipo: pedida, q: qDef } : { tipo: 'nenhuma' as TipoDefesa, q: 'falha' as Qualidade })),
+        });
+      }
+    } else if (meuAlvo) {
+      // os feixes ficam travados no meio até o resultado dizer quem venceu
+      respostas.push({ seq: tel.seq, combatente: alvo.id, forca, choque: noAlvo ?? '', defesa: tel.golpes.filter((g) => g.alvo === alvo.id).map(() => ({ tipo: 'nenhuma' as TipoDefesa, q: 'falha' as Qualidade })) });
+    }
+    iniciarSegura();
+    return respostas;
   };
 
   const encenarInterno = async (tel: Telegrafo, meus: string[]): Promise<RespostaTiming[]> => {
@@ -637,6 +808,8 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
     const def = FAMILIAS[fam];
     const estilo = estiloDe(tel.elemento);
     const batidas = montarBatidas(tel, fam);
+    // técnica sem golpes no telégrafo (forma, suporte em si): uma batida no próprio ator
+    if (!batidas.length && tel.comando.tipo === 'tecnica') batidas.push({ indices: [], alvos: [ator] });
     const atacoEu = meus.includes(ator.id);
     const defensores: Ator[] = [];
     if (!atacoEu) {
@@ -646,27 +819,58 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
       }
     }
     const alvoPrincipal = batidas.find((b) => b.alvos.length)?.alvos[0] ?? ator;
+    const no = tecnicaDe(tel.comando.no);
+    const grau = tel.grau ?? no?.grau ?? 1;
+    const apice = !!(tel.apice || tel.anim?.cutscene);
+    const inimigo = ator.lado === 'inimigos';
+    const estiloTxt = estiloForma(no);
+    // direção completa (respiração → título → avanço → impacto → zanshin) para Formas numeradas, cut-in e grau 3+
+    const completa = !apice && batidas.length > 0 && (!!no?.numero || !!tel.anim?.cutin || grau >= 3);
+    const forcaRastro = 1 + 0.15 * (ator.estagio ?? 0);
+    const paraOnde = alvoPrincipal === ator ? frenteDe(ator) : alvoPrincipal.casa;
     acao = { ator };
     marcador.visible = false;
-    janelas = [];
 
-    // 1. anúncio: faixa + corte para o ator
-    try {
-      ctx.ui.faixa(tel.nome, tel.elemento);
-    } catch (e) {
-      console.error(e);
+    if (apice) {
+      // ápice: cutscene própria, pulável (respiração, órbita, fundo chapado, título)
+      await cutscene(tel, ator, alvoPrincipal, estiloTxt);
+    } else if (completa) {
+      // 1. respiração: o ator firma a pose, a câmera fecha no rosto, traços do elemento sobem do chão
+      const pe = new THREE.Vector3(ator.rig.raiz.position.x, 0.02, ator.rig.raiz.position.z);
+      cam.rosto(ator.corpo, paraOnde, { dist: 1.6, baixo: true });
+      tocar(ator.rig, def.preparo, 0.7);
+      arena.escurecer(0.6);
+      pecas.tracos(pe, estilo.cor, { n: 8, raio: ator.raio * 2, alt: ator.rig.altura * 1.25, dur: 0.6 });
+      pecas.aura(() => ator.rig.raiz.position, estilo.cor, { raio: ator.raio * 1.5, alt: ator.rig.altura * 0.9, dur: 1.1, cor2: estilo.cor2 });
+      som(`fx/el-${tel.elemento}`, 0.35);
+      if (tel.anim?.cutin) {
+        sobre.cutin({ cor: ator.cor, retrato: ator.retrato, inimigo });
+        som('fx/cutin', 0.8);
+      }
+      await relogio.esperar(tel.anim?.cutin ? 0.5 : 0.4, true);
+      if (descartada) return [];
+      // 2. título (pulável): faixa vertical de papel com o kanji, o estilo e o nome
+      let pulou = false;
+      const soltar = ctx.entrada.aoPressionar('confirmar', () => (pulou = true));
+      sobre.tituloForma({ kanji: tel.anim?.kanji ?? estilo.glifo, estilo: estiloTxt, nome: tel.nome, cor: estilo.cor, inimigo });
+      sobre.linhas(estilo.cor, 0.6);
+      som('fx/titulo-forma', 0.9);
+      marco('titulo');
+      await esperarOu(0.6, () => pulou);
+      soltar();
+      arena.escurecer(0.3);
+    } else {
+      // versão curta (graus 1–2): faixa da UI e um corte rápido para o ator
+      try {
+        ctx.ui.faixa(tel.nome, tel.elemento);
+      } catch (e) {
+        console.error(e);
+      }
+      cam.rosto(ator.corpo, paraOnde, { dist: 2.1 });
+      tocar(ator.rig, def.preparo);
+      som('fx/passo', 0.4);
+      await relogio.esperar(0.22);
     }
-    cam.rosto(ator.corpo, alvoPrincipal === ator ? frenteDe(ator) : alvoPrincipal.casa, { dist: 2.1 });
-    tocar(ator.rig, def.preparo);
-    som(ator.lado === 'inimigos' ? 'fx/turno-inimigo' : 'fx/carga-curta', 0.5);
-    await relogio.esperar(0.3);
-    if (tel.anim?.cutin && !tel.anim.cutscene) {
-      sobre.cutin({ nome: tel.nome, cor: ator.cor, retrato: ator.retrato, kanji: tel.anim.kanji ?? estilo.glifo, inimigo: ator.lado === 'inimigos' });
-      sobre.linhas('#ffffff', 0.6);
-      som('fx/cut', 0.9);
-      await relogio.esperar(0.66, true);
-    }
-    if (tel.anim?.cutscene) await cutscene(tel, ator, alvoPrincipal);
     if (descartada) return [];
 
     if (!batidas.length) {
@@ -675,94 +879,126 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
       if (tel.comando.tipo === 'defender') {
         tocar(ator.rig, 'aparar');
         pecas.anel(pe, '#7fe3ff', { raio: 1.4 * ator.escala, dur: 0.5, sobe: 1.2, de: 0.8 });
-        som('fx/barreira', 0.7);
+        som('fx/buff', 0.6);
       } else if (tel.comando.tipo === 'fugir') {
         tocar(ator.rig, 'esquivar');
-        som('fx/retirada', 0.7);
+        som('fx/passo', 0.7);
       }
       await relogio.esperar(0.45);
       iniciarSegura();
       return [];
     }
+    if (tel.choque && alvoPrincipal !== ator && atores.get(tel.choque.alvo)) {
+      return encenarChoque(tel, ator, atores.get(tel.choque.alvo) ?? alvoPrincipal, meus, fam);
+    }
 
-    // 2. preparo: a câmera entra no trilho da técnica (ou atrás do ombro do defensor, no turno inimigo)
+    // 3. avanço: corte seco para o trilho da técnica (plano lateral baixo por padrão; atrás do ombro do defensor no turno inimigo)
     const modo = atacoEu ? 'ataque' : defensores.length ? 'defesa' : 'livre';
-    const leads = batidas.map((_, i) => Math.max(def.ataque + 0.12, i === 0 ? PRIMEIRA[modo] : RITMO[modo][(i - 1) % RITMO[modo].length]));
-    const total = leads.reduce((s, l) => s + l, 0);
-    const heroiAlvo = defensores[0] ?? (ator.lado === 'inimigos' && alvoPrincipal.lado === 'herois' ? alvoPrincipal : undefined);
+    const ritmo = batidas.map((_, i) => 1000 * Math.max(def.ataque + 0.14, i === 0 ? PRIMEIRA[modo] : RITMO[modo][(i - 1) % RITMO[modo].length]));
+    const batidaDoGolpe: number[] = [];
+    batidas.forEach((b, bi) => b.indices.forEach((i) => (batidaDoGolpe[i] = bi)));
+    // espectador (não controla ator nem alvo): vê os mesmos ícones do ataque, sem ler teclas
+    const plano = !defensores.length ? planejarAtaque(tel, fam, ritmo)
+      : planejarDefesa(tel, batidas.map((b) => b.indices), new Set(defensores.map((d) => d.id)), ritmo);
+    const total = plano.impactos[plano.impactos.length - 1] / 1000;
+    const heroiAlvo = defensores[0] ?? (inimigo && alvoPrincipal.lado === 'herois' ? alvoPrincipal : undefined);
     if (heroiAlvo) cam.defesa(heroiAlvo.corpo, ator.corpo);
     else cam.tecnica(tel.anim?.camera ?? def.camera, ator.corpo, alvoPrincipal === ator ? { p: frenteDe(ator), altura: 1.7, raio: 0.4 } : alvoPrincipal.corpo, total + 0.4);
+    if (completa && def.ofensiva) sobre.linhas('#e9e2d0', 0.35);
     await proximoQuadro();
 
-    // 3. golpes
+    // QTE: uma chamada para a ação inteira; os impactos da cena caem nos instantes dos botões
+    // (skill qte-storm: câmera lenta 0,35× durante a janela — os instantes do plano são em tempo real)
+    const t0 = performance.now();
+    let promQte: Promise<Qualidade[]> | null = null;
+    if (plano.passos.length) {
+      relogio.escala = 0.35;
+      const quem = atacoEu ? alvoPrincipal : defensores[0];
+      promQte = uiQte({
+        modo: plano.modo, passos: plano.passos, perfeitoMs: plano.perfeitoMs, bomMs: plano.bomMs,
+        ancora: plano.sequencia ? undefined : () => telaDe(quem, atacoEu ? 'peito' : 'cabeca'),
+        assistir: modo === 'livre',
+      });
+      marco('qte');
+      if (!atacoEu && !plano.sequencia) {
+        defesaViva = [];
+        batidas.forEach((b, bi) => {
+          const p = plano.passoDaBatida[bi];
+          if (p < 0) return;
+          defesaViva?.push({ tipo: plano.passos[p].tecla === 'j' ? 'aparar' : 'esquivar', emReal: t0 + plano.passos[p].emMs, defensores: b.alvos.filter((a) => defensores.includes(a)), usado: false });
+        });
+        if (defensores.length && !plano.passos.length) sobre.dica('sem defesa');
+      }
+    }
+
+    // 4. golpes: cada um muda o ângulo; o último é o maior (hitstop longo, quadro invertido, câmera lenta)
+    const forte = completa || apice;
     for (let bi = 0; bi < batidas.length && !descartada; bi++) {
       const b = batidas[bi];
       const alvos = b.alvos.length ? b.alvos : [ator];
-      const T = relogio.t + leads[bi];
-      const duracaoMs = leads[bi] * 1000 + relogio.congelado();
-      const locais = alvos.filter((a) => defensores.includes(a));
-      if (atacoEu) {
-        janelas.push({ tipo: 'ataque', T, abre: relogio.t, golpes: b.indices, usada: false, q: 'falha', def: 'nenhuma', defensores: [], alvo: alvos[0] });
-        const p = telaDe(alvos[0]);
-        anel({ x: p.x, y: p.y, ancora: () => telaDe(alvos[0]), duracaoMs, tipo: 'ataque' });
-      } else if (locais.length) {
-        const deles = (a: Ator) => b.indices.filter((i) => tel.golpes[i].alvo === a.id);
-        const aparavel = locais.some((a) => deles(a).some((i) => tel.golpes[i].aparavel !== false));
-        const esquivavel = locais.some((a) => deles(a).some((i) => tel.golpes[i].esquivavel !== false));
-        janelas.push({ tipo: 'defesa', T, abre: T - Math.min(leads[bi], 0.6), golpes: b.indices, usada: false, q: 'falha', def: 'nenhuma', defensores: locais, alvo: locais[0], aparavel, esquivavel });
-        const p = telaDe(locais[0]);
-        anel({ x: p.x, y: p.y, ancora: () => telaDe(locais[0]), duracaoMs, tipo: 'defesa' });
-        // tecla certa: o telégrafo pode vetar aparo (mental) ou esquiva (certeiro/enraizado)
-        sobre.dica(!aparavel && !esquivavel ? 'sem defesa!' : !aparavel ? 'Espaço: esquivar!' : !esquivavel ? 'F: aparar!' : null);
-        // telegrafo do inimigo: brilho e som ~0,5 s antes do impacto
+      const ultimo = bi === batidas.length - 1;
+      const restaMs = t0 + plano.impactos[bi] - performance.now() - relogio.congelado();
+      // relógio da cena anda em `escala`: o lead em segundos de cena cobre o tempo real que falta
+      const lead = Math.max(def.ataque + 0.05, restaMs / 1000 / Math.max(0.05, relogio.escala));
+      const T = relogio.t + lead;
+      if (inimigo && alvos.some((a) => a.lado === 'herois')) {
+        // telegrafo do inimigo: brilho ~0,5 s antes do impacto
         void relogio.esperarAte(T - TELEGRAFO_ANTES).then(() => {
           if (descartada || acao?.ator !== ator) return;
           const pt = telaDe(ator, 'cabeca');
           sobre.brilho(pt.x, pt.y);
-          piscar(ator, '#ff4a3a', 110);
-          som('fx/faisca-curta', 0.8);
+          piscar(ator, '#e0314a', 110);
         });
       }
-      if (fam === 'investida') void relogio.esperarAte(T - def.ataque).then(() => sobre.linhas('#ffffff', 0.3));
+      if (fam === 'investida') void relogio.esperarAte(T - def.ataque).then(() => sobre.linhas('#e9e2d0', 0.3));
       await executarBatida(palco, fam, ator, alvos, {
-        el: tel.elemento, T, i: bi,
+        el: tel.elemento, T, i: bi, forca: forcaRastro * (ultimo && batidas.length > 1 ? 1.25 : 1),
         aoImpacto: () => {
           if (!def.ofensiva) {
-            som(estilo.som, 0.5);
+            som(`fx/el-${tel.elemento}`, 0.5);
             return;
           }
-          relogio.hitstop(def.hitstop);
-          cam.tremer(def.tremor);
-          som(estilo.som, 0.7);
+          cam.tremer(def.tremor * (ultimo ? 1.3 : 1));
+          som(`fx/el-${tel.elemento}`, 0.6);
           for (const a of alvos) if (a !== ator) piscar(a, '#ffffff', 70);
-          if (def.tremor >= 0.3) sobre.flash(estilo.cor, 120);
-          // corte seco no impacto (não no turno inimigo: a câmera fica no ombro do defensor para a leitura do timing)
+          // corte seco no impacto (não no turno inimigo: a câmera fica no ombro do defensor para a leitura do QTE)
           if (!heroiAlvo && alvos[0] !== ator) cam.impacto(alvos[0].corpo, ator.corpo, bi);
+          marco(ultimo && forte ? 'impacto-final' : 'impacto');
+          if (ultimo && forte) {
+            relogio.hitstop(130);
+            sobre.impacto(80, bi % 2 ? 22 : -24);
+            som('fx/impacto-forte', 0.9);
+            relogio.escala = 0.25; // câmera lenta: o rastro floresce devagar até o zanshin
+          } else {
+            relogio.hitstop(Math.min(def.hitstop, 80));
+            if (def.tremor >= 0.3) sobre.flash(estilo.cor, 100);
+          }
         },
       });
       await proximoQuadro();
     }
 
-    // janela tardia do último golpe, só para quem participa
-    const aberta = janelas.find((j) => !j.usada);
-    if (aberta) await relogio.esperar(aberta.tipo === 'ataque' ? JANELA.ataque.bom : JANELA.esquivar.bom);
-    anel(null);
+    // resultado do QTE (chega depois da janela do último botão)
+    let qs: Qualidade[] = [];
+    if (promQte) {
+      const ultimoMs = plano.passos[plano.passos.length - 1].emMs;
+      const r = await comTeto(promQte, Math.max(200, t0 + ultimoMs + plano.bomMs + 700 - performance.now()));
+      if (r) qs = r;
+      else cancelarQte();
+      relogio.escala = 1; // volta seca: a janela de botões fechou
+    }
+    defesaViva = null;
     sobre.dica(null);
+    if (descartada) return [];
 
     const respostas: RespostaTiming[] = [];
-    const janelaDe = (idx: number) => janelas.find((j) => j.golpes.includes(idx));
-    if (atacoEu) respostas.push({ seq: tel.seq, combatente: ator.id, ataque: tel.golpes.map((_, i) => janelaDe(i)?.q ?? 'falha') });
-    for (const d of defensores) {
-      const defesa: { tipo: TipoDefesa; q: Qualidade }[] = [];
-      tel.golpes.forEach((g, i) => {
-        if (g.alvo !== d.id) return;
-        const j = janelaDe(i);
-        defesa.push(j && j.usada ? { tipo: j.def, q: j.q } : { tipo: 'nenhuma', q: 'falha' });
-      });
-      respostas.push({ seq: tel.seq, combatente: d.id, defesa });
+    if (atacoEu) {
+      const r = respostaAtaque(tel, plano, batidaDoGolpe, qs);
+      if (r.secreto) await finalSecreto(tel, ator, batidas.flatMap((b) => b.alvos));
+      respostas.push({ seq: tel.seq, combatente: ator.id, ataque: r.ataque });
     }
-    janelas = [];
-    // 4. segura a pose final até o resultado
+    for (const d of defensores) respostas.push({ seq: tel.seq, combatente: d.id, defesa: respostaDefesa(tel, plano, batidaDoGolpe, d.id, qs) });
+    // 5. zanshin: segura a pose final até o resultado (o dano só aparece lá)
     iniciarSegura();
     return respostas;
   };
@@ -818,7 +1054,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
           numero(p.x, p.y, `${ev.v}${ev.critico ? '!' : ''}`, ev.critico ? 'critico' : ev.fraqueza ? 'fraqueza' : 'dano');
           const forca = Math.min(1, ev.v / Math.max(1, hpMax(ev.alvo) * 0.3));
           reagir(a, forca, estilo.cor);
-          som(ev.critico ? 'fx/lamina-critico' : forca > 0.5 ? 'fx/hit-3' : 'fx/hit', 0.5 + 0.4 * forca);
+          som(ev.critico ? 'fx/critico' : forca > 0.5 ? 'fx/impacto-forte' : 'fx/impacto', 0.5 + 0.4 * forca);
           const rotulos: [string, string][] = [];
           if (ev.critico) rotulos.push(['CRÍTICO', '#ffd23a']);
           if (ev.fraqueza) rotulos.push(['FRAQUEZA', '#ff5a4a']);
@@ -827,7 +1063,8 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
           if (ev.defesa && ev.defesa.q !== 'falha' && ev.defesa.tipo !== 'nenhuma') rotulos.push([ev.defesa.tipo === 'aparar' ? 'APARO' : 'ESQUIVA', '#ffffff']);
           rotulos.forEach(([t, c], i) => sobre.rotulo(p.x, p.y + 24 + i * 20, t, c));
           if (ev.critico || ev.fraqueza) {
-            sobre.flash(ev.critico ? '#ffffff' : estilo.cor, 150);
+            if (ev.critico) sobre.impacto(70, 30);
+            else sobre.flash(estilo.cor, 150);
             pecas.explosao(a.rig.ancora('peito', new THREE.Vector3()), ev.critico ? '#ffffff' : estilo.cor, { tam: 1.5 * a.escala, dentes: 11, prof: 0.6, cor2: estilo.cor, dur: 0.26 });
           }
         }
@@ -844,7 +1081,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         else {
           numero(p.x, p.y, 'ERROU', 'errou');
           if (a.vivo) tocar(a.rig, 'esquivar', 1.4);
-          som('fx/whoosh', 0.4);
+          som('fx/esquiva', 0.4);
         }
         await relogio.esperar(0.15);
         break;
@@ -856,7 +1093,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         numero(p.x, p.y, `+${ev.v}${ev.rec === 'hp' ? '' : ` ${ev.rec === 'aura' ? 'AURA' : 'SAN'}`}`, 'cura');
         pecas.anel(new THREE.Vector3(a.casa.x, 0.03, a.casa.z), ev.rec === 'hp' ? '#b8ffd0' : '#7fe3ff', { raio: 1.1 * a.escala, dur: 0.6, sobe: 1.6 * a.escala, de: 0.8 });
         piscar(a, '#b8ffd0', 120);
-        som('fx/chime', 0.5);
+        som('fx/cura', 0.6);
         await relogio.esperar(0.15);
         break;
       }
@@ -902,7 +1139,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         if (ev.detonou) {
           pecas.explosao(peito, '#ff5a2a', { tam: 1.8 * a.escala, dentes: 10 });
           pecas.selo(peito, '#ffffff', '爆', { tam: 1.2 * a.escala, dur: 0.4 });
-          som('fx/golpe-fogo', 0.8);
+          som('fx/el-kagutsuchi', 0.8);
           if (ev.v) {
             const p = posNumero(a);
             numero(p.x, p.y, `${ev.v}`, 'dano');
@@ -910,7 +1147,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
           }
         } else {
           pecas.selo(peito, '#ff5a2a', '封', { tam: 1.1 * a.escala, dur: 0.7 });
-          som('fx/sino', 0.5);
+          som('fx/buff', 0.5);
         }
         await relogio.esperar(0.2);
         break;
@@ -926,7 +1163,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         pecas.particulas(peito, '#ffffff', { n: 6, forma: 'lasca', vel: 4, velY: 5, grav: 12, tam: 0.24 * a.escala, giro: 14, dur: 0.8 });
         pecas.explosao(peito, '#ffffff', { tam: 2 * a.escala, dentes: 12, prof: 0.7, cor2: '#5a78c8' });
         sobre.flash('#bfe9ff', 180);
-        som('fx/brk', 1);
+        som('fx/quebra', 1);
         relogio.hitstop(140);
         cam.tremer(0.5);
         tocar(a.rig, 'atingido', 0.6);
@@ -961,9 +1198,10 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         await relogio.animar(0.13, (k) => rig.raiz.position.lerpVectors(ini, fim, k * k));
         tocar(a.rig, 'ataque', 1.5);
         const peito = b.rig.ancora('peito', new THREE.Vector3());
-        pecas.rastro(peito, '#ffffff', { tam: 1.7 * b.escala, rotY: Math.atan2(d.x, d.z), incl: -0.8, dur: 0.24 });
-        pecas.rastro(peito, a.cor, { tam: 1.4 * b.escala, rotY: Math.atan2(d.x, d.z), incl: 0.7, dur: 0.28 });
-        som('fx/lamina-critico', 0.9);
+        pecas.rastro(peito, '#ffffff', { tam: 1.7 * b.escala, rotY: Math.atan2(d.x, d.z), incl: -0.8, larg: 0.12, dur: 0.2 });
+        pecas.arco(peito, 'fis', { tam: 1.5 * b.escala, rotY: Math.atan2(d.x, d.z), incl: 0.7, dur: 0.45 });
+        pecas.flor(peito, 'fis', { tam: 1.6 * b.escala, dur: 0.45 });
+        som('fx/critico', 0.9);
         const p = posNumero(b);
         numero(p.x, p.y, `${ev.v}`, 'critico');
         reagir(b, Math.min(1, ev.v / Math.max(1, hpMax(ev.alvo) * 0.3)), a.cor);
@@ -975,9 +1213,122 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         if (!a) break;
         if (ev.ativa) {
           definirForma(a, ev.no);
+          const cor = corDoNo(ev.no, a.cor);
+          const est = a.estagio ?? 1;
           const p = telaDe(a, 'cabeca');
-          sobre.rotulo(p.x, p.y - 26, 'FORMA', corDoNo(ev.no, a.cor));
-        } else if (a.noForma === ev.no) definirForma(a, undefined);
+          sobre.rotulo(p.x, p.y - 26, est > 1 || tecnicaDe(ev.no)?.forma?.estagio ? `ESTÁGIO ${ROMANOS[est] ?? est}` : 'FORMA', cor);
+          // o chão racha em traço em volta dos pés: mais rachaduras a cada estágio
+          const pe = new THREE.Vector3(a.rig.raiz.position.x, 0.04, a.rig.raiz.position.z);
+          for (let i = 0; i < 2 + est * 2; i++) {
+            const ang = (i / (2 + est * 2)) * Math.PI * 2 + Math.random() * 0.5;
+            const r = (1.2 + 0.5 * est) * a.escala;
+            pecas.raio(pe, new THREE.Vector3(pe.x + Math.cos(ang) * r, 0.04, pe.z + Math.sin(ang) * r), '#0b0d12', { larg: 0.09, dur: 1.1, amp: 0.22 });
+          }
+          pecas.tracos(pe, cor, { n: 6 + est * 2, raio: a.raio * 2, alt: a.rig.altura * (1 + 0.25 * est), dur: 0.7 });
+          a.tintaBase = tintaDe(a);
+          aplicarTinta(a);
+          som('fx/forma', 0.8);
+          cam.tremer(0.15 + 0.1 * est);
+          await relogio.esperar(0.3);
+        } else if (a.noForma === ev.no) {
+          definirForma(a, undefined);
+          a.tintaBase = tintaDe(a);
+          aplicarTinta(a);
+        }
+        break;
+      }
+      case 'choque': {
+        const a = atores.get(ev.ator);
+        const b = atores.get(ev.alvo);
+        if (!a || !b) break;
+        // quem não viu os dois feixes (o alvo decidiu chocar em outro cliente) vê agora
+        let c = choqueVivo;
+        if (!c || !c.fB) {
+          fecharChoque();
+          c = choqueVivo = abrirChoque(a, b, tecnicaDe(ev.noAtor)?.elemento ?? 'aura', tecnicaDe(ev.noAlvo)?.elemento ?? 'aura', true);
+          som('fx/choque', 0.9);
+          await relogio.esperar(0.35, true);
+        }
+        const viva = c;
+        const venceuAtor = ev.vencedor === ev.ator;
+        const perdedor = venceuAtor ? b : a;
+        const k0 = viva.k;
+        const k1 = venceuAtor ? 1 : 0;
+        relogio.escala = 1;
+        faiscarChoque(viva, true);
+        await relogio.animar(0.45, (k) => (viva.k = k0 + (k1 - k0) * k * k * k), true);
+        const peito = perdedor.rig.ancora('peito', new THREE.Vector3());
+        const elV = venceuAtor ? viva.elA : viva.elB;
+        pecas.flor(peito, elV, { tam: 3.2 * perdedor.escala, dur: 0.7 });
+        pecas.explosao(peito, '#ffffff', { tam: 2 * perdedor.escala, dentes: 12, cor2: estiloDe(elV).cor, dur: 0.25 });
+        sobre.impacto(90, venceuAtor ? -20 : 20);
+        relogio.hitstop(140);
+        cam.tremer(0.6);
+        som('fx/impacto-forte', 1);
+        fecharChoque();
+        const p = telaDe(venceuAtor ? a : b, 'cabeca');
+        sobre.rotulo(p.x, p.y - 34, 'VENCEU O CHOQUE', '#f0d48a');
+        await relogio.esperar(0.35, true);
+        break;
+      }
+      case 'voto': {
+        const a = atores.get(ev.id);
+        if (!a) break;
+        // pose + selo: o juramento fica carimbado no peito
+        const pe = new THREE.Vector3(a.rig.raiz.position.x, 0.03, a.rig.raiz.position.z);
+        const peito = a.rig.ancora('peito', new THREE.Vector3());
+        cam.rosto(a.corpo, frenteDe(a), { dist: 3.0 });
+        tocar(a.rig, 'conjurar', 0.7);
+        arena.escurecer(0.6);
+        pecas.tracos(pe, '#e0314a', { n: 9, raio: a.raio * 2, alt: a.rig.altura * 1.2, dur: 0.9 });
+        pecas.circulo(pe, '#c8a45a', { raio: 1.5 * a.escala, dur: 1.2, glifo: '誓' });
+        pecas.selo(peito, '#e0314a', '誓', { tam: 1.3 * a.escala, dur: 1.1 });
+        sobre.chamada('VOTO', tecnicaDe(ev.no)?.nome ?? 'Juramento', '#a3122a', 1100);
+        som('fx/buff', 0.8);
+        await relogio.esperar(0.9, true);
+        break;
+      }
+      case 'fala': {
+        const a = atores.get(ev.id);
+        try {
+          ctx.ui.fala?.(a?.nome ?? ev.id, ev.texto);
+        } catch (e) {
+          console.error(e);
+        }
+        if (a?.vivo) cam.rosto(a.corpo, frenteDe(a), { dist: 2.3 });
+        await relogio.esperar(1.1, true);
+        break;
+      }
+      case 'entrou': {
+        const c = estado.combatentes.find((x) => x.id === ev.id);
+        if (!c) break;
+        if (!atores.has(c.id)) {
+          await criarAtor(c);
+          if (descartada) break;
+          formar();
+        }
+        const a = atores.get(c.id);
+        if (!a) break;
+        // entra em cena: pilar na cor dele e o corpo cresce em três passos
+        const pe = new THREE.Vector3(a.casa.x, 0, a.casa.z);
+        pecas.pilar(pe, a.cor, { raio: 0.9 * a.escala, alt: 5, dur: 0.7 });
+        pecas.circulo(pe, a.cor, { raio: 1.3 * a.escala, dur: 0.9, glifo: '召' });
+        som('fx/forma', 0.7);
+        const rig = a.rig;
+        await relogio.animar(0.3, (k) => rig.raiz.scale.setScalar(Math.max(0.05, Math.ceil(k * 3) / 3)));
+        rig.raiz.scale.setScalar(1);
+        break;
+      }
+      case 'saiu': {
+        const a = atores.get(ev.id);
+        if (!a) break;
+        const peito = a.rig.ancora('peito', new THREE.Vector3());
+        pecas.respingos(peito, a.cor, { n: 10, vel: 3.5, tam: 0.16, dur: 0.6 });
+        pecas.anel(new THREE.Vector3(a.casa.x, 0.03, a.casa.z), a.cor, { raio: 1.6 * a.escala, dur: 0.4 });
+        const rig = a.rig;
+        await relogio.animar(0.25, (k) => rig.raiz.scale.setScalar(Math.max(0.02, 1 - Math.floor(k * 3) / 3)));
+        removerAtor(a);
+        if (marcadoId === ev.id) marcarVez(null);
         break;
       }
       case 'dominio': {
@@ -988,7 +1339,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
           pecas.casca(new THREE.Vector3(0, 0, 0), cor, { de: 30, ate: 13.5, dur: 0.9 });
           definirDominio(cor);
           sobre.flash(cor, 220);
-          som('fx/gong', 0.9);
+          som('fx/dominio', 0.9);
           cam.tremer(0.3);
           await relogio.esperar(0.5);
         } else if (!estado.dominio) definirDominio(null);
@@ -1001,7 +1352,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         const p = telaDe(a, 'cabeca');
         sobre.rotulo(p.x, p.y - 34, 'LIMITE!', '#ffd23a');
         pecas.anel(new THREE.Vector3(a.casa.x, 0.03, a.casa.z), '#ffd23a', { raio: 1.6 * a.escala, dur: 0.4 });
-        som('fx/campainha', 0.6);
+        som('fx/buff', 0.6);
         break;
       }
       case 'aflicao': {
@@ -1014,7 +1365,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         const p = telaDe(a, 'cabeca');
         sobre.rotulo(p.x, p.y - 20, 'AFLIÇÃO', '#9b2fd6');
         pecas.pilar(new THREE.Vector3(a.casa.x, 0, a.casa.z), '#2a1050', { raio: 0.8, alt: 3, dur: 0.6, cor2: '#9b2fd6', dentes: 4 });
-        som('fx/sombra', 0.8);
+        som('fx/el-oculto', 0.8);
         await relogio.esperar(0.3);
         break;
       }
@@ -1032,7 +1383,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         a.tintaBase = null;
         aplicarTinta(a);
         pecas.anel(new THREE.Vector3(a.rig.raiz.position.x, 0.03, a.rig.raiz.position.z), a.lado === 'inimigos' ? '#ffffff' : '#ff5a4a', { raio: 2 * a.escala, dur: 0.45 });
-        som(a.lado === 'inimigos' ? 'fx/impacto' : 'fx/grito', 0.7);
+        som('fx/queda', 0.8);
         if (marcadoId === a.id) marcarVez(null);
         await relogio.esperar(0.35);
         break;
@@ -1042,7 +1393,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         if (!a) break;
         a.vivo = true;
         pecas.pilar(new THREE.Vector3(a.casa.x, 0, a.casa.z), '#fff2b0', { raio: 0.8 * a.escala, alt: 6, dur: 0.8 });
-        som('fx/luz', 0.8);
+        som('fx/cura', 0.8);
         tocar(a.rig, 'erguer');
         const rig = a.rig;
         void relogio.esperar(0.6).then(() => {
@@ -1057,7 +1408,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         marcarVez(ev.id);
         break;
       default:
-        break; // inicio, acao, recurso, quebraDano, fila, fim: nada a encenar aqui
+        break; // inicio, acao, recurso, quebraDano, fila, fim: nada a encenar aqui (o HUD mostra)
     }
   };
 
@@ -1096,7 +1447,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
     const ordem = e.validos.map((a, i) => ({ i, x: telaDe(a).x })).sort((p, q) => p.x - q.x).map((o) => o.i);
     const pos = ordem.indexOf(e.atual);
     e.atual = ordem[(pos + passo + ordem.length) % ordem.length];
-    som('fx/clique', 0.4);
+    som('fx/ui-foco', 0.4);
   };
   cancelarEntrada.push(
     ctx.entrada.aoPressionar('esquerda', () => moverEscolha(-1)),
@@ -1115,7 +1466,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         if (i < 0) return;
         e.atual = i;
       }
-      som('fx/clique', 0.6);
+      som('fx/ui-ok', 0.6);
       fecharEscolha(e.todos ? e.validos.map((a) => a.id) : [e.validos[e.atual].id]);
     }),
   );
@@ -1192,24 +1543,30 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
       const nomes = estado.combatentes.filter((c) => c.lado === 'inimigos' && c.vivo).map((c) => c.nome);
       marcador.visible = false;
       sobre.entrada(nomes);
-      som('fx/cut', 0.9);
+      som('fx/cutin', 0.9);
       // varre os inimigos, depois os heróis, e abre para o plano geral
       cam.plano((t) => ({
         pos: new THREE.Vector3(cI.x - 4.2, 0.9, cI.z + 3.2 - t * 1.9), olhar: new THREE.Vector3(cI.x, 1.1, cI.z + 1.2 - t * 0.9), fov: 38, roll: -0.07,
       }), { corte: true });
       await relogio.esperar(0.35, true);
-      som('fx/tensao', 0.6);
+      som('fx/forma', 0.5);
       await relogio.esperar(1.25, true);
       if (descartada) return;
       cam.plano((t) => ({
         pos: new THREE.Vector3(cH.x + 3.6, 0.8, cH.z - 3.0 + t * 1.9), olhar: new THREE.Vector3(cH.x, 1.15, cH.z - 1.0 + t * 0.9), fov: 36, roll: 0.07,
       }), { corte: true });
       for (const a of atores.values()) if (a.lado === 'herois' && a.vivo) tocar(a.rig, 'guarda');
-      som('fx/lamina-movimento', 0.6);
+      som('fx/corte', 0.6);
       await relogio.esperar(1.2, true);
       cam.geral(false);
       marcarVez(estado.daVez);
       await relogio.esperar(0.5, true);
+      // falas de entrada (elites e chefes)
+      for (const ev of eventos) {
+        if (ev.t !== 'fala' || descartada) continue;
+        await mostrarEvento(ev, { primeiraRolagem: false });
+        cam.geral(false);
+      }
     },
 
     focarAtor(id) {
@@ -1219,14 +1576,14 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         cam.comando(a.corpo, frenteDe(a));
       }
       const ponto = new THREE.Vector3();
-      const dir = new THREE.Vector3();
       return () => {
         const ator = atores.get(id);
         if (!ator) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-        // um ponto ao lado do ator (à direita na tela), na altura do peito
-        ator.rig.ancora('peito', ponto).addScaledVector(cam.direita(dir), 0.95 * Math.max(1, ator.escala));
-        const p = tela(ponto);
-        return { x: p.x, y: p.y };
+        // o arco abre ao lado do ator na tela (espaço de tela: deslocar no mundo atravessava o enquadramento e caía em cima dos alvos)
+        const p = tela(ator.rig.ancora('peito', ponto));
+        const largura = window.innerWidth;
+        const dx = p.x < largura * 0.55 ? 140 : -190; // para o lado com mais espaço
+        return { x: p.x + dx, y: p.y - 26 };
       };
     },
 
@@ -1257,7 +1614,8 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         return await encenarInterno(tel, meus);
       } catch (e) {
         console.error('encenar', e);
-        anel(null);
+        cancelarQte();
+        defesaViva = null;
         iniciarSegura();
         return [];
       }
@@ -1296,7 +1654,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
       const lado: Lado = vitoria ? 'herois' : 'inimigos';
       const c = centroLado(lado);
       if (vitoria) {
-        som('fx/fanfarra', 0.8);
+        som('fx/buff', 0.7);
         for (const a of atores.values()) if (a.lado === 'herois' && a.vivo) tocar(a.rig, 'vitoria');
         // pose de vitória com a câmera orbitando os heróis
         cam.plano((t) => {
@@ -1309,7 +1667,7 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
         await relogio.esperar(2.8, true);
       } else {
         // queda em câmera lenta
-        som('fx/derrota', 0.8);
+        som('fx/queda', 0.8);
         relogio.escala = 0.3;
         const cH = centroLado('herois');
         for (const a of atores.values()) if (a.lado === 'herois') tocar(a.rig, 'caido', 0.5);
@@ -1328,7 +1686,8 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
       for (const id of temporizadores) clearTimeout(id);
       temporizadores.clear();
       relogio.encerrar();
-      anel(null);
+      cancelarQte();
+      fecharChoque();
       for (const f of noProximoQuadro) f();
       noProximoQuadro = [];
       for (const a of [...atores.values()]) removerAtor(a);

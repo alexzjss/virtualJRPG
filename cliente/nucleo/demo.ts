@@ -2,7 +2,7 @@
 // Uso numa demo: const ctx = await criarContextoDemo(canvas, raizUi); const cena = await criarCenaX(ctx, ...); rodar(ctx, cena);
 import * as THREE from 'three';
 import { criarEntrada } from './entrada';
-import { tocarSom } from './som';
+import { tocarMusica, tocarSom } from './som';
 import { criarUI } from '../ui';
 import { criarRig } from '../personagens';
 import { motor } from '../../regras';
@@ -33,7 +33,7 @@ export async function criarContextoDemo(canvas: HTMLCanvasElement, raizUi: HTMLE
     cenaAtual?.trocarEstilo?.();
   });
 
-  return { renderer, ui, entrada, rede: null, motor, grafo, criarRig, estilo: () => estilo, som: tocarSom };
+  return { renderer, ui, entrada, rede: null, motor, grafo, criarRig, estilo: () => estilo, som: tocarSom, musica: tocarMusica };
 }
 
 /** Laço requestAnimationFrame (dt limitado a 50 ms) com resize. Devolve a função de parada. */

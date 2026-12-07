@@ -1,11 +1,16 @@
 // Motor de mentira da demo de batalha: usado só enquanto regras/ (o motor de verdade) não está pronto.
-// Regras simplificadas (fila CTB, d100 rolar-baixo, timing de ataque e defesa, Quebra, Limite, forma, domínio, condições)
+// Regras simplificadas (fila CTB, d100 rolar-baixo, QTE de ataque e defesa com botão indicado, Quebra, Limite, forma em estágios,
+// domínio, condições, Votos, Choque, falas) nos contratos da rodada 2,
 // que geram Telegrafo e EventoBatalha válidos. Não é referência de balanceamento.
 import type {
   AlvoNo, Atributo, CategoriaArma, Combatente, Comando, Condicao, ConfigBatalha, EstadoBatalha, EventoBatalha, FamiliaAnim,
   Ficha, MotorRegras, NoGrafo, OpcaoComando, Qualidade, RespostaTiming, ResultadoRolagem, Rng, Telegrafo, TipoDefesa,
 } from '../../shared/tipos';
 import { BESTIARIO, BONECO_TREINO, KITS, TECNICAS } from './dados-demo';
+
+/** famílias de contato pedem aparo (J); as demais, esquiva (K) */
+const CONTATO: ReadonlySet<FamiliaAnim> = new Set(['corte', 'soco', 'chute', 'agarrao', 'investida', 'tiro']);
+const FORCA_IA: Record<string, number> = { lacaio: 0.3, comum: 0.45, elite: 0.6, chefe: 0.75 };
 
 const lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const FAMILIA_ARMA: Record<CategoriaArma, FamiliaAnim> = { corte: 'corte', impacto: 'soco', perfuracao: 'corte', distancia: 'tiro', desarmado: 'soco' };
@@ -57,17 +62,26 @@ export function criarMotorMentira(): MotorRegras {
     if (alvo === 'campo') return [ator.id]; // o domínio é encenado a partir do dono
     return validos;
   };
-  const golpesDe = (t: NoGrafo, alvos: string[]): { alvo: string; i: number }[] => {
+  const golpesDe = (t: NoGrafo, alvos: string[]): Telegrafo['golpes'] => {
     const n = Math.max(1, t.golpes ?? 1);
-    const lista: { alvo: string; i: number }[] = [];
-    for (let i = 0; i < n; i++) for (const alvo of alvos) lista.push({ alvo, i });
+    const ofensiva = t.tipo === 'ataque' || t.tipo === 'mental';
+    const defesa = !ofensiva ? undefined : t.tipo === 'mental' ? ('esquivar' as const) : CONTATO.has(t.anim?.familia ?? 'soco') ? ('aparar' as const) : ('esquivar' as const);
+    const lista: Telegrafo['golpes'] = [];
+    for (let i = 0; i < n; i++) alvos.forEach((alvo, k) => lista.push({ alvo, i, simultaneo: k > 0 || undefined, aparavel: t.tipo === 'mental' ? false : undefined, defesa }));
     return lista;
   };
+  const opcoesChoque = (c: Combatente): string[] =>
+    c.nos.filter((id) => TECNICAS[id]?.choque && !motivo(c, TECNICAS[id])).sort((a, b) => (TECNICAS[b].poder ?? 0) - (TECNICAS[a].poder ?? 0));
+  const defDe = (c: Combatente) => (c.def ? BESTIARIO.find((d) => d.id === c.def) : undefined);
   const motivo = (ator: Combatente, t: NoGrafo): string | undefined => {
     if (t.limite && ator.limite < 100) return 'Limite incompleto';
     if ((t.custo?.aura ?? 0) > ator.aura) return 'Aura insuficiente';
     if ((t.custo?.san ?? 0) > ator.san) return 'Sanidade insuficiente';
     if (tem(ator, 'silencio') && t.elemento !== 'fis') return 'Silenciado';
+    if (t.tipo === 'voto' && ator.votos?.includes(t.id)) return 'Voto já jurado';
+    if (t.tipo === 'voto' && (ator.votos?.length ?? 0) >= 2) return 'Dois Votos já pesam';
+    // ápice de inimigo: uma vez por luta, só ferido
+    if (ator.lado === 'inimigos' && t.anim?.cutscene && (ator.hp > ator.hpMax * 0.7 || ator.x?.apice)) return 'Ainda não';
     return undefined;
   };
 
@@ -92,7 +106,7 @@ export function criarMotorMentira(): MotorRegras {
         const n = (contagem.get(d.id) ?? 0) + 1;
         contagem.set(d.id, n);
         combatentes.push(paraCombatente(`${d.id}-${n}`, n > 1 ? `${d.nome} ${n}` : d.nome, 'inimigos', {
-          attrs: d.attrs, visual: d.visual, arma: d.arma, nos: d.nos, patente: d.patente,
+          attrs: d.attrs, visual: d.visual, arma: d.arma, nos: d.nos, patente: d.patente, def: d.id,
           hp: d.hpMax, hpMax: d.hpMax, aura: d.auraMax, auraMax: d.auraMax, quebra: d.quebraMax, quebraMax: d.quebraMax,
           fraquezas: d.fraquezas, resistencias: d.resistencias,
         }));
@@ -101,6 +115,10 @@ export function criarMotorMentira(): MotorRegras {
       const estado: EstadoBatalha = { id: cfg.id, rodada: 1, combatentes, daVez: null, cenario: cfg.cenario };
       estado.daVez = proximo(estado)?.id ?? null;
       const eventos: EventoBatalha[] = [{ t: 'inicio', estado }];
+      for (const c of combatentes) {
+        const fala = defDe(c)?.falas?.entrada;
+        if (fala) eventos.push({ t: 'fala', id: c.id, texto: fala });
+      }
       if (estado.daVez) eventos.push({ t: 'turno', id: estado.daVez, rodada: 1 });
       return { estado, eventos };
     },
@@ -134,7 +152,7 @@ export function criarMotorMentira(): MotorRegras {
         const t = TECNICAS[id];
         if (!t) continue;
         const m = motivo(ator, t);
-        const alvo = t.alvo ?? 'inimigo';
+        const alvo = t.alvo ?? (t.tipo === 'voto' ? 'self' : 'inimigo');
         ops.push({ tipo: 'tecnica', no: id, nome: t.nome, usavel: !m, motivo: m, custo: t.custo, alvo, alvosValidos: alvosValidos(e, ator, alvo) });
       }
       ops.push({ tipo: 'defender', nome: 'Defender', usavel: true, alvo: 'self', alvosValidos: [atorId] });
@@ -149,7 +167,7 @@ export function criarMotorMentira(): MotorRegras {
       const t = tecnicaDe(ator, cmd);
       if (!t) {
         const nome = cmd.tipo === 'defender' ? 'Defender' : cmd.tipo === 'fugir' ? 'Fugir' : 'Passar';
-        return { comando: cmd, nome, elemento: 'fis', anim: { familia: 'buff' }, golpes: [], esperaDe: [] };
+        return { comando: cmd, nome, elemento: 'fis', anim: { familia: 'buff' }, golpes: [], grau: 1, esperaDe: [] };
       }
       const m = motivo(ator, t);
       if (m) throw new Error(m);
@@ -162,7 +180,18 @@ export function criarMotorMentira(): MotorRegras {
         const a = comb(e, id);
         if (a && a.lado !== ator.lado && a.controle !== 'ia') esperaDe.add(id);
       }
-      return { comando: { ...cmd, alvos }, nome: t.nome, elemento: t.elemento, anim: t.anim ?? { familia: 'soco' }, golpes, esperaDe: [...esperaDe] };
+      // Choque: técnica de feixe em alvo único; o alvo pode responder com uma técnica de Choque
+      let choque: Telegrafo['choque'];
+      const unico = alvos.length === 1 ? comb(e, alvos[0]) : undefined;
+      if (t.choque && unico && unico.lado !== ator.lado) {
+        const opcoes = opcoesChoque(unico);
+        const certo = unico.controle === 'ia' && (unico.patente === 'elite' || unico.patente === 'chefe') && opcoes.length > 0;
+        choque = { alvo: unico.id, opcoes, forcado: ator.patente === 'chefe' || undefined, certo: certo || undefined };
+      }
+      return {
+        comando: { ...cmd, alvos }, nome: t.nome, elemento: t.elemento, anim: t.anim ?? { familia: 'soco' }, golpes,
+        grau: t.grau, apice: !!(t.anim?.cutscene || t.limite) || undefined, choque, esperaDe: [...esperaDe],
+      };
     },
 
     resolver(e, cmd, respostas: RespostaTiming[], rng) {
@@ -191,6 +220,8 @@ export function criarMotorMentira(): MotorRegras {
           alvo.vivo = false;
           alvo.conds = [];
           alvo.forma = undefined;
+          const fala = defDe(alvo)?.falas?.queda;
+          if (fala) ev.push({ t: 'fala', id: alvo.id, texto: fala });
           ev.push({ t: 'queda', id: alvo.id });
         }
       };
@@ -221,7 +252,15 @@ export function criarMotorMentira(): MotorRegras {
           ev.push({ t: 'recurso', id: ator.id, rec: 'limite', delta: -100 });
         }
         const attr = ator.attrs[t.attr ?? 'FOR'];
-        if (t.tipo === 'forma' && t.forma) {
+        if (ator.lado === 'inimigos' && t.anim?.cutscene) {
+          ator.x = { ...ator.x, apice: true };
+          const fala = defDe(ator)?.falas?.apice;
+          if (fala) ev.push({ t: 'fala', id: ator.id, texto: fala });
+        }
+        if (t.tipo === 'voto') {
+          ator.votos = [...(ator.votos ?? []), t.id];
+          ev.push({ t: 'voto', id: ator.id, no: t.id });
+        } else if (t.tipo === 'forma' && t.forma) {
           if (ator.forma) ev.push({ t: 'forma', id: ator.id, no: ator.forma.no, ativa: false });
           ator.forma = { no: t.id, turnos: t.forma.turnos + 1 };
           ev.push({ t: 'forma', id: ator.id, no: t.id, ativa: true });
@@ -250,15 +289,49 @@ export function criarMotorMentira(): MotorRegras {
           const rAtor = respostas.find((r) => r.combatente === ator.id);
           const contagemDefesa = new Map<string, number>();
           const aparos = new Map<string, { total: number; perfeitos: number }>();
+          // ----- Choque -----
+          let multChoque = 1;
+          let anulado = false;
+          const alvoCh = t.choque && alvos.length === 1 ? comb(e, alvos[0]) : undefined;
+          if (alvoCh && alvoCh.lado !== ator.lado) {
+            const forcaIA = (c: Combatente) => lim((FORCA_IA[c.patente ?? 'comum'] ?? 0.45) + (rng() - 0.5) * 0.2, 0, 1);
+            const rAlvoCh = respostas.find((r) => r.combatente === alvoCh.id);
+            const fAtor = ator.controle === 'ia' ? forcaIA(ator) : lim(rAtor?.forca ?? 0, 0, 1);
+            const ops = opcoesChoque(alvoCh);
+            const noAlvo = alvoCh.controle === 'ia'
+              ? ((alvoCh.patente === 'elite' || alvoCh.patente === 'chefe') && ops.length ? ops[0] : undefined)
+              : (rAlvoCh?.choque && ops.includes(rAlvoCh.choque) ? rAlvoCh.choque : undefined);
+            const fAlvo = alvoCh.controle === 'ia' ? forcaIA(alvoCh) : lim(rAlvoCh?.forca ?? 0, 0, 1);
+            if (noAlvo) {
+              const tb = TECNICAS[noAlvo];
+              if (tb.custo?.aura) {
+                alvoCh.aura -= tb.custo.aura;
+                ev.push({ t: 'recurso', id: alvoCh.id, rec: 'aura', delta: -tb.custo.aura });
+              }
+              const pA = (t.poder ?? 10) * (0.5 + fAtor);
+              const pB = (tb.poder ?? 10) * (0.5 + fAlvo);
+              const venceuAtor = pA >= pB;
+              const margem = Math.min(0.5, Math.abs(pA - pB) / Math.max(1, Math.max(pA, pB)));
+              ev.push({ t: 'choque', ator: ator.id, alvo: alvoCh.id, noAtor: t.id, noAlvo, forcaAtor: fAtor, forcaAlvo: fAlvo, vencedor: venceuAtor ? ator.id : alvoCh.id });
+              const [vz, pz, tz] = venceuAtor ? [ator, alvoCh, t] : [alvoCh, ator, tb];
+              const v = Math.max(1, Math.round((tz.poder ?? 10) * (0.5 + vz.attrs[tz.attr ?? 'FOR'] / 100) * (1 + margem) - pz.attrs.CON / 10));
+              ev.push({ t: 'dano', ator: vz.id, alvo: pz.id, v, elemento: tz.elemento, golpe: 0 });
+              ferir(pz, v);
+              anulado = true;
+            } else if (ator.patente === 'chefe') multChoque = 1 - 0.5 * fAlvo;
+            else multChoque = 1 + 0.15 * fAtor;
+          }
           golpes.forEach((g, idx) => {
             const alvo = comb(e, g.alvo);
             if (!alvo) return;
             const k = contagemDefesa.get(g.alvo) ?? 0;
             contagemDefesa.set(g.alvo, k + 1);
-            if (!alvo.vivo || !ator.vivo) return;
+            if (!alvo.vivo || !ator.vivo || anulado) return;
             const timing: Qualidade = (ator.controle !== 'ia' && rAtor?.ataque?.[idx]) || 'falha';
             const rAlvo = alvo.lado !== ator.lado ? respostas.find((r) => r.combatente === alvo.id) : undefined;
-            const defesa: { tipo: TipoDefesa; q: Qualidade } = rAlvo?.defesa?.[k] ?? { tipo: 'nenhuma', q: 'falha' };
+            let defesa: { tipo: TipoDefesa; q: Qualidade } = rAlvo?.defesa?.[k] ?? { tipo: 'nenhuma', q: 'falha' };
+            // defesa de tipo diferente do pedido (ou jurada fora por um Voto) vale 'nenhuma'
+            if (defesa.tipo !== 'nenhuma' && g.defesa && defesa.tipo !== g.defesa) defesa = { tipo: 'nenhuma', q: 'falha' };
             const ap = aparos.get(g.alvo) ?? { total: 0, perfeitos: 0 };
             ap.total++;
             if (defesa.tipo === 'aparar' && defesa.q === 'perfeito') ap.perfeitos++;
@@ -284,7 +357,8 @@ export function criarMotorMentira(): MotorRegras {
             const resistido = alvo.resistencias.includes(t.elemento);
             const critico = res === 'critico';
             let mult = (critico ? 1.5 : 1) * (fraqueza ? 1.5 : 1) * (resistido ? 0.5 : 1);
-            mult *= timing === 'perfeito' ? 1.25 : timing === 'bom' ? 1.1 : 1;
+            mult *= ator.controle === 'ia' ? 1 : timing === 'perfeito' ? 1.25 : timing === 'bom' ? 1.0 : 0.8;
+            mult *= multChoque * (1 + 0.2 * (ator.votos?.length ?? 0));
             if (ator.forma) mult *= 1.25;
             if (tem(ator, 'atkUp')) mult *= 1.2;
             if (e.dominio && comb(e, e.dominio.dono)?.lado === ator.lado) mult *= 1.2;

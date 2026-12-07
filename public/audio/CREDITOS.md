@@ -69,4 +69,12 @@ Os arquivos em `amb/` e `fx/` foram editados e convertidos para MP3. As ambiênc
 | `derrota.mp3` | Mistura de [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), rubberduck, e [Ghost breath](https://opengameart.org/content/ghost-breath), qubodup | CC0 1.0 |
 | `retirada.mp3` | Mistura de [Random Sounds Samples](https://opengameart.org/content/random-sounds-samples), Augmentality (Brandon Morris), e [Swish – bamboo stick weapon swhoshes](https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes), qubodup | CC0 1.0 |
 
+## Trilha
+
+| Arquivo | Obra e autor | Licença |
+| --- | --- | --- |
+| `batalha/chefe.ogg` | [Boss_Koto](https://opengameart.org/content/bosskoto), G_P. É a prévia Ogg Vorbis (~112 kbps) que o próprio OpenGameArt gera a partir do mp3 original; sem edição | CC0 1.0 |
+
+As demais faixas (`mundo/*`, `batalha/comum`, `batalha/elite`, `vitoria`, `derrota`, `menu`) e os efeitos sem arquivo são sintetizados em `cliente/nucleo/som.ts`: não há gravação de terceiros neles.
+
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)

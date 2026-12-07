@@ -105,5 +105,5 @@ export const vila: ZonaDef = {
   entrada: { x: 20, z: 22.5 },
   objetos,
   inimigos: [],
-  hora: 'dia',
+  hora: 'tarde',
 };

@@ -3,26 +3,47 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>demos · virtualJRPG v2</title>
+    <title>Demos · virtualJRPG</title>
     <style>
-      body { margin: 0; background: #14181d; color: #e8e2d0; font-family: system-ui, sans-serif; }
-      main { max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
-      a { color: #7fe3ff; }
-      li { margin: 6px 0; }
+      html, body { margin: 0; min-height: 100%; }
+      body { color: #e9e2d0; font: 14px 'Inter', 'Segoe UI', system-ui, sans-serif; background: radial-gradient(ellipse at 70% 20%, #27345e 0, #14171f 46%, #0b0d12 80%) fixed; }
+      main { max-width: 620px; margin: 0 auto; padding: 12vh 24px 60px; }
+      .sobre { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 10px; letter-spacing: .4em; text-transform: uppercase; color: #c8a45a; }
+      .sobre::before { content: ''; width: 7px; height: 7px; background: #c8a45a; transform: rotate(45deg); }
+      h1 { margin: 12px 0 0; font: 600 56px/1 'Cormorant Garamond', 'Cinzel', 'Palatino Linotype', 'Book Antiqua', serif; letter-spacing: .14em; text-transform: uppercase; }
+      .divisor { display: flex; align-items: center; gap: 8px; margin: 22px 0 14px; }
+      .divisor::before, .divisor::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #c8a45a, #c8a45a22); }
+      .divisor::after { background: linear-gradient(90deg, #c8a45a22, transparent); }
+      .divisor i { width: 6px; height: 6px; background: #c8a45a; transform: rotate(45deg); }
+      p { margin: 0 0 14px; font: italic 18px/1.4 'Cormorant Garamond', 'Palatino Linotype', Georgia, serif; color: #a9a595; }
+      code { font: 13px Consolas, monospace; color: #e9e2d0; }
+      ul { margin: 0; padding: 0; list-style: none; }
+      li a { display: flex; align-items: baseline; gap: 14px; padding: 13px 4px; color: #e9e2d0; text-decoration: none; border-bottom: 1px solid #e9e2d01f; transition: background .14s; }
+      li a::before { content: ''; align-self: center; width: 7px; height: 7px; border: 1px solid #c8a45a; transform: rotate(45deg); transition: background .14s; }
+      li b { font: 600 20px/1 'Cormorant Garamond', 'Palatino Linotype', Georgia, serif; letter-spacing: .2em; text-transform: uppercase; }
+      li span { margin-left: auto; font: italic 16px/1.2 'Cormorant Garamond', 'Palatino Linotype', Georgia, serif; color: #a9a595; text-align: right; }
+      li a:hover, li a:focus-visible { outline: none; background: linear-gradient(90deg, #c8a45a22, transparent); }
+      li a:hover b, li a:focus-visible b { color: #f0d48a; }
+      li a:hover::before, li a:focus-visible::before { background: #c8a45a; }
+      .volta { display: inline-block; margin-top: 28px; font-weight: 600; font-size: 10px; letter-spacing: .26em; text-transform: uppercase; color: #a9a595; text-decoration: none; border-bottom: 1px solid #a9a59555; padding-bottom: 2px; }
+      .volta:hover { color: #f0d48a; border-color: #f0d48a; }
     </style>
   </head>
   <body>
     <main>
-      <h1>demos</h1>
-      <p>Cada módulo entrega sua demo offline aqui (rodar com <code>npm run dev</code>):</p>
+      <div class="sobre">virtualJRPG · sem servidor</div>
+      <h1>Demos</h1>
+      <div class="divisor"><i></i></div>
+      <p>Cada módulo roda sozinho aqui, com dados de exemplo (<code>npm run dev</code>).</p>
       <ul>
-        <li><a href="./mundo.html">mundo</a> — exploração (agente mundo)</li>
-        <li><a href="./batalha.html">batalha</a> — combate (agente animação)</li>
-        <li><a href="./vitrine.html">vitrine</a> — rigs lado a lado (agente 3D anime)</li>
-        <li><a href="./mandala.html">mandala</a> — grafo de habilidades (agente UI/narrativa)</li>
-        <li><a href="./ui.html">ui</a> — peças de interface (agente UI)</li>
+        <li><a href="./mundo.html"><b>Mundo</b><span>exploração em diorama</span></a></li>
+        <li><a href="./batalha.html"><b>Batalha</b><span>combate, câmera e QTE</span></a></li>
+        <li><a href="./vitrine.html"><b>Vitrine</b><span>personagens e yokai lado a lado</span></a></li>
+        <li><a href="./mandala.html"><b>Mandala</b><span>grafo de habilidades</span></a></li>
+        <li><a href="./ui.html"><b>Interface</b><span>HUD, menu em arco, QTE, telas</span></a></li>
+        <li><a href="./som.html"><b>Som</b><span>efeitos e trilha</span></a></li>
       </ul>
-      <p><a href="/">← virtualJRPG v2</a></p>
+      <a class="volta" href="/">Voltar à mesa</a>
     </main>
   </body>
 </html>

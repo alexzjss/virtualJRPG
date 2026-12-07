@@ -1,47 +1,50 @@
 // Setor Tsukuyomi — o Vínculo verdadeiro com a lua: sombra, ataques mentais (Sanidade), medo, sono, ilusões, selos e silêncio.
 // Trancado a quem tem o Vínculo. "Mundo do Tsukuyomi" e "Passo do Cão-de-Caça" NÃO moram aqui (Oculto, ramo "Contrato de Azazel").
-// Ramos: Luar (lâminas de luz fria), Pesadelo (mental), Miragem (ilusões), Selos da Lua, Fases (formas e Domínio).
+// Ramos (linhas): Luar, Pesadelo, Miragem, Selos da Lua, Sombra, Fases. Tema e progressão de cada um em RAMOS_TSUKUYOMI.
+// Estilo da Lua (Formas numeradas 1 a 8): Crescente, Crescente Dupla, Roda de Crescentes, Luar Gélido, Bote da Lua Nova,
+//   Lua Cheia Cadente, Noite de Geada, Mangetsu.
+// Linhas trancadas (requerLiberacao): Crescente Rubra (shukketsu), Crescente Abissal (susanoo), Selo Minguante Solar (amaterasu).
 // Preço típico do setor: a Sanidade de quem olha demais para a lua.
-import type { NoGrafo } from '../../shared/tipos';
+import type { NoGrafo, RamoInfo } from '../../shared/tipos';
 
 export const TSUKUYOMI: NoGrafo[] = [
   // ===================== LUAR: lâminas de luz fria =====================
   {
     id: 'tsukuyomi-crescente', nome: 'Crescente', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
     desc: 'Dois dedos riscam o ar e deixam um arco pálido, fino como unha cortada. Ele voa sem som e só é visto quando já passou.',
-    grau: 1, xp: 10, rel: 'raiz', requer: [],
+    grau: 1, xp: 10, rel: 'raiz', requer: [], numero: 1,
     elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 10, ct: 80, custo: { aura: 3 },
-    anim: { familia: 'corte', camera: 'ombro' },
+    anim: { familia: 'corte', camera: 'ombro', kanji: '弧' },
   },
   {
     id: 'tsukuyomi-crescente-dupla', nome: 'Crescente Dupla', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
     desc: 'Um arco de cada mão, cruzados. O alvo desvia do que vê e entra no caminho do outro.',
-    grau: 2, xp: 20, rel: 'evolucao', requer: ['tsukuyomi-crescente'],
+    grau: 2, xp: 20, rel: 'evolucao', requer: ['tsukuyomi-crescente'], numero: 2,
     elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 17, golpes: 2, ct: 90, custo: { aura: 6 },
-    anim: { familia: 'corte', camera: 'lateral' },
+    anim: { familia: 'corte', camera: 'lateral', kanji: '双弧' },
   },
   {
     id: 'tsukuyomi-roda-de-crescentes', nome: 'Roda de Crescentes', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
     desc: 'O usuário gira no lugar e os arcos saem em roda, na altura do pescoço. Ninguém na linha inimiga fica fora do raio.',
-    grau: 3, xp: 40, rel: 'evolucao', requer: ['tsukuyomi-crescente-dupla'],
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['tsukuyomi-crescente-dupla'], numero: 3,
     elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigos', poder: 17, ct: 110, custo: { aura: 10 },
-    anim: { familia: 'onda', camera: 'orbita' },
+    anim: { familia: 'onda', camera: 'orbita', kanji: '月輪' },
   },
   {
     id: 'tsukuyomi-lua-cheia-cadente', nome: 'Lua Cheia Cadente', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
     desc: 'Um turno juntando os arcos acima da cabeça até fecharem um disco. O disco cai inteiro em cima de um só alvo, e o peso da luz o deixa arrastando os pés.',
-    grau: 4, xp: 70, rel: 'evolucao', requer: ['tsukuyomi-roda-de-crescentes'],
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['tsukuyomi-roda-de-crescentes'], choque: true, numero: 6,
     elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 35, ct: 120, carga: 1, custo: { aura: 14 },
     efeitos: [{ t: 'cond', cond: 'lento', turnos: 2 }, { t: 'quebra', v: 12 }],
-    anim: { familia: 'projetil', camera: 'aerea', cutin: true, kanji: '満月' },
+    anim: { familia: 'projetil', camera: 'aerea', cutin: true, kanji: '落月' },
   },
   {
     id: 'tsukuyomi-luar-gelido', nome: 'Luar Gélido', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
     desc: 'A luz da lua nunca foi quente; aqui ela para de fingir. Os arcos chegam brancos de geada e o corte não sangra: endurece.',
-    grau: 3, xp: 45, rel: 'infusao', infusao: 'frio', requer: ['tsukuyomi-crescente-dupla'],
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'frio', requer: ['tsukuyomi-crescente-dupla'], numero: 4,
     elemento: 'frio', attr: 'INT', alvo: 'inimigo', poder: 22, golpes: 2, custo: { aura: 10 },
     efeitos: [{ t: 'cond', cond: 'lento', turnos: 2 }, { t: 'cond', cond: 'congelado', turnos: 1, chance: 25 }],
-    anim: { familia: 'corte', camera: 'lateral' },
+    anim: { familia: 'corte', camera: 'lateral', kanji: '霜月' },
   },
   {
     id: 'tsukuyomi-fio-prateado', nome: 'Fio Prateado', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'passiva',
@@ -61,10 +64,50 @@ export const TSUKUYOMI: NoGrafo[] = [
   {
     id: 'tsukuyomi-mangetsu-a-lua-desce', nome: 'Mangetsu: A Lua Desce', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
     desc: 'O usuário estende a mão e a lua aceita o convite. Ela desce até encher o céu inteiro, todo selo no campo estoura de uma vez, e quem sobrevive não quer mais olhar para cima.',
-    grau: 5, xp: 130, rel: 'fusao', requer: ['tsukuyomi-lua-cheia-cadente', 'tsukuyomi-mare-de-selos'],
+    grau: 5, xp: 130, rel: 'fusao', requer: ['tsukuyomi-lua-cheia-cadente', 'tsukuyomi-mare-de-selos'], numero: 8,
     elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigos', poder: 35, ct: 130, limite: true,
     efeitos: [{ t: 'detonar', oque: 'selo', poder: 22 }, { t: 'cond', cond: 'medo', turnos: 2 }, { t: 'quebra', v: 20 }],
     anim: { familia: 'area', camera: 'aerea', cutin: true, cutscene: true, kanji: '満月' },
+  },
+  {
+    id: 'tsukuyomi-crescente-rubra', nome: 'Crescente Rubra', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
+    desc: 'Os dois dedos passam primeiro pela palma aberta, e o arco sai vermelho. Continua sem som, mas o corte que deixa não fecha. O sangue da tinta é de quem risca.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'shukketsu', requerLiberacao: 'shukketsu', requer: ['tsukuyomi-crescente'],
+    elemento: 'shukketsu', attr: 'INT', alvo: 'inimigo', poder: 15, ct: 80, custo: { aura: 5, hpPct: 4 },
+    efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 3 }],
+    anim: { familia: 'corte', camera: 'ombro' },
+  },
+  {
+    id: 'tsukuyomi-roda-de-crescentes-rubras', nome: 'Roda de Crescentes Rubras', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
+    desc: 'O mesmo giro da roda, com a palma sangrando aberta. Os arcos saem vermelhos, e a linha inimiga inteira fica com um risco que não estanca. Tingir tantos custa mais sangue.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['tsukuyomi-crescente-rubra'],
+    elemento: 'shukketsu', attr: 'INT', alvo: 'inimigos', poder: 16, ct: 110, custo: { aura: 10, hpPct: 7 },
+    efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 2 }],
+    anim: { familia: 'onda', camera: 'orbita' },
+  },
+  {
+    id: 'tsukuyomi-crescente-abissal', nome: 'Crescente Abissal', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
+    desc: 'O arco é riscado para baixo e volta como a maré que a lua puxa: frio, pesado, salgado. Encharca o alvo e o arrasta um passo para trás na ordem.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'susanoo', requerLiberacao: 'susanoo', requer: ['tsukuyomi-crescente'],
+    elemento: 'susanoo', attr: 'INT', alvo: 'inimigo', poder: 15, ct: 90, custo: { aura: 6 },
+    efeitos: [{ t: 'cond', cond: 'molhado', turnos: 2 }, { t: 'empurrar', v: 15 }],
+    anim: { familia: 'corte', camera: 'lateral' },
+  },
+  {
+    id: 'tsukuyomi-ressaca-de-crescentes', nome: 'Ressaca de Crescentes', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
+    desc: 'A maré inteira responde ao gesto. Os arcos abissais vêm em onda rasa, molham a linha toda e a puxam para trás, como a ressaca leva o que ficou na areia.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['tsukuyomi-crescente-abissal'],
+    elemento: 'susanoo', attr: 'INT', alvo: 'inimigos', poder: 16, ct: 110, custo: { aura: 11 },
+    efeitos: [{ t: 'cond', cond: 'molhado', turnos: 2 }, { t: 'empurrar', v: 15 }],
+    anim: { familia: 'onda', camera: 'travelling' },
+  },
+  {
+    id: 'tsukuyomi-noite-de-geada', nome: 'Noite de Geada', setor: 'tsukuyomi', ramo: 'Luar', tipo: 'ataque',
+    desc: 'O luar gélido deixa de ser arco e vira a noite inteira: a geada desce sobre o campo sem vento e sem som. O usuário fica parado no meio dela, e o frio entra também na cabeça.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['tsukuyomi-luar-gelido'], numero: 7,
+    elemento: 'frio', attr: 'INT', alvo: 'inimigos', poder: 24, ct: 120, custo: { aura: 14, san: 3 },
+    efeitos: [{ t: 'cond', cond: 'lento', turnos: 2 }, { t: 'cond', cond: 'congelado', turnos: 1, chance: 30 }],
+    anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '霜夜' },
   },
 
   // ===================== PESADELO: golpes na Sanidade =====================
@@ -87,7 +130,7 @@ export const TSUKUYOMI: NoGrafo[] = [
   {
     id: 'tsukuyomi-pesadelo-vivo', nome: 'Pesadelo Vivo', setor: 'tsukuyomi', ramo: 'Pesadelo', tipo: 'mental',
     desc: 'A coisa sai de trás e anda pelo campo. Cada inimigo a enxerga com uma cara diferente, e todos recuam ao mesmo tempo.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['tsukuyomi-pavor-noturno'],
+    grau: 3, xp: 45, rel: 'derivada', requer: ['tsukuyomi-pavor-noturno'],
     elemento: 'tsukuyomi', attr: 'CAR', alvo: 'inimigos', poder: 15, ct: 110, custo: { aura: 11 },
     efeitos: [{ t: 'cond', cond: 'medo', turnos: 2, chance: 60 }],
     anim: { familia: 'area', camera: 'travelling' },
@@ -146,6 +189,31 @@ export const TSUKUYOMI: NoGrafo[] = [
     efeitos: [{ t: 'cond', cond: 'medo', turnos: 2 }, { t: 'cond', cond: 'cego', turnos: 2, chance: 60 }],
     anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '月蝕' },
   },
+  {
+    id: 'tsukuyomi-terror-noturno', nome: 'Terror Noturno', setor: 'tsukuyomi', ramo: 'Pesadelo', tipo: 'mental',
+    desc: 'A coisa que estava atrás dos aliados dá um passo e põe a mão no ombro do alvo. Ele não grita. Fica onde está, sem conseguir se mexer, enquanto a vez dele passa.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['tsukuyomi-pavor-noturno'],
+    elemento: 'tsukuyomi', attr: 'CAR', alvo: 'inimigo', poder: 23, ct: 110, custo: { aura: 10 },
+    efeitos: [{ t: 'cond', cond: 'medo', turnos: 2 }, { t: 'empurrar', v: 25 }],
+    anim: { familia: 'ritual', camera: 'aproximacao' },
+  },
+  {
+    id: 'tsukuyomi-voto-da-noite-em-claro', nome: 'Voto da Noite em Claro', setor: 'tsukuyomi', ramo: 'Pesadelo', tipo: 'voto',
+    desc: 'O usuário jura à lua não fechar os olhos até a luta acabar. Ela aceita e fica olhando de volta. Cada técnica sai mais afiada, e cada turno de olhos abertos leva um pouco do juízo.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['tsukuyomi-olhos-de-coruja'],
+    elemento: 'tsukuyomi', alvo: 'self', ct: 30,
+    voto: { mods: { danoAura: 20, crit: 10, acerto: 5 }, restricao: { t: 'preco', rec: 'san', v: 2 } },
+    anim: { familia: 'ritual', camera: 'aproximacao', kanji: '誓' },
+  },
+  {
+    id: 'tsukuyomi-tripla-eclipse-de-sangue', nome: 'Eclipse de Sangue', setor: 'tsukuyomi', ramo: 'Pesadelo', tipo: 'ataque',
+    desc: 'Três mãos erguidas. A de Tsukuyomi empurra a lua para a frente do sol que o primeiro acendeu, e o sangue do terceiro sobe para tingi-la. No escuro vermelho do meio-dia é o usuário quem segura o disco no lugar, e os três pagam em Aura, sangue e juízo.',
+    grau: 5, xp: 125, rel: 'tripla', requer: ['tsukuyomi-dupla-amaterasu-eclipse'],
+    dupla: { parceiro: 'amaterasu-tripla-eclipse-de-sangue', parceiro2: 'shukketsu-tripla-eclipse-de-sangue' },
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigos', poder: 36, ct: 130, custo: { aura: 18, hpPct: 8, san: 4 },
+    efeitos: [{ t: 'cond', cond: 'cego', turnos: 2 }, { t: 'cond', cond: 'medo', turnos: 2 }, { t: 'cond', cond: 'sangramento', turnos: 3 }],
+    anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '血蝕' },
+  },
 
   // ===================== MIRAGEM: a lua na água =====================
   {
@@ -194,10 +262,10 @@ export const TSUKUYOMI: NoGrafo[] = [
   {
     id: 'tsukuyomi-bote-da-lua-nova', nome: 'Bote da Lua Nova', setor: 'tsukuyomi', ramo: 'Miragem', tipo: 'ataque',
     desc: 'Um corte que vem de onde não há ninguém. Não dá para desviar do que não se vê, e alvo marcado é alvo morto.',
-    grau: 3, xp: 45, rel: 'derivada', requer: ['tsukuyomi-veu-da-lua-nova'],
+    grau: 3, xp: 45, rel: 'derivada', requer: ['tsukuyomi-veu-da-lua-nova'], numero: 5,
     elemento: 'tsukuyomi', attr: 'DES', alvo: 'inimigo', poder: 24, ct: 90, custo: { aura: 9 },
     efeitos: [{ t: 'certeiro' }, { t: 'contra', cond: 'marcado', mult: 1.5 }],
-    anim: { familia: 'corte', camera: 'corte-seco' },
+    anim: { familia: 'corte', camera: 'corte-seco', kanji: '朔' },
   },
   {
     id: 'tsukuyomi-lua-falsa', nome: 'Lua Falsa', setor: 'tsukuyomi', ramo: 'Miragem', tipo: 'suporte',
@@ -220,6 +288,39 @@ export const TSUKUYOMI: NoGrafo[] = [
     grau: 2, xp: 20, rel: 'derivada', requer: ['tsukuyomi-veu-da-lua-nova'],
     elemento: 'tsukuyomi',
     passiva: { gatilho: { em: 'inicio', efeitos: [{ t: 'cond', cond: 'furtivo', turnos: 1, em: 'self' }] } },
+  },
+  {
+    id: 'tsukuyomi-o-reflexo-corta', nome: 'O Reflexo Corta', setor: 'tsukuyomi', ramo: 'Miragem', tipo: 'passiva',
+    desc: 'O reflexo deixado para trás não é mais só imagem. Numa esquiva no tempo exato, ele risca um arco em quem o atravessou.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['tsukuyomi-onde-eu-nao-estou'],
+    elemento: 'tsukuyomi',
+    passiva: { gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'golpe', poder: 14, elemento: 'tsukuyomi' }] } },
+  },
+  {
+    id: 'tsukuyomi-ceu-de-luas-falsas', nome: 'Céu de Luas Falsas', setor: 'tsukuyomi', ramo: 'Miragem', tipo: 'suporte',
+    desc: 'Um disco pálido sobre cada cabeça inimiga. O céu fica cheio de luas que não existem, e todas apontam para baixo.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['tsukuyomi-lua-falsa'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigos', ct: 90, custo: { aura: 10 },
+    efeitos: [{ t: 'cond', cond: 'marcado', turnos: 2 }],
+    anim: { familia: 'selo', camera: 'aerea' },
+  },
+  {
+    id: 'tsukuyomi-poca-funda', nome: 'Poça Funda', setor: 'tsukuyomi', ramo: 'Miragem', tipo: 'passiva',
+    desc: 'A poça deixada no lugar fica mais funda e mais parecida. A Lua n\'Água custa menos, e o passo para o lado já adianta o próximo.',
+    grau: 2, xp: 20, rel: 'maestria', requer: ['tsukuyomi-lua-n-agua'],
+    elemento: 'tsukuyomi',
+    passiva: { amplia: { no: 'tsukuyomi-lua-n-agua', aura: -1, efeitos: [{ t: 'acelerar', v: 15, em: 'self' }] } },
+  },
+  {
+    id: 'tsukuyomi-kyoka-suigetsu-flor-no-espelho-lua-n-agua', nome: "Kyoka Suigetsu: Flor no Espelho, Lua n'Água", setor: 'tsukuyomi', ramo: 'Miragem', tipo: 'suporte',
+    desc: 'A tela de papel some e fica só o lago. Tudo o que o inimigo vê dos aliados é flor em espelho e lua em água: está ali, e a mão não alcança. Sustentar um lago inteiro de mentiras custa caro à mente que as conta.',
+    grau: 5, xp: 120, rel: 'evolucao', requer: ['tsukuyomi-teatro-de-sombras'],
+    elemento: 'tsukuyomi', attr: 'AGI', alvo: 'aliados', ct: 120, custo: { aura: 18, san: 5 },
+    efeitos: [
+      { t: 'cond', cond: 'evasao', turnos: 3, em: 'aliados' }, { t: 'cond', cond: 'furtivo', turnos: 2, em: 'aliados' },
+      { t: 'cond', cond: 'marcado', turnos: 3, em: 'inimigos' },
+    ],
+    anim: { familia: 'buff', camera: 'orbita', cutin: true, kanji: '水月' },
   },
 
   // ===================== SELOS DA LUA: marcas que vencem com o tempo =====================
@@ -286,22 +387,111 @@ export const TSUKUYOMI: NoGrafo[] = [
     elemento: 'tsukuyomi',
     passiva: { amplia: { no: 'tsukuyomi-selo-minguante', aura: -1, efeitos: [{ t: 'cond', cond: 'silencio', turnos: 1, chance: 30 }] } },
   },
+  {
+    id: 'tsukuyomi-selo-minguante-solar', nome: 'Selo Minguante Solar', setor: 'tsukuyomi', ramo: 'Selos da Lua', tipo: 'ataque',
+    desc: 'A mesma lua fina na pele, riscada com luz de sol. Enquanto afina, brilha na cara de quem a carrega; quando some, estoura em clarão.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'amaterasu', requerLiberacao: 'amaterasu', requer: ['tsukuyomi-selo-minguante'],
+    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigo', poder: 12, custo: { aura: 6 },
+    efeitos: [{ t: 'selo', turnos: 2, poder: 10 }, { t: 'cond', cond: 'cego', turnos: 1, chance: 50 }],
+    anim: { familia: 'selo', camera: 'ombro' },
+  },
+  {
+    id: 'tsukuyomi-selo-crescente-solar', nome: 'Selo Crescente Solar', setor: 'tsukuyomi', ramo: 'Selos da Lua', tipo: 'ataque',
+    desc: 'A marca solar engorda em vez de afinar, como um sol nascendo na pele do alvo. Ele passa os dois turnos sem conseguir olhar para o próprio corpo, e o estouro é pior.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['tsukuyomi-selo-minguante-solar'],
+    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigo', poder: 18, custo: { aura: 10 },
+    efeitos: [{ t: 'selo', turnos: 2, poder: 20 }, { t: 'cond', cond: 'cego', turnos: 2, chance: 70 }],
+    anim: { familia: 'selo', camera: 'aproximacao' },
+  },
+  {
+    id: 'tsukuyomi-silencio-da-lua-nova', nome: 'Silêncio da Lua Nova', setor: 'tsukuyomi', ramo: 'Selos da Lua', tipo: 'mental',
+    desc: 'A mordaça é escrita no ar, não numa língua só. Por um instante o campo fica como noite sem lua: do outro lado, ninguém acha a primeira palavra.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['tsukuyomi-mordaca-de-luar'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigos', poder: 14, ct: 110, custo: { aura: 11 },
+    efeitos: [{ t: 'cond', cond: 'silencio', turnos: 2, chance: 50 }],
+    anim: { familia: 'selo', camera: 'travelling' },
+  },
+  {
+    id: 'tsukuyomi-estilhacar-o-ceu', nome: 'Estilhaçar o Céu', setor: 'tsukuyomi', ramo: 'Selos da Lua', tipo: 'ataque',
+    desc: 'O mesmo estalo de dedos, e toda lua desenhada no campo racha junta. Quem estala escuta cada uma delas quebrar por dentro da própria cabeça.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['tsukuyomi-quebrar-a-lua'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigos', poder: 22, ct: 110, custo: { aura: 14, san: 3 },
+    efeitos: [{ t: 'detonar', oque: 'selo', poder: 18 }],
+    anim: { familia: 'selo', camera: 'aerea', cutin: true, kanji: '砕月' },
+  },
+
+  // ===================== SOMBRA: o que a lua deixa no chão =====================
+  {
+    id: 'tsukuyomi-sombra-comprida', nome: 'Sombra Comprida', setor: 'tsukuyomi', ramo: 'Sombra', tipo: 'ataque',
+    desc: 'À luz da lua toda sombra é comprida. A do usuário estica pelo chão e morde o calcanhar do alvo.',
+    grau: 1, xp: 10, rel: 'raiz', requer: [],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 9, ct: 80, custo: { aura: 3 },
+    efeitos: [{ t: 'cond', cond: 'lento', turnos: 1, chance: 50 }],
+    anim: { familia: 'agarrao', camera: 'lateral' },
+  },
+  {
+    id: 'tsukuyomi-sombra-que-segura', nome: 'Sombra que Segura', setor: 'tsukuyomi', ramo: 'Sombra', tipo: 'ataque',
+    desc: 'A sombra não morde e solta: fecha os dedos no tornozelo e fica. O alvo puxa a perna e o chão puxa de volta.',
+    grau: 2, xp: 25, rel: 'evolucao', requer: ['tsukuyomi-sombra-comprida'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 14, custo: { aura: 6 },
+    efeitos: [{ t: 'cond', cond: 'enraizado', turnos: 2, chance: 60 }],
+    anim: { familia: 'agarrao', camera: 'lateral' },
+  },
+  {
+    id: 'tsukuyomi-costurar-sombras', nome: 'Costurar Sombras', setor: 'tsukuyomi', ramo: 'Sombra', tipo: 'ataque',
+    desc: 'A sombra passa de pé em pé como linha por agulha, costurando as dos inimigos umas nas outras. Quando um tenta andar, arrasta os demais.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['tsukuyomi-sombra-que-segura'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigos', poder: 15, ct: 110, custo: { aura: 11 },
+    efeitos: [{ t: 'cond', cond: 'enraizado', turnos: 1, chance: 50 }, { t: 'empurrar', v: 15 }],
+    anim: { familia: 'area', camera: 'travelling' },
+  },
+  {
+    id: 'tsukuyomi-enterro-de-sombra', nome: 'Enterro de Sombra', setor: 'tsukuyomi', ramo: 'Sombra', tipo: 'ataque',
+    desc: 'A linha é puxada de uma vez, e a sombra de um só alvo abre como cova. Ele afunda nela até a cintura; lá embaixo não tem som. Para segurá-lo o usuário desce um pouco junto, e volta com menos juízo.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['tsukuyomi-costurar-sombras'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 31, ct: 120, custo: { aura: 14, san: 3 },
+    efeitos: [{ t: 'cond', cond: 'enraizado', turnos: 2 }, { t: 'cond', cond: 'silencio', turnos: 2 }],
+    anim: { familia: 'agarrao', camera: 'aproximacao', cutin: true, kanji: '影葬' },
+  },
+  {
+    id: 'tsukuyomi-pisar-na-sombra', nome: 'Pisar na Sombra', setor: 'tsukuyomi', ramo: 'Sombra', tipo: 'ataque',
+    desc: 'Em vez de mandar a própria sombra, o usuário pisa na do alvo e leva um pedaço dela na sola. A Aura que ela guardava passa para quem pisou.',
+    grau: 2, xp: 20, rel: 'derivada', requer: ['tsukuyomi-sombra-comprida'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 12, ct: 80, custo: { aura: 4 },
+    efeitos: [{ t: 'drenar', rec: 'aura', pct: 50 }],
+    anim: { familia: 'chute', camera: 'ombro' },
+  },
+  {
+    id: 'tsukuyomi-sombra-roubada', nome: 'Sombra Roubada', setor: 'tsukuyomi', ramo: 'Sombra', tipo: 'ataque',
+    desc: 'A sombra pisada é arrancada inteira do chão e enrolada no braço. O alvo continua de pé, mas sem ela pesa menos no mundo: os golpes dele saem fracos.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['tsukuyomi-pisar-na-sombra'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 20, custo: { aura: 8 },
+    efeitos: [{ t: 'drenar', rec: 'aura', pct: 60 }, { t: 'cond', cond: 'fraco', turnos: 2 }],
+    anim: { familia: 'agarrao', camera: 'aproximacao' },
+  },
+  {
+    id: 'tsukuyomi-sombra-atenta', nome: 'Sombra Atenta', setor: 'tsukuyomi', ramo: 'Sombra', tipo: 'passiva',
+    desc: 'A sombra comprida apara junto com o dono. Num aparo no tempo exato, ela continua o movimento sozinha e acerta quem atacou.',
+    grau: 2, xp: 25, rel: 'derivada', requer: ['tsukuyomi-sombra-comprida'],
+    elemento: 'tsukuyomi',
+    passiva: { gatilho: { em: 'aparoPerfeito', efeitos: [{ t: 'golpe', poder: 10, elemento: 'tsukuyomi' }] } },
+  },
 
   // ===================== FASES: vestir a lua =====================
   {
     id: 'tsukuyomi-manto-da-lua-nova', nome: 'Manto da Lua Nova', setor: 'tsukuyomi', ramo: 'Fases', tipo: 'forma',
-    desc: 'O véu deixa de ser um truque e vira roupa: um manto sem cor que engole o contorno do corpo. Rápido e preciso enquanto dura; quando cai, o usuário aparece no meio do campo, aberto.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['tsukuyomi-veu-da-lua-nova'],
+    desc: 'O véu deixa de ser um truque e vira roupa: um manto sem cor que engole o contorno do corpo. Rápido e preciso enquanto dura. Vestir a noite gasta a mente aos poucos, e quando o manto cai o usuário aparece no meio do campo, aberto.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['tsukuyomi-veu-da-lua-nova'],
     elemento: 'tsukuyomi', attr: 'AGI', alvo: 'self', ct: 70, custo: { aura: 8 },
-    forma: { turnos: 3, mods: { agi: 6, crit: 10, acerto: 5 }, dreno: { rec: 'aura', v: 2 }, fim: [{ t: 'cond', cond: 'exposto', turnos: 1, em: 'self' }] },
+    forma: { turnos: 3, estagio: 1, mods: { agi: 6, crit: 10, acerto: 5 }, dreno: { rec: 'san', v: 1 }, fim: [{ t: 'cond', cond: 'exposto', turnos: 1, em: 'self' }] },
     anim: { familia: 'forma', camera: 'orbita' },
   },
   {
     id: 'tsukuyomi-face-da-lua-cheia', nome: 'Face da Lua Cheia', setor: 'tsukuyomi', ramo: 'Fases', tipo: 'forma',
-    desc: 'Uma máscara branca e lisa cresce sobre o rosto, e uma roda de arcos gira devagar atrás da nuca. Tudo o que o usuário lança pesa mais. A máscara mostra a ele os pesadelos que distribui, e quando sai ele treme.',
-    grau: 4, xp: 80, rel: 'fusao', requer: ['tsukuyomi-pesadelo-vivo', 'tsukuyomi-roda-de-crescentes'],
+    desc: 'O manto sem cor ganha um rosto: uma máscara branca e lisa cresce sobre a cara, cheia como a lua que saiu do escuro. Tudo o que o usuário lança pesa mais. A máscara mostra a ele os pesadelos que distribui, e quando sai ele treme.',
+    grau: 4, xp: 80, rel: 'evolucao', requer: ['tsukuyomi-manto-da-lua-nova', 'tsukuyomi-pesadelo-vivo'],
     elemento: 'tsukuyomi', attr: 'INT', alvo: 'self', ct: 80, custo: { aura: 12 },
-    forma: { turnos: 4, mods: { danoAura: 20, acerto: 8 }, dreno: { rec: 'san', v: 2 }, fim: [{ t: 'cond', cond: 'medo', turnos: 2, em: 'self' }] },
+    forma: { turnos: 4, estagio: 2, mods: { danoAura: 20, acerto: 8 }, dreno: { rec: 'san', v: 2 }, fim: [{ t: 'cond', cond: 'medo', turnos: 2, em: 'self' }] },
     anim: { familia: 'forma', camera: 'aproximacao', cutin: true, kanji: '望' },
   },
   {
@@ -310,7 +500,7 @@ export const TSUKUYOMI: NoGrafo[] = [
     grau: 5, xp: 130, rel: 'evolucao', requer: ['tsukuyomi-face-da-lua-cheia'],
     elemento: 'tsukuyomi', attr: 'INT', alvo: 'self', ct: 90, custo: { aura: 18 },
     forma: {
-      turnos: 4, mods: { danoAura: 35, agi: 8, crit: 10, acerto: 10, def: -3 }, dreno: { rec: 'san', v: 3 },
+      turnos: 4, estagio: 3, mods: { danoAura: 35, agi: 8, crit: 10, acerto: 10, def: -3 }, dreno: { rec: 'san', v: 3 },
       fim: [{ t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }, { t: 'cond', cond: 'medo', turnos: 2, em: 'self' }],
     },
     anim: { familia: 'forma', camera: 'aproximacao', cutin: true, cutscene: true, kanji: '月読' },
@@ -333,4 +523,36 @@ export const TSUKUYOMI: NoGrafo[] = [
     },
     anim: { familia: 'dominio', camera: 'aerea', cutin: true, cutscene: true, kanji: '夜国' },
   },
+  {
+    id: 'tsukuyomi-olhar-da-mascara', nome: 'Olhar da Máscara', setor: 'tsukuyomi', ramo: 'Fases', tipo: 'mental',
+    desc: 'A máscara não tem olhos, e mesmo assim o alvo sente que é olhado. Esquece o que ia dizer e o que ia fazer. Por trás da máscara, o usuário vê o que ele vê.',
+    grau: 4, xp: 65, rel: 'derivada', requer: ['tsukuyomi-face-da-lua-cheia'], naForma: 'tsukuyomi-face-da-lua-cheia',
+    elemento: 'tsukuyomi', attr: 'CAR', alvo: 'inimigo', poder: 28, ct: 90, custo: { aura: 11, san: 2 },
+    efeitos: [{ t: 'cond', cond: 'medo', turnos: 2 }, { t: 'cond', cond: 'silencio', turnos: 2, chance: 60 }],
+    anim: { familia: 'ritual', camera: 'aproximacao', cutin: true, kanji: '面' },
+  },
+  {
+    id: 'tsukuyomi-contagem-dos-meses', nome: 'Contagem dos Meses', setor: 'tsukuyomi', ramo: 'Fases', tipo: 'mental',
+    desc: 'O deus levanta um dedo para cada inimigo e conta. Cada um recebe a lua do mês em que vai morrer, e ela enche num turno só. Contar junto com um deus leva o juízo de quem empresta a boca.',
+    grau: 5, xp: 115, rel: 'derivada', requer: ['tsukuyomi-tsukuyomi-no-mikoto'], naForma: 'tsukuyomi-tsukuyomi-no-mikoto',
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigos', poder: 33, ct: 120, custo: { aura: 16, san: 5 },
+    efeitos: [{ t: 'selo', turnos: 1, poder: 22 }],
+    anim: { familia: 'ritual', camera: 'aerea', cutin: true, kanji: '暦' },
+  },
+];
+
+/** As linhas do setor: do que cada ramo trata e como progride do primeiro ao último nó. */
+export const RAMOS_TSUKUYOMI: RamoInfo[] = [
+  { setor: 'tsukuyomi', ramo: 'Luar', tema: 'Arcos de luz fria riscados no ar: o ataque direto da lua, silencioso e fino.',
+    progressao: 'Um Crescente vira dois, depois uma Roda, e os arcos se fecham no disco da Lua Cheia Cadente (Choque) até a lua inteira descer em Mangetsu. Ao lado correm o luar de geada, livre, e os arcos Rubros e Abissais, trancados.' },
+  { setor: 'tsukuyomi', ramo: 'Pesadelo', tema: 'Golpes na Sanidade: medo e sono em vez de ferida.',
+    progressao: 'Sussurro, Pavor e Terror Noturno são o mesmo medo em três graus; Pesadelo Vivo é a versão em área, que deita sobre todos em Noite Sem Fim. Da mesma voz saem a canção que adormece e a mão que come o sonho.' },
+  { setor: 'tsukuyomi', ramo: 'Miragem', tema: 'A lua na água: reflexos que desviam golpes, escondem o grupo e marcam o inimigo.',
+    progressao: 'O reflexo deixado numa poça vira passo, depois lago para o grupo, depois Teatro de Sombras e por fim Kyoka Suigetsu. O véu sem reflexo dá o Bote; a lua pendurada no inimigo vira um céu de marcas; a esquiva exata passa a cortar.' },
+  { setor: 'tsukuyomi', ramo: 'Selos da Lua', tema: 'Marcas que enchem como a lua e estouram na hora marcada, ou antes, a um estalo.',
+    progressao: 'O Selo Minguante engorda em Crescente e em Lua Cheia, e desce sobre todos na Maré de Selos. Quebrar a Lua detona um selo antes da hora e Estilhaçar o Céu detona todos; a Mordaça leva a marca para a língua. A linha Solar é trancada.' },
+  { setor: 'tsukuyomi', ramo: 'Sombra', tema: 'A sombra como mão: segura o inimigo no lugar, atrasa a vez dele e rouba Aura.',
+    progressao: 'A Sombra Comprida morde, depois segura, depois costura a linha inimiga inteira e por fim enterra um alvo na própria sombra. Pisando na sombra do outro, o usuário leva a Aura dele; a própria sombra aprende a aparar junto.' },
+  { setor: 'tsukuyomi', ramo: 'Fases', tema: 'Vestir a lua: a transformação em três estágios, da lua nova ao deus, paga em Sanidade.',
+    progressao: 'Manto da Lua Nova, Face da Lua Cheia e Tsukuyomi-no-Mikoto são fases da mesma forma, cada uma com mais poder e menos juízo; as duas últimas liberam o Olhar da Máscara e a Contagem dos Meses. A linha fecha no Domínio Yoru-no-Osukuni.' },
 ];

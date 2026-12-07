@@ -1,6 +1,6 @@
 // Peças comuns aos três rigs: curvas, relógio de animação, efeitos por animação, materiais com rim, sombra de mancha e caches.
 import * as THREE from 'three';
-import { materialCel, TINTA } from '../nucleo/cel';
+import { contorno, materialCel, TINTA } from '../nucleo/cel';
 import type { AnimNome } from '../nucleo/contratos';
 
 export const EM_LACO: ReadonlySet<AnimNome> = new Set<AnimNome>(['parado', 'andar', 'correr', 'guarda', 'caido']);
@@ -133,8 +133,11 @@ export function efeitosAnim(anim: AnimNome, fase: number, t: number, s: EfeitosA
 /** Uniforme de rim compartilhado por todos os materiais de um rig (cor-tema). */
 export interface Rim { value: THREE.Color }
 
-/** materialCel + rim light chapado (borda dura) na cor-tema. */
-export function materialCelRim(cor: string, rim: Rim, opts?: { emissivo?: string; lados?: THREE.Side }): THREE.MeshToonMaterial {
+/**
+ * materialCel + filete de luz de contorno: faixa dura, fria (luar) com um pouco da cor-tema, só na borda voltada para a luz
+ * principal. É o que separa o personagem de tinta escura do fundo noturno. `rim` preto desliga o filete.
+ */
+export function materialCelRim(cor: string, rim: Rim, opts?: { emissivo?: string; lados?: THREE.Side; mapa?: THREE.Texture }): THREE.MeshToonMaterial {
   const m = materialCel(cor, opts);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRim = rim;
@@ -142,43 +145,30 @@ export function materialCelRim(cor: string, rim: Rim, opts?: { emissivo?: string
       .replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
       .replace(
         '#include <opaque_fragment>',
-        `float rimV = 1.0 - saturate( dot( normalize( normal ), normalize( vViewPosition ) ) );
-\toutgoingLight += uRim * step( 0.8, rimV ) * 0.32;
-\t#include <opaque_fragment>`,
+        `{
+		vec3 rimN = normalize( normal );
+		float rimV = 1.0 - saturate( dot( rimN, normalize( vViewPosition ) ) );
+		#if NUM_DIR_LIGHTS > 0
+			vec3 rimL = directionalLights[ 0 ].direction;
+		#else
+			vec3 rimL = normalize( vec3( -0.5, 0.6, 0.3 ) );
+		#endif
+		float rimM = step( 0.66, rimV ) * step( 0.18, dot( rimN, rimL ) ) * step( 0.001, uRim.r + uRim.g + uRim.b );
+		outgoingLight = mix( outgoingLight, mix( vec3( 0.8, 0.88, 1.0 ), uRim, 0.22 ), rimM * 0.9 );
+	}
+	#include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'cel-rim';
+  m.customProgramCacheKey = () => 'cel-rim-2';
   return m;
 }
 
-const matsContorno = new Map<string, THREE.MeshBasicMaterial>();
 /**
- * Contorno em casca invertida (BackSide expandida pela normal), na cor-tinta.
- * Versão local do `contorno` de nucleo/cel.ts: aquele usa `objectNormal`, que o MeshBasicMaterial não declara
- * (o shader não compila). Aqui a expansão usa o atributo `normal`. O material é compartilhado por espessura.
- * A expansão é em espaço local: não use escala nas malhas, só nos grupos.
+ * Contorno de tinta do personagem: casca invertida com espessura constante na tela (ver `contorno` em nucleo/cel.ts).
+ * `espessura` segue em "metros nominais" por compatibilidade (0,011 ≈ 3,8 px de silhueta; 0,006 ≈ 2,1 px de detalhe).
  */
 export function contornoTinta(malha: THREE.Mesh, espessura = 0.011, cor = TINTA): THREE.Mesh {
-  const chave = `${espessura.toFixed(4)}|${cor}`;
-  let material = matsContorno.get(chave);
-  if (!material) {
-    material = new THREE.MeshBasicMaterial({ color: cor, side: THREE.BackSide });
-    material.userData.compartilhada = true;
-    material.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-	transformed += normalize( normal ) * ${espessura.toFixed(4)};`,
-      );
-    };
-    material.customProgramCacheKey = () => `contorno-${espessura.toFixed(4)}`;
-    matsContorno.set(chave, material);
-  }
-  const casca = new THREE.Mesh(malha.geometry, material);
-  casca.name = 'contorno';
-  casca.raycast = () => {};
-  malha.add(casca);
-  return casca;
+  return contorno(malha, limitar(espessura * 345, 1.9, 4.2), cor);
 }
 
 const GEO_SOMBRA = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);

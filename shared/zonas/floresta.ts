@@ -56,15 +56,16 @@ const fixos: ObjetoZona[] = [
     visual: { nome: 'Andarilho', cor: '#4a5a6a', forma: 'humanoide', escala: 1.0, roupa: '#33414e', cabelo: '#3a3a44', arma: 'cajado' }, texto: 'Andarilho: Contei as cordas penduradas na ida: quarenta. Na volta, quarenta e uma. Não fui eu que amarrei a última.' },
 ];
 
+// Encontros do bosque: lacaios perto da chegada, comuns pela trilha e um elite guardando a boca da cripta.
 const inimigos: InimigoMundo[] = [
-  { id: 'f-larvas', def: 'larva-de-hiruko', x: 12, z: 17.5, patrulha: [{ x: 12, z: 17.5 }, { x: 15, z: 15 }], grupo: ['larva-de-hiruko', 'larva-de-hiruko'] },
-  { id: 'f-carnical', def: 'carnical', x: 19, z: 13.8, patrulha: [{ x: 19, z: 13.8 }, { x: 21.5, z: 13.2 }], grupo: ['carnical', 'larva-de-hiruko'] },
-  { id: 'f-onryo', def: 'onryo', x: 30, z: 13, patrulha: [{ x: 30, z: 13 }, { x: 35, z: 14.5 }], grupo: ['onryo', 'onryo'] },
-  { id: 'f-kitsune', def: 'kitsune-sombria', x: 41, z: 21.5, patrulha: [{ x: 41, z: 21.5 }, { x: 41, z: 27 }], grupo: ['kitsune-sombria', 'onryo'] },
-  { id: 'f-oni', def: 'oni-menor', x: 37, z: 31.2, patrulha: [{ x: 37, z: 31.2 }, { x: 40.5, z: 28.5 }], grupo: ['oni-menor', 'carnical'] },
-  { id: 'f-acolitos', def: 'acolito', x: 27.5, z: 28.5, patrulha: [{ x: 27.5, z: 28.5 }, { x: 33.5, z: 28.5 }], grupo: ['acolito', 'acolito', 'onryo'] },
-  { id: 'f-golem', def: 'golem-de-selo', x: 45, z: 10, grupo: ['golem-de-selo', 'acolito'] },
-  { id: 'f-carnical-sul', def: 'carnical', x: 8.3, z: 26, patrulha: [{ x: 8.3, z: 26 }, { x: 10.5, z: 31 }], grupo: ['carnical'] },
+  { id: 'f-hitodama', def: 'hitodama', x: 12, z: 17.5, patrulha: [{ x: 12, z: 17.5 }, { x: 15, z: 15 }], grupo: ['hitodama', 'hitodama'] },
+  { id: 'f-kappa', def: 'kappa-do-brejo', x: 19, z: 13.8, patrulha: [{ x: 19, z: 13.8 }, { x: 21.5, z: 13.2 }], grupo: ['kappa-do-brejo', 'kappa-do-brejo'] },
+  { id: 'f-nure-onna', def: 'nure-onna', x: 30, z: 13, patrulha: [{ x: 30, z: 13 }, { x: 35, z: 14.5 }], grupo: ['nure-onna', 'kappa-do-brejo'] },
+  { id: 'f-tengu', def: 'tengu-caido', x: 41, z: 21.5, patrulha: [{ x: 41, z: 21.5 }, { x: 41, z: 27 }], grupo: ['tengu-caido', 'hitodama'] },
+  { id: 'f-oni', def: 'oni-menor', x: 37, z: 31.2, patrulha: [{ x: 37, z: 31.2 }, { x: 40.5, z: 28.5 }], grupo: ['oni-menor', 'noppera-bo'] },
+  { id: 'f-jorogumo', def: 'jorogumo', x: 27.5, z: 28.5, patrulha: [{ x: 27.5, z: 28.5 }, { x: 33.5, z: 28.5 }], grupo: ['jorogumo', 'hitodama', 'hitodama'] },
+  { id: 'f-oni-de-clava', def: 'oni-de-clava', x: 45, z: 10, grupo: ['oni-de-clava', 'oni-menor'] },
+  { id: 'f-noppera', def: 'noppera-bo', x: 8.3, z: 26, patrulha: [{ x: 8.3, z: 26 }, { x: 10.5, z: 31 }], grupo: ['noppera-bo', 'noppera-bo'] },
 ];
 
 /** Árvores e pedras espalhadas com semente fixa, longe das trilhas, dos objetos fixos e das patrulhas. */
@@ -107,7 +108,7 @@ function montar(): ZonaDef {
     entrada: { x: 4, z: 20.5 },
     objetos: [...fixos, portal, ...espalhar(grade, portal)],
     inimigos,
-    hora: 'tarde',
+    hora: 'noite',
   };
 }
 

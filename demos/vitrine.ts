@@ -1,10 +1,11 @@
 // Vitrine: o mesmo personagem nos três estilos de rig, lado a lado, com todas as animações.
-// Parâmetros de URL (para conferência/captura): ?p=<id>&anim=<AnimNome>&pausa=<s>&variante=<n>&cam=diorama&circulo=1&ancoras=1&tingir=1
+// Parâmetros de URL (para conferência/captura): ?fila=<id,id,...>&dist=<m> (só procedurais lado a lado) · ?fundo=papel · ?local=1 · ?p=<id>&anim=<AnimNome>&pausa=<s>&variante=<n>&cam=diorama&circulo=1&ancoras=1&tingir=1
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { materialCel } from '../cliente/nucleo/cel';
 import type { AnimNome, Ancora, Rig } from '../cliente/nucleo/contratos';
 import { criarRig } from '../cliente/personagens';
+import { VISUAIS_YOKAI } from '../cliente/personagens/yokai';
 import type { EstiloRig, VisualPersonagem } from '../shared/tipos';
 
 const ESTILOS: EstiloRig[] = ['billboard', 'procedural', 'vrm'];
@@ -14,7 +15,7 @@ const NOTAS: Record<EstiloRig, [string, string]> = {
   billboard: ['é a arte original; leve; casa com a câmera diorama.',
     'uma pose por lado: a animação é só do plano (inclina, estica, desliza); em órbita livre parece papel; cada personagem novo pede arte nova.'],
   procedural: ['corpo inteiro animado com poses fortes; serve para qualquer personagem ou inimigo (4 formas); troca arma e cores sem arte; aguenta câmera próxima.',
-    'boneco de blocos: lembra o personagem pela silhueta e pelas cores, não pelo traço.'],
+    'desenho genérico: a roupa e o rosto vêm de regras (traje, cores, traços), não da arte original de cada personagem.'],
   vrm: ['qualidade de anime de verdade (rosto, expressões, cabelo com física) com as mesmas animações.',
     'precisa de um .vrm por personagem (VRoid Studio ou artista), ~10 MB cada; sem modelo próprio todos usam o mesmo modelo padrão.'],
 };
@@ -41,15 +42,29 @@ const INIMIGOS: VisualPersonagem[] = [
 
 async function carregarVisuais(): Promise<{ id: string; rotulo: string; visual: VisualPersonagem }[]> {
   let herois = HEROIS_RESERVA;
+  const yokai = { ...VISUAIS_YOKAI };
   try {
     const [{ fichasExemplo }, { grafo }] = await Promise.all([import('../shared/exemplos'), import('../grafo')]);
     herois = fichasExemplo(grafo).map((f) => f.visual);
   } catch (erro) {
     console.warn('[vitrine] fichasExemplo indisponível, usando visuais de reserva', erro);
   }
+  try {
+    // visual oficial do bestiário, quando o motor já conhece o yokai (?local=1 força o visual da vitrine)
+    const regras = await import('../regras');
+    if (regras.motor && new URLSearchParams(location.search).get('local') !== '1') {
+      for (const id of Object.keys(yokai)) {
+        const def = regras.motor.inimigo(id);
+        if (def?.visual?.tracos?.length) yokai[id] = def.visual;
+      }
+    }
+  } catch (erro) {
+    console.warn('[vitrine] bestiário indisponível, usando os yokai locais', erro);
+  }
   const id = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-');
   return [
     ...herois.map((v) => ({ id: id(v.nome), rotulo: v.nome, visual: v })),
+    ...Object.entries(yokai).map(([chave, v]) => ({ id: chave, rotulo: `${v.nome} (yokai · ${v.forma})`, visual: v })),
     ...INIMIGOS.map((v) => ({ id: id(v.nome), rotulo: `${v.nome} (${v.forma})`, visual: v })),
   ];
 }
@@ -62,23 +77,67 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const cena = new THREE.Scene();
-cena.background = new THREE.Color('#27304d');
-// luz de estúdio: principal de cima/esquerda, enchimento azulado pelo hemisfério
-const luz = new THREE.DirectionalLight('#fff6e6', 2.6);
-luz.position.set(-3.5, 6, 5);
-cena.add(luz, new THREE.HemisphereLight('#cfd8ff', '#4a3f6e', 1.5));
+cena.background = new THREE.Color('#0e1322');
+// luz de episódio noturno: lua fria de cima/esquerda (define o corte da sombra) + ambiente azul chapado, sem degradê
+const luz = new THREE.DirectionalLight('#eef0ff', 2.9);
+luz.position.set(-5, 5.5, 2.6);
+cena.add(luz, new THREE.AmbientLight('#8f9ad8', 0.9));
 
-const chao = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.3, 48), materialCel('#56618a'));
+/** Fundo pintado em canvas: céu em faixas de pincel, lua grande e serras chapadas (sem linha: a linha é dos personagens). */
+function texturaFundo(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 512;
+  const g = c.getContext('2d')!;
+  const faixas = ['#0b0d18', '#10142a', '#172044', '#22305e', '#34406f', '#4b4a78'];
+  faixas.forEach((cor, i) => {
+    g.fillStyle = cor;
+    g.beginPath();
+    const y = (i / faixas.length) * 400;
+    g.moveTo(0, y);
+    for (let x = 0; x <= 1024; x += 64) g.lineTo(x, y + Math.sin(x * 0.011 + i * 2.1) * 14 + Math.sin(x * 0.037 + i) * 5);
+    g.lineTo(1024, 512); g.lineTo(0, 512);
+    g.fill();
+  });
+  g.fillStyle = '#e9e2d0';
+  g.beginPath(); g.arc(700, 150, 74, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#cfc8c0';
+  g.beginPath(); g.arc(722, 168, 20, 0, Math.PI * 2); g.arc(676, 126, 12, 0, Math.PI * 2); g.fill();
+  // nuvens de pincel cortando a lua
+  g.fillStyle = '#22305e';
+  for (const [x, y, l] of [[560, 178, 260], [690, 208, 200], [120, 120, 300], [330, 250, 240]]) {
+    g.beginPath(); g.ellipse(x, y, l / 2, 9, 0, 0, Math.PI * 2); g.ellipse(x + 40, y + 9, l / 3, 7, 0, 0, Math.PI * 2); g.fill();
+  }
+  ['#1b2444', '#131a33', '#0c1020'].forEach((cor, i) => {
+    g.fillStyle = cor;
+    g.beginPath();
+    g.moveTo(0, 512);
+    for (let x = 0; x <= 1024; x += 32) g.lineTo(x, 330 + i * 45 - Math.abs(Math.sin(x * 0.006 * (i + 1) + i * 1.7)) * (70 - i * 18) - Math.sin(x * 0.05 + i) * 6);
+    g.lineTo(1024, 512);
+    g.fill();
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const chao = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.3, 48), materialCel('#2a3154'));
 chao.position.y = -0.15;
 cena.add(chao);
-const fundo = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 7, 48, 1, true, Math.PI * 0.5, Math.PI), materialCel('#39446b', { lados: THREE.BackSide }));
-fundo.position.y = 3.2;
+const fundo = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 9, 48, 1, true, Math.PI * 0.5, Math.PI), new THREE.MeshBasicMaterial({ map: texturaFundo(), side: THREE.BackSide }));
+fundo.position.y = 2.6;
 cena.add(fundo);
+// ?fundo=papel: prova de linha (fundo claro chapado, para conferir contorno e silhueta)
+if (new URLSearchParams(location.search).get('fundo') === 'papel') {
+  cena.background = new THREE.Color('#e9e2d0');
+  fundo.visible = false;
+  (chao.material as THREE.MeshToonMaterial).color.set('#cfc8b6');
+}
 ESTILOS.forEach((_, i) => {
   // marca de cada vaga no chão
-  const disco = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.05, 0.05, 40), materialCel(['#6f7bb0', '#7f8cc4', '#6f7bb0'][i]));
+  const disco = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.05, 0.05, 40), materialCel(['#3a4470', '#444f80', '#3a4470'][i]));
   disco.position.set((i - 1) * DISTANCIA, 0.0, 0);
   disco.position.y = -0.026;
+  disco.visible = !new URLSearchParams(location.search).has('fila');
   cena.add(disco);
 });
 
@@ -311,6 +370,39 @@ void (async () => {
   redimensionar();
   aplicarCamera();
   document.getElementById('camera')!.classList.toggle('ativo', diorama);
+  // ?fila=a,b,c: só os bonecos procedurais lado a lado (capturas); &dist= espaçamento, &anim=, &giro=
+  if (params.has('fila')) {
+    document.body.classList.add('fila');
+    const ids = params.get('fila')!.split(',');
+    const dist = Number(params.get('dist') ?? 1.5);
+    const rigs: Rig[] = [];
+    for (const [i, idp] of ids.entries()) {
+      const p = lista.find((x) => x.id === idp);
+      if (!p) continue;
+      const rig = await criarRig(p.visual, 'procedural');
+      rig.raiz.position.set((i - (ids.length - 1) / 2) * dist, 0, 0);
+      rig.raiz.rotation.y = GIROS[giro][1] + (i - (ids.length - 1) / 2) * -0.12;
+      cena.add(rig.raiz);
+      rigs.push(rig);
+      const a0 = params.get('anim') as AnimNome | null;
+      void rig.tocar(a0 && ANIMS.includes(a0) ? a0 : 'parado');
+    }
+    let t0 = performance.now();
+    let soma = 0;
+    const laco = (agora: number): void => {
+      let dt = Math.min((agora - t0) / 1000, 0.05);
+      t0 = agora;
+      if (pausa >= 0 && soma + dt >= pausa) dt = Math.max(0, pausa - soma);
+      soma += dt;
+      orbita.update();
+      for (const r of rigs) r.atualizar(dt, camera);
+      renderer.render(cena, camera);
+      requestAnimationFrame(laco);
+    };
+    requestAnimationFrame(laco);
+    document.body.dataset.pronto = '1';
+    return;
+  }
   requestAnimationFrame(quadro);
   const inicial = lista.find((p) => p.id === params.get('p')) ?? lista[0];
   (document.getElementById('personagem') as HTMLSelectElement).value = inicial.id;

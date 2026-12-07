@@ -5,12 +5,13 @@ import { motor } from './index';
 import { rngD100, rngFixo, rngSemeado } from './rng';
 import { agir, atacar, batalha, c, danos, def, evs, ficha, tecs, usar, vez } from './testes.util';
 
-const [GOLPE, RAIO, AREA, CARA, FORMA] = tecs(
+const [GOLPE, RAIO, AREA, CARA, FORMA, PROJ] = tecs(
   { id: 't-s-golpe', nome: 'Golpe', tipo: 'ataque', elemento: 'fis', attr: 'FOR', alvo: 'inimigo', poder: 20 },
   { id: 't-s-raio', nome: 'Raio', tipo: 'ataque', elemento: 'indra', attr: 'FOR', alvo: 'inimigo', poder: 20 },
   { id: 't-s-area', nome: 'Varredura', tipo: 'ataque', elemento: 'fis', attr: 'FOR', alvo: 'inimigos', poder: 20, golpes: 2 },
   { id: 't-s-cara', nome: 'Cara', tipo: 'ataque', elemento: 'fis', attr: 'FOR', alvo: 'inimigo', poder: 20, custo: { aura: 30, hpPct: 10 } },
   { id: 't-s-forma', nome: 'Forma', tipo: 'forma', elemento: 'fis', alvo: 'self', forma: { turnos: 3, mods: {} } },
+  { id: 't-s-proj', nome: 'Disparo', tipo: 'ataque', elemento: 'oculto', attr: 'INT', alvo: 'inimigo', poder: 20 },
 );
 let seq = 0;
 function passiva(p: { mods?: Mods; escopo?: string; gatilho?: { em: Gatilho; efeitos: Efeito[]; chance?: number }; amplia?: { no: string; poder?: number; aura?: number; golpes?: number; efeitos?: Efeito[] } }): string {
@@ -24,19 +25,19 @@ const bicho = (extra: Parameters<typeof def>[1] = {}) => def('x', { nos: [GOLPE]
 describe('passivas: mods, escopo e amplia', () => {
   it('mods sempre ativos: atk, def, acerto, crit, atributos e HP máx', () => {
     const a = batalha([heroi(passiva({ mods: { atk: 100 } }))], [bicho()]);
-    expect(danos(agir(a.e, usar('h', GOLPE, 'x-1')))).toEqual([35]);
+    expect(danos(agir(a.e, usar('h', GOLPE, 'x-1')))).toEqual([27]);
     const b = batalha([heroi(passiva({ mods: { def: 20, hpMax: 20 } }))], [bicho()]);
     expect(c(b.e, 'h')).toMatchObject({ hpMax: 125, hp: 125 });
-    expect(danos(agir(b.e, usar('x-1', GOLPE, 'h')))).toEqual([12]); // 15 × 0,8
+    expect(danos(agir(b.e, usar('x-1', GOLPE, 'h')))).toEqual([9]); // 11 × 0,8
     const d = batalha([heroi(passiva({ mods: { acerto: 10, crit: 10, attrs: { FOR: 20 } } }))], [bicho()]);
     const ev = agir(d.e, usar('h', GOLPE, 'x-1'), [], rngD100(23));
     expect(evs(ev, 'rolagem')[0]).toMatchObject({ chance: 90, res: 'critico' }); // 70 + 10 + 10; crítico até 9 + 5 + 10 = 24
-    expect(danos(ev)).toEqual([31]); // 20 × 1,2 × 1,5 − 5
+    expect(danos(ev)).toEqual([24]); // 20 × 1,2 × 0,8 × 1,5 − 5
   });
   it('escopo: elemento, forma e arma', () => {
     const e = batalha([heroi(passiva({ mods: { atk: 100 }, escopo: 'indra' }), passiva({ mods: { acerto: 20 }, escopo: 'forma' }), passiva({ mods: { crit: 30 }, escopo: 'arma:impacto' }))], [bicho()]).e;
-    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([15]);
-    expect(danos(agir(e, usar('h', RAIO, 'x-1')))).toEqual([35]);
+    expect(danos(agir(e, usar('h', GOLPE, 'x-1')))).toEqual([11]);
+    expect(danos(agir(e, usar('h', RAIO, 'x-1')))).toEqual([27]);
     expect(evs(agir(e, usar('h', GOLPE, 'x-1'), [], rngD100(20)), 'rolagem')[0]).toMatchObject({ chance: 70, res: 'acerto' });
     agir(e, usar('h', FORMA));
     expect(evs(agir(e, usar('h', GOLPE, 'x-1')), 'rolagem')[0].chance).toBe(90);
@@ -49,7 +50,7 @@ describe('passivas: mods, escopo e amplia', () => {
     vez(e, 'h');
     expect(motor.opcoes(e, 'h').find((o) => o.no === GOLPE)!.custo).toEqual({ aura: 2 });
     const ev = agir(e, usar('h', GOLPE, 'x-1'));
-    expect(danos(ev)).toEqual([13, 13]); // 30 em 2 golpes: 15 − 2,5
+    expect(danos(ev)).toEqual([10, 10]); // 30 em 2 golpes: 15 × 0,8 − 2,5
     expect(c(e, 'h').aura).toBe(33);
     expect(c(e, 'x-1').conds.map((k) => k.cond)).toEqual(['marcado']);
     expect(motor.tecnica(GOLPE)!.poder).toBe(20); // o nó original não muda
@@ -120,8 +121,8 @@ describe('gatilhos de passiva', () => {
     agir(a, usar('x-1', GOLPE, 'h'), aparo);
     expect(temMarca(a)).toBe(true);
 
-    const b = batalha([com('esquivaPerfeita')], [bicho()]).e;
-    agir(b, usar('x-1', GOLPE, 'h'), esquiva);
+    const b = batalha([com('esquivaPerfeita')], [bicho({ nos: [PROJ] })]).e; // projétil pede esquiva
+    agir(b, usar('x-1', PROJ, 'h'), esquiva);
     expect(temMarca(b)).toBe(true);
 
     const d = batalha([com('aliadoCai'), ficha('amigo')], [bicho()]).e;
@@ -155,7 +156,7 @@ describe('carga', () => {
     expect(motor.opcoes(e, 'h').find((o) => o.no === c1)!.usavel).toBe(true);
     expect(motor.telegrafar(e, usar('h', c1, 'x-1')).golpes).toHaveLength(1);
     expect(motor.decidirIA(e, 'h', rngSemeado(3))).toMatchObject({ tipo: 'tecnica', no: c1, alvos: ['x-1'] });
-    expect(danos(motor.resolver(e, usar('h', c1, 'x-1'), [], rngD100(50)))).toEqual([35]);
+    expect(danos(motor.resolver(e, usar('h', c1, 'x-1'), [], rngD100(50)))).toEqual([27]);
     expect(c(e, 'h').aura).toBe(25);
     // sem carga pronta, volta a concentrar
     vez(e, 'h');
@@ -167,7 +168,7 @@ describe('carga', () => {
     c(e, 'h').espera = 0;
     const ev = agir(e, { ator: 'x-1', tipo: 'passar' });
     expect(evs(ev, 'acao').map((a) => a.nome)).toEqual(['Passar', 'Concentrando']);
-    expect(danos(agir(e, usar('h', c2, 'x-1')))).toEqual([35]);
+    expect(danos(agir(e, usar('h', c2, 'x-1')))).toEqual([27]);
 
     agir(e, usar('h', c2, 'x-1'));
     c(e, 'h').conds = [{ cond: 'atordoado', turnos: 1 }];
@@ -184,10 +185,10 @@ describe('comandos básicos e fim de batalha', () => {
     const ev = agir(e, { ator: 'h', tipo: 'defender' });
     expect(ev[0]).toMatchObject({ t: 'acao', tipo: 'defender', nome: 'Defender' });
     expect(c(e, 'h').limite).toBe(10);
-    expect(danos(agir(e, usar('x-1', GOLPE, 'h')))).toEqual([8]);
+    expect(danos(agir(e, usar('x-1', GOLPE, 'h')))).toEqual([6]);
     agir(e, { ator: 'x-1', tipo: 'passar' });
     expect(e.daVez).toBe('h'); // o turno do herói começou: a guarda cai
-    expect(danos(agir(e, usar('x-1', GOLPE, 'h')))).toEqual([15]);
+    expect(danos(agir(e, usar('x-1', GOLPE, 'h')))).toEqual([11]);
   });
   it('passar custa menos tempo que agir', () => {
     const espera = (cmd: Parameters<typeof agir>[1]) => {
@@ -260,8 +261,8 @@ describe('opções e telégrafo', () => {
     expect(JSON.stringify(e)).toBe(antes);
     expect(tel).toMatchObject({ nome: 'Varredura', elemento: 'fis', esperaDe: ['h'], comando: { ator: 'h', alvos: ['x-1', 'x-2'] } });
     expect(tel.golpes).toEqual([
-      { alvo: 'x-1', i: 0 }, { alvo: 'x-2', i: 0, simultaneo: true },
-      { alvo: 'x-1', i: 1 }, { alvo: 'x-2', i: 1, simultaneo: true },
+      { alvo: 'x-1', i: 0, defesa: 'esquivar' }, { alvo: 'x-2', i: 0, simultaneo: true, defesa: 'esquivar' },
+      { alvo: 'x-1', i: 1, defesa: 'esquivar' }, { alvo: 'x-2', i: 1, simultaneo: true, defesa: 'esquivar' },
     ]);
     expect(tel.anim.familia).toBe('area');
     vez(e, 'x-1');
@@ -272,7 +273,7 @@ describe('opções e telégrafo', () => {
     const { e } = batalha([heroi()], [bicho(), bicho()]);
     const r: RespostaTiming[] = [{ seq: 1, combatente: 'h', ataque: ['falha', 'perfeito', 'bom', 'falha'] }];
     const ev = agir(e, usar('h', AREA), r);
-    expect(evs(ev, 'dano').map((d) => [d.alvo, d.golpe, d.v])).toEqual([['x-1', 0, 8], ['x-2', 0, 10], ['x-1', 1, 9], ['x-2', 1, 8]]);
+    expect(evs(ev, 'dano').map((d) => [d.alvo, d.golpe, d.v])).toEqual([['x-1', 0, 6], ['x-2', 0, 10], ['x-1', 1, 8], ['x-2', 1, 6]]);
   });
   it('comandos inválidos lançam erro com o motivo', () => {
     const { e } = batalha([heroi()], [bicho()]);
@@ -387,9 +388,14 @@ describe('IA', () => {
 
 describe('bestiário', () => {
   const ESPERADO: [string, string, string, string][] = [
-    ['onryo', 'espectro', 'lacaio', 'tsukuyomi'], ['larva-de-hiruko', 'besta', 'lacaio', 'hiruko'], ['carnical', 'besta', 'comum', 'fis'],
-    ['acolito', 'humanoide', 'comum', 'oculto'], ['golem-de-selo', 'colosso', 'comum', 'atlas'], ['oni-menor', 'colosso', 'elite', 'kagutsuchi'],
+    ['larva-de-hiruko', 'besta', 'lacaio', 'hiruko'], ['carnical', 'besta', 'comum', 'fis'],
+    ['acolito', 'humanoide', 'comum', 'oculto'], ['golem-de-selo', 'colosso', 'comum', 'atlas'],
     ['kitsune-sombria', 'besta', 'elite', 'tsukuyomi'], ['satan-renascido', 'colosso', 'chefe', 'oculto'],
+    ['hitodama', 'espectro', 'lacaio', 'aura'], ['kappa-do-brejo', 'besta', 'lacaio', 'susanoo'], ['noppera-bo', 'humanoide', 'lacaio', 'tsukuyomi'],
+    ['oni-menor', 'humanoide', 'comum', 'fis'], ['nure-onna', 'besta', 'comum', 'susanoo'], ['tengu-caido', 'humanoide', 'comum', 'fuhaku'],
+    ['jorogumo', 'humanoide', 'comum', 'hiruko'], ['oni-de-clava', 'colosso', 'elite', 'kagutsuchi'], ['onryo', 'espectro', 'elite', 'tsukuyomi'],
+    ['tsuchigumo', 'besta', 'elite', 'atlas'], ['gashadokuro', 'colosso', 'chefe', 'oculto'], ['nue', 'besta', 'chefe', 'indra'],
+    ['shuten-doji', 'humanoide', 'chefe', 'shukketsu'],
   ];
   it('tem exatamente os ids combinados, com forma, patente e elemento', () => {
     expect(motor.inimigos().map((d) => d.id)).toEqual(ESPERADO.map((x) => x[0]));
@@ -407,7 +413,7 @@ describe('bestiário', () => {
   it('cada inimigo tem 2 a 4 técnicas próprias `inimigo-<slug>` com anim', () => {
     for (const d of motor.inimigos()) {
       expect(d.nos.length).toBeGreaterThanOrEqual(2);
-      expect(d.nos.length).toBeLessThanOrEqual(4);
+      expect(d.nos.length).toBeLessThanOrEqual(5); // chefes yokai têm 5
       for (const id of d.nos) {
         const t = motor.tecnica(id)!;
         expect(id).toMatch(/^inimigo-[a-z0-9-]+$/);

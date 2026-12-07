@@ -2,7 +2,7 @@
 // Tudo puro; nada aqui sorteia nem emite eventos.
 import type {
   AnimSpec, Atributo, CategoriaArma, Combatente, Condicao, DefInimigo, Efeito, Elemento, EstadoBatalha, Ficha, Mods, NoGrafo,
-  Vinculo,
+  Restricao, Vinculo,
 } from '../shared/tipos';
 import { grafo } from '../grafo';
 import { BESTIARIO, INVOCACOES, TECNICAS_INIMIGAS } from './bestiario';
@@ -29,6 +29,10 @@ export type ExtraCombatente = {
   hpBaixo?: boolean;
   /** gatilho golpeFatal já salvou nesta luta */
   fatalUsado?: boolean;
+  /** voto alvoJurado: primeiro inimigo atacado depois do voto (trava a mira até ele cair) */
+  alvoJurado?: string;
+  /** falas do DefInimigo de origem (entrada/ápice/queda) */
+  falas?: DefInimigo['falas'];
   /** id de quem o invocou (invocações somem quando o invocador cai) */
   invocador?: string;
   /** forma ativada neste turno (não desconta duração ainda) */
@@ -187,7 +191,24 @@ export function modsDe(e: EstadoBatalha | null, c: Combatente, ctx: CtxMods = {}
     const dono = e.combatentes.find((k) => k.id === e.dominio!.dono);
     if (d && dono) somar(t, dono.lado === c.lado ? d.aliados : d.inimigos);
   }
+  // votos jurados: bônus até o fim da luta (hpAbaixo só vale abaixo do limiar)
+  for (const vid of c.votos ?? []) {
+    const v = tecnica(vid)?.voto;
+    if (!v) continue;
+    if (v.restricao.t === 'hpAbaixo' && (c.hp / c.hpMax) * 100 >= v.restricao.pct) continue;
+    somar(t, v.mods);
+  }
   return t;
+}
+
+/** Restrições ativas dos Votos jurados por `c`. */
+export function restricoesDe(c: Combatente): Restricao[] {
+  const rs: Restricao[] = [];
+  for (const vid of c.votos ?? []) {
+    const r = tecnica(vid)?.voto?.restricao;
+    if (r) rs.push(r);
+  }
+  return rs;
 }
 
 export function attrDe(e: EstadoBatalha | null, c: Combatente, a: Atributo, ctx: CtxMods = {}): number {

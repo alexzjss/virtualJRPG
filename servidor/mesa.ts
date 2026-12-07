@@ -280,6 +280,8 @@ class MesaViva {
         return this.mestreXp(o);
       case 'mestre.despertar':
         return this.mestreDespertar(o);
+      case 'mestre.liberar':
+        return this.mestreLiberar(o);
       default:
         throw new ErroMesa(`mensagem desconhecida: ${o.t.slice(0, 40)}`);
     }
@@ -687,6 +689,22 @@ class MesaViva {
     this.transmitir({ t: 'fichas', fichas: this.fichas });
   }
 
+  private mestreLiberar(o: Record<string, unknown>): void {
+    const f = this.fichaPorId(o.ficha, 'mestre.liberar.ficha');
+    if (typeof o.elemento !== 'string' || !VINCULOS.includes(o.elemento as Vinculo)) {
+      throw new ErroMesa('mestre.liberar.elemento: vínculo inexistente');
+    }
+    if (typeof o.liberar !== 'boolean') throw new ErroMesa('mestre.liberar.liberar: esperado true/false');
+    const elemento = o.elemento as Vinculo;
+    f.liberados ??= [];
+    const tem = f.liberados.includes(elemento);
+    if (o.liberar && !tem) f.liberados.push(elemento);
+    if (!o.liberar && tem) f.liberados = f.liberados.filter((v) => v !== elemento);
+    this.log(`mestre: ${o.liberar ? 'liberou' : 'trancou'} ${elemento} para ${f.id}`);
+    this.gravar();
+    this.transmitir({ t: 'fichas', fichas: this.fichas });
+  }
+
   // ---------- persistência ----------
 
   private gravar(): void {
@@ -708,8 +726,6 @@ export async function criarMesa(op: OpcoesMesa): Promise<Mesa> {
   const dirDados = resolve(op.dirDados ?? process.env.VJ_DADOS ?? join(raiz, 'data'));
   const mesa = new MesaViva(op, dirDados);
   const http = createServer(criarTratadorHttp(raiz));
-  const wss = new WebSocketServer({ server: http, path: CAMINHO_WS, maxPayload: MAX_MENSAGEM });
-  wss.on('connection', (ws) => mesa.conectar(ws));
   await new Promise<void>((ok, falha) => {
     http.once('error', falha);
     http.listen(op.porta, () => {
@@ -717,6 +733,9 @@ export async function criarMesa(op: OpcoesMesa): Promise<Mesa> {
       ok();
     });
   });
+  // só depois de escutar: o WebSocketServer repassaria o erro de porta ocupada como evento sem tratador
+  const wss = new WebSocketServer({ server: http, path: CAMINHO_WS, maxPayload: MAX_MENSAGEM });
+  wss.on('connection', (ws) => mesa.conectar(ws));
   mesa.ligar();
   const endereco = http.address();
   const porta = typeof endereco === 'object' && endereco ? endereco.port : op.porta;

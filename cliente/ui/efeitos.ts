@@ -1,9 +1,12 @@
-// Peças curtas por cima da cena: dado d100, números flutuantes, faixa da técnica, anel de timing,
-// avisos, resultado da batalha e caixa de diálogo.
-import { KANJI_ELEMENTO, type Teclado, classe, corElemento, div, ehConfirmar, el, paraRaiz, texto } from './base';
+// Peças curtas por cima da cena: dado d100, números de dano, faixa da técnica, falas, avisos,
+// resultado da batalha e caixa de diálogo. Nada aqui segura a entrada por mais que o necessário.
+import {
+  KANJI_ELEMENTO, NOME_SETOR, SUAVE, type Teclado, classe, corElemento, criarDivisor, criarTecla, div, ehConfirmar, el, nomeForma, paraRaiz,
+  som, tecnicaPorNome, texto,
+} from './base';
 
 type Res = 'critico' | 'acerto' | 'falha' | 'desastre';
-const CARIMBO: Record<Res, string> = { critico: 'CRÍTICO', acerto: 'ACERTO', falha: 'FALHA', desastre: 'DESASTRE' };
+const CARIMBO: Record<Res, string> = { critico: 'Crítico', acerto: 'Acerto', falha: 'Falha', desastre: 'Desastre' };
 
 // ---------- dado d100 ----------
 export function criarDado(raiz: HTMLElement, teclado: Teclado) {
@@ -20,17 +23,17 @@ export function criarDado(raiz: HTMLElement, teclado: Teclado) {
     const dados = div('vj-dd-dados');
     const d1 = div('vj-d10 dezena');
     const n1 = el('span', '', '0');
-    d1.append(n1, el('i', '', '0'));
+    d1.append(n1);
     const d2 = div('vj-d10 unidade');
     const n2 = el('span', '', '0');
     d2.append(n2);
     dados.append(d1, d2);
     const chance = div('vj-dd-chance');
-    chance.append(el('small', '', 'precisa'), el('b', '', `≤ ${Math.round(d.chance)}`));
-    const carimbo = div('vj-dd-carimbo', CARIMBO[d.res] ?? String(d.res).toUpperCase());
+    chance.append(el('small', '', 'd100 · precisa'), el('b', '', `≤ ${Math.round(d.chance)}`));
+    const carimbo = div('vj-dd-carimbo', CARIMBO[d.res] ?? String(d.res));
     caixa.append(quem, dados, chance, carimbo);
     raiz.append(caixa);
-    caixa.animate({ translate: ['0 -14px', '0 0'], opacity: [0, 1] }, { duration: 120, easing: 'ease-out' });
+    caixa.animate({ translate: ['24px 0', '0 0'], opacity: [0, 1] }, { duration: 140, easing: SUAVE });
 
     const T_DEZ = 480;
     const T_UNI = 660;
@@ -64,7 +67,7 @@ export function criarDado(raiz: HTMLElement, teclado: Teclado) {
         fase = 2;
         if (encerrarAtual === remover) encerrarAtual = null;
         // some sozinho sem segurar quem espera a Promise
-        const a = caixa.animate({ opacity: [1, 1, 0], translate: ['0 0', '0 0', '0 -10px'] }, { duration: 520, easing: 'ease-in' });
+        const a = caixa.animate({ opacity: [1, 1, 0], translate: ['0 0', '0 0', '16px 0'] }, { duration: 620, easing: 'ease-in' });
         a.onfinish = a.oncancel = () => caixa.remove();
         resolve();
       };
@@ -107,38 +110,51 @@ export function criarDado(raiz: HTMLElement, teclado: Teclado) {
   };
 }
 
-// ---------- números flutuantes ----------
+// ---------- números de dano ----------
 type TipoNumero = 'dano' | 'critico' | 'fraqueza' | 'cura' | 'errou' | 'aparado' | 'esquivou' | 'quebra' | 'timing';
-const PALAVRA: Partial<Record<TipoNumero, string>> = { errou: 'ERROU', aparado: 'APARADO', esquivou: 'ESQUIVOU', quebra: 'QUEBRA' };
+const PALAVRA: Partial<Record<TipoNumero, string>> = { errou: 'Errou', aparado: 'Aparado', esquivou: 'Esquivou', quebra: 'Quebra' };
+const RACHADURA = '<svg viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M2 22l18-6 9 9 14-15 10 13 13-9 9 12 15-10 12 8 16-5"/></svg>';
 
 export function criarNumeros(raiz: HTMLElement) {
   const camada = div('vj-numeros');
   raiz.append(camada);
+  let vez = 0;
   return function numero(d: { x: number; y: number; texto: string; tipo: TipoNumero }): void {
     const p = paraRaiz(raiz, d.x, d.y);
     const txt = d.texto || PALAVRA[d.tipo] || '';
     const n = div(`vj-numero ${d.tipo}`);
     const palavra = d.tipo === 'errou' || d.tipo === 'aparado' || d.tipo === 'esquivou' || d.tipo === 'quebra' || d.tipo === 'timing';
-    n.append(el('b', '', palavra ? txt.toUpperCase() : txt));
-    if (d.tipo === 'critico') n.append(el('i', 'vj-n-carimbo', 'CRÍTICO'));
-    if (d.tipo === 'fraqueza') n.append(el('i', 'vj-n-carimbo', 'FRACO'));
-    if (d.tipo === 'timing') classe(n, 'perfeito', /perf/i.test(txt));
-    // espalha um pouco para números seguidos não se cobrirem
-    const jx = (Math.random() - 0.5) * 36;
-    const jy = (Math.random() - 0.5) * 16;
-    n.style.left = `${p.x + jx}px`;
-    n.style.top = `${p.y + jy}px`;
+    if (d.tipo === 'critico') n.append(el('i', 'vj-n-traco'));
+    if (d.tipo === 'quebra') {
+      const r = el('i', 'vj-n-racha');
+      r.innerHTML = RACHADURA;
+      n.append(r);
+    }
+    n.append(el('b', '', txt));
+    if (d.tipo === 'critico') n.append(el('small', 'vj-n-selo', 'Crítico'));
+    if (d.tipo === 'fraqueza') n.append(el('small', 'vj-n-selo', 'Fraqueza'));
+    if (d.tipo === 'timing') {
+      classe(n, 'perfeito', /perf/i.test(txt));
+      classe(n, 'falha', /falh/i.test(txt));
+    }
+    n.style.left = `${p.x}px`;
+    n.style.top = `${p.y}px`;
     camada.append(n);
-    const grande = d.tipo === 'critico' ? 1.25 : 1;
+    // sai em arco (alternando o lado para números seguidos não se cobrirem) e assenta
+    const lado = vez++ % 2 === 0 ? 1 : -1;
+    const dx = lado * (26 + Math.random() * 30);
+    const sobe = 46 + Math.random() * 18;
     const giro = palavra ? -6 : 0;
+    const t = (x: number, y: number, s: number) => `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${giro}deg) scale(${s})`;
     const a = n.animate(
       [
-        { transform: `translate(-50%,-50%) scale(${1.9 * grande}) rotate(${giro}deg)`, opacity: 0 },
-        { transform: `translate(-50%,-50%) scale(${grande}) rotate(${giro}deg)`, opacity: 1, offset: 0.14 },
-        { transform: `translate(-50%,-70%) scale(${grande}) rotate(${giro}deg)`, opacity: 1, offset: 0.7 },
-        { transform: `translate(-50%,-140%) scale(${grande * 0.94}) rotate(${giro}deg)`, opacity: 0 },
+        { transform: t(0, 0, 0.5), opacity: 0, easing: 'cubic-bezier(.2,.9,.3,1)' },
+        { transform: t(dx * 0.55, -sobe, 1.18), opacity: 1, offset: 0.2, easing: 'ease-in' },
+        { transform: t(dx, -sobe * 0.62, 1), opacity: 1, offset: 0.38 },
+        { transform: t(dx, -sobe * 0.62, 1), opacity: 1, offset: 0.8 },
+        { transform: t(dx, -sobe * 0.62 - 14, 0.96), opacity: 0 },
       ],
-      { duration: d.tipo === 'critico' ? 1150 : 900, easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { duration: d.tipo === 'critico' || d.tipo === 'quebra' ? 1250 : 1000 },
     );
     a.onfinish = a.oncancel = () => n.remove();
   };
@@ -152,20 +168,21 @@ export function criarFaixa(raiz: HTMLElement) {
     const f = div('vj-faixa');
     atual = f;
     f.style.setProperty('--cor', corElemento(elemento));
-    f.append(
-      el('span', 'vj-fx-tinta'),
-      el('span', 'vj-fx-kanji', (KANJI_ELEMENTO as Record<string, string>)[elemento] ?? ''),
-      el('b', '', nome),
-    );
+    const no = tecnicaPorNome(nome);
+    const meio = div('vj-fx-meio');
+    if (no?.numero) meio.append(el('em', '', `Estilo de ${NOME_SETOR[no.setor] ?? no.setor} · ${nomeForma(no.numero)}`));
+    else if (no?.tipo === 'voto') meio.append(el('em', '', 'Voto'));
+    meio.append(el('b', '', nome));
+    f.append(el('i', 'vj-fx-linha'), el('span', 'vj-fx-kanji', no?.anim?.kanji ?? (KANJI_ELEMENTO as Record<string, string>)[elemento] ?? '技'), meio, el('i', 'vj-fx-linha dir'));
     raiz.append(f);
     const a = f.animate(
       [
-        { clipPath: 'inset(0 100% 0 0)', opacity: 1 },
-        { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.14 },
-        { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.78 },
-        { clipPath: 'inset(0 0 0 100%)', opacity: 0.6 },
+        { clipPath: 'inset(0 50% 0 50%)', opacity: 0 },
+        { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.16 },
+        { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.8 },
+        { clipPath: 'inset(0 0 0 0)', opacity: 0 },
       ],
-      { duration: 1300, easing: 'cubic-bezier(.3,.9,.3,1)' },
+      { duration: 1500, easing: 'cubic-bezier(.3,.9,.3,1)' },
     );
     a.onfinish = a.oncancel = () => {
       f.remove();
@@ -174,66 +191,26 @@ export function criarFaixa(raiz: HTMLElement) {
   };
 }
 
-// ---------- anel de timing ----------
-/** escala inicial do aro (1 = encostado no círculo-alvo) */
-const ESCALA_ARO = 3.4;
-
-export function criarAnel(raiz: HTMLElement) {
-  let atual: { el: HTMLElement; anim: Animation; quadro: number } | null = null;
-  return function anelTiming(d: { x: number; y: number; ancora?: () => { x: number; y: number }; duracaoMs: number; tipo: 'ataque' | 'defesa' } | null): void {
-    if (atual) {
-      atual.anim.onfinish = null;
-      atual.anim.cancel();
-      cancelAnimationFrame(atual.quadro);
-      atual.el.remove();
-      atual = null;
-    }
-    if (!d) return;
-    const agora = performance.now();
-    const p = paraRaiz(raiz, d.x, d.y);
-    const anel = div(`vj-anel ${d.tipo}`);
-    anel.style.left = `${p.x}px`;
-    anel.style.top = `${p.y}px`;
-    const alvo = div('vj-anel-alvo');
-    const aro = div('vj-anel-aro');
-    anel.append(alvo, aro);
-    raiz.append(anel);
-    // linear: o raio do aro é proporcional ao tempo que falta; em duracaoMs exatos ele encosta no alvo
-    const anim = aro.animate(
+// ---------- fala de combatente ----------
+export function criarFalas(raiz: HTMLElement) {
+  const pilha = div('vj-falas');
+  raiz.append(pilha);
+  return function fala(quem: string, t: string): void {
+    while (pilha.children.length >= 2) pilha.firstElementChild?.remove();
+    const f = div('vj-fala');
+    f.append(el('small', '', quem), el('p', '', t));
+    pilha.append(f);
+    const dur = Math.min(6000, 2200 + t.length * 45);
+    const a = f.animate(
       [
-        { transform: `scale(${ESCALA_ARO})`, opacity: 0.25 },
-        { transform: 'scale(1.6)', opacity: 1, offset: 0.75 },
-        { transform: 'scale(1)', opacity: 1 },
+        { opacity: 0, clipPath: 'polygon(0 0, 0 0, 0 100%, 0 100%)', translate: '-12px 0' },
+        { opacity: 1, clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', translate: '0 0', offset: 220 / dur },
+        { opacity: 1, clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', translate: '0 0', offset: 1 - 320 / dur },
+        { opacity: 0, clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', translate: '0 -6px' },
       ],
-      { duration: Math.max(1, d.duracaoMs), easing: 'linear', fill: 'forwards' },
+      { duration: dur, easing: 'ease-out' },
     );
-    try {
-      // prende o início ao instante da chamada (e não ao próximo quadro), na mesma base de performance.now()
-      anim.startTime = agora;
-    } catch {
-      // navegador sem startTime gravável: fica o início padrão
-    }
-    const registro = { el: anel, anim, quadro: 0 };
-    atual = registro;
-    // a âncora (ex.: centro do alvo em tela) é relida a cada quadro: o anel segue a câmera
-    if (d.ancora) {
-      const ancorar = () => {
-        const q = paraRaiz(raiz, d.ancora!().x, d.ancora!().y);
-        anel.style.left = `${q.x}px`;
-        anel.style.top = `${q.y}px`;
-        registro.quadro = requestAnimationFrame(ancorar);
-      };
-      registro.quadro = requestAnimationFrame(ancorar);
-    }
-    anim.onfinish = () => {
-      cancelAnimationFrame(registro.quadro);
-      anel.classList.add('fim');
-      const some = anel.animate({ opacity: [1, 0], scale: [1, 1.25] }, { duration: 200, easing: 'ease-out', fill: 'forwards' });
-      some.onfinish = () => {
-        anel.remove();
-        if (atual === registro) atual = null;
-      };
-    };
+    a.onfinish = a.oncancel = () => f.remove();
   };
 }
 
@@ -243,48 +220,69 @@ export function criarAvisos(raiz: HTMLElement) {
   raiz.append(pilha);
   return function aviso(t: string): void {
     while (pilha.children.length >= 4) pilha.firstElementChild?.remove();
-    const a = div('vj-aviso', t);
+    const a = div('vj-aviso');
+    a.append(el('i'), el('span', '', t));
     pilha.append(a);
     const anim = a.animate(
       [
-        { translate: '30px 0', opacity: 0 },
+        { translate: '0 -10px', opacity: 0 },
         { translate: '0 0', opacity: 1, offset: 0.06 },
         { translate: '0 0', opacity: 1, offset: 0.9 },
-        { translate: '0 -8px', opacity: 0 },
+        { translate: '0 -6px', opacity: 0 },
       ],
-      { duration: 2800, easing: 'ease-out' },
+      { duration: 3000, easing: 'ease-out' },
     );
     anim.onfinish = anim.oncancel = () => a.remove();
   };
 }
 
 // ---------- resultado ----------
-export function criarResultado(raiz: HTMLElement, teclado: Teclado) {
+export interface NomeResultado { nome: string; cor: string; vivo: boolean }
+
+export function criarResultado(raiz: HTMLElement, teclado: Teclado, grupo: () => NomeResultado[]) {
   let fechar: (() => void) | null = null;
   return function resultado(d: { vitoria: boolean; xp: number } | null): Promise<void> {
     fechar?.();
     if (!d) return Promise.resolve();
     const tela = div(`vj-resultado ${d.vitoria ? 'vitoria' : 'derrota'}`);
-    const placa = div('vj-res-placa');
-    const xp = el('b', 'vj-res-xp', '+0 XP');
-    const botao = el('button', 'vj-botao', 'Continuar');
+    const fundo = div('vj-res-fundo');
+    const kanji = el('span', 'vj-res-kanji', d.vitoria ? '勝' : '敗');
+    const painel = div('vj-res-painel');
+    const xp = el('b', '', '0');
+    const linhaXp = div('vj-res-xp');
+    linhaXp.append(el('small', '', 'Experiência'), xp);
+    const nomes = div('vj-res-nomes');
+    for (const g of grupo()) {
+      const l = div(`vj-res-nome ${g.vivo ? '' : 'caido'}`);
+      l.style.setProperty('--cor', g.cor);
+      l.append(el('i'), el('b', '', g.nome), el('small', '', g.vivo ? 'de pé' : 'caído'));
+      nomes.append(l);
+    }
+    const botao = el('button', 'vj-botao');
     botao.type = 'button';
-    placa.append(
-      el('span', 'vj-res-kanji', d.vitoria ? '勝' : '敗'),
-      el('h2', '', d.vitoria ? 'VITÓRIA' : 'DERROTA'),
-      el('p', '', d.vitoria ? 'O campo se cala. Só a tinta ainda escorre.' : 'A escuridão cobra o que lhe devem.'),
-      xp,
+    botao.append(criarTecla('↵'), el('span', '', 'Seguir'));
+    painel.append(
+      el('small', 'vj-res-sobre', d.vitoria ? 'Fim do combate' : 'O grupo cai'),
+      el('h2', '', d.vitoria ? 'Vitória' : 'Derrota'),
+      criarDivisor(),
+      nomes,
+      linhaXp,
       botao,
     );
-    tela.append(placa);
+    const verso = el('p', 'vj-res-verso', d.vitoria ? 'O silêncio volta. A cinza assenta sobre os nomes.' : 'A noite guarda o que lhe devem. Ninguém acende a lanterna.');
+    tela.append(fundo, kanji, painel, verso);
     raiz.append(tela);
-    placa.animate({ scale: [1.25, 1], opacity: [0, 1] }, { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    // gesto de Persona: a faixa varre em diagonal e o painel entra inclinado
+    fundo.animate({ clipPath: ['polygon(0 0, 0 0, -30% 100%, -30% 100%)', 'polygon(0 0, 130% 0, 100% 100%, -30% 100%)'] }, { duration: 300, easing: SUAVE });
+    painel.animate({ translate: ['-60px 0', '0 0'], opacity: [0, 1] }, { duration: 260, delay: 120, easing: SUAVE, fill: 'backwards' });
+    kanji.animate({ scale: [1.4, 1], opacity: [0, 1] }, { duration: 300, delay: 80, easing: SUAVE, fill: 'backwards' });
+    verso.animate({ opacity: [0, 1] }, { duration: 500, delay: 700, fill: 'backwards' });
 
     const inicio = performance.now();
     let quadro = 0;
     const contar = (agora: number) => {
-      const k = Math.min(1, (agora - inicio - 200) / 700);
-      texto(xp, `+${Math.round(Math.max(0, k) * d.xp)} XP`);
+      const k = Math.min(1, (agora - inicio - 350) / 800);
+      texto(xp, `+${Math.round(Math.max(0, k) * d.xp)}`);
       if (k < 1) quadro = requestAnimationFrame(contar);
     };
     quadro = requestAnimationFrame(contar);
@@ -298,12 +296,13 @@ export function criarResultado(raiz: HTMLElement, teclado: Teclado) {
         soltarTecla();
         soltarClique();
         if (fechar === terminar) fechar = null;
-        const a = tela.animate({ opacity: [1, 0] }, { duration: 160 });
+        som('fx/ui-ok', 0.6);
+        const a = tela.animate({ opacity: [1, 0] }, { duration: 180 });
         a.onfinish = a.oncancel = () => tela.remove();
         resolve();
       };
       fechar = terminar;
-      const pronto = () => performance.now() - inicio > 350;
+      const pronto = () => performance.now() - inicio > 450;
       const soltarTecla = teclado.registrar(80, (e) => {
         if (ehConfirmar(e)) {
           if (!e.repeat && pronto()) terminar();
@@ -322,10 +321,12 @@ export function criarResultado(raiz: HTMLElement, teclado: Teclado) {
 const LETRAS_POR_SEGUNDO = 55;
 
 export function criarDialogo(raiz: HTMLElement, teclado: Teclado) {
-  const caixa = div('vj-dialogo escondido');
+  const caixa = div('vj-dialogo vj-moldura escondido');
   const nome = div('vj-dl-quem');
+  const nomeTexto = el('span');
+  nome.append(el('i'), nomeTexto);
   const corpo = el('p', 'vj-dl-texto');
-  const seta = el('span', 'vj-dl-seta', '▼');
+  const seta = el('span', 'vj-dl-seta');
   caixa.append(nome, corpo, seta);
   raiz.append(caixa);
 
@@ -346,10 +347,10 @@ export function criarDialogo(raiz: HTMLElement, teclado: Teclado) {
     }
     const estavaAberta = !caixa.classList.contains('escondido');
     caixa.classList.remove('escondido', 'completo');
-    texto(nome, quem ?? '');
+    texto(nomeTexto, quem ?? '');
     classe(nome, 'escondido', !quem);
     corpo.textContent = '';
-    if (!estavaAberta) caixa.animate({ translate: ['0 16px', '0 0'], opacity: [0, 1] }, { duration: 160, easing: 'ease-out' });
+    if (!estavaAberta) caixa.animate({ translate: ['0 14px', '0 0'], opacity: [0, 1] }, { duration: 180, easing: SUAVE });
 
     const letras = Array.from(t);
     const inicio = performance.now();
@@ -389,6 +390,7 @@ export function criarDialogo(raiz: HTMLElement, teclado: Teclado) {
       const avancar = () => {
         if (performance.now() - inicio < 120) return;
         if (!completo) return completar();
+        som('fx/ui-ok', 0.4);
         terminar();
         // se quem chamou não emendar outra fala logo em seguida, a caixa se fecha sozinha
         fecharDepois = window.setTimeout(esconder, 180);

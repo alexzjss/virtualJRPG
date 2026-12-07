@@ -3,8 +3,9 @@
 // mentira (motor-mentira.ts). Também monta o modo de treino: qualquer família × elemento num boneco, com cut-in e cutscene.
 import type { CenaBatalha, Contexto } from '../nucleo/contratos';
 import type {
-  CameraAnim, Comando, DefInimigo, Elemento, EstadoBatalha, EventoBatalha, FamiliaAnim, Ficha, MotorRegras, NoGrafo, OpcaoComando, Telegrafo,
+  CameraAnim, Comando, DefInimigo, Elemento, EstadoBatalha, EventoBatalha, FamiliaAnim, Ficha, MotorRegras, NoGrafo, OpcaoComando, Setor, Telegrafo,
 } from '../../shared/tipos';
+import { SETORES } from '../../shared/tipos';
 import { fichasExemplo } from '../../shared/exemplos';
 import { criarCenaBatalha, FAMILIAS } from './index';
 import { BONECO_TREINO, heroisMentira } from './dados-demo';
@@ -107,6 +108,13 @@ export async function iniciarBatalhaDemo(ctx: Contexto, o: OpcoesDemo): Promise<
 
   const laco = async () => {
     hud();
+    // trilha pela patente mais alta em campo (no jogo, quem chama é o app)
+    const patentes = estado.combatentes.filter((c) => c.lado === 'inimigos').map((c) => c.patente);
+    try {
+      ctx.musica?.(patentes.includes('chefe') ? 'batalha/chefe' : patentes.includes('elite') ? 'batalha/elite' : 'batalha/comum');
+    } catch {
+      /* trilha é opcional */
+    }
     await cena.abrir(eventosInicio);
     while (!parado && !estado.fim && estado.daVez) {
       hud();
@@ -114,7 +122,7 @@ export async function iniciarBatalhaDemo(ctx: Contexto, o: OpcoesDemo): Promise<
       if (!ator) break;
       let cmd: Comando | null;
       if (ator.lado === 'herois' && ator.controle === 'jogador') {
-        ctx.som('fx/seu-turno', { volume: 0.5 });
+        ctx.som('fx/ui-foco', { volume: 0.5 });
         cmd = await comandoDoJogador(ator.id);
       } else {
         cmd = motor.decidirIA(estado, ator.id, Math.random);
@@ -142,6 +150,11 @@ export async function iniciarBatalhaDemo(ctx: Contexto, o: OpcoesDemo): Promise<
     const fim = estado.fim ?? 'fuga';
     const xp = fim === 'vitoria' ? estado.combatentes.filter((c) => c.lado === 'inimigos').length * 40 : 0;
     if (fim !== 'fuga') await cena.fechar(fim === 'vitoria');
+    try {
+      ctx.musica?.(fim === 'vitoria' ? 'vitoria' : fim === 'derrota' ? 'derrota' : null);
+    } catch {
+      /* trilha é opcional */
+    }
     if (parado) return;
     await comTeto(ctx.ui.resultado({ vitoria: fim === 'vitoria', xp }), 6000);
     o.aoFim?.(fim);
@@ -159,7 +172,7 @@ export async function iniciarBatalhaDemo(ctx: Contexto, o: OpcoesDemo): Promise<
       if (parado) return;
       parado = true;
       ctx.ui.fecharLeque();
-      ctx.ui.anelTiming(null);
+      ctx.ui.cancelarQTE?.();
       ctx.ui.batalha(null);
       pararLaco();
       cena.descartar();
@@ -179,6 +192,16 @@ export interface PedidoTreino {
   timing?: boolean;
   /** inverte: o boneco usa a técnica no herói (para treinar aparo e esquiva) */
   bonecoAtaca?: boolean;
+  /** grau da técnica (1–6): dita a direção de cena e o tamanho do QTE */
+  grau?: number;
+  /** Forma numerada: mostra "Estilo de <Vínculo> · Nª Forma" */
+  numero?: number;
+  /** nome mostrado no título (padrão: família · elemento) */
+  nome?: string;
+  /** Choque: 'ia' = o outro lado responde (dois feixes); 'livre' = o alvo decide; 'forcado' = chefe */
+  choque?: 'ia' | 'livre' | 'forcado';
+  /** estágio da transformação (família forma) */
+  estagio?: number;
 }
 export interface TreinoDemo {
   cena: CenaBatalha;
@@ -188,6 +211,8 @@ export interface TreinoDemo {
   alternarQuebra(): Promise<void>;
   /** tira forma, domínio e condições */
   limpar(): Promise<void>;
+  /** eventos avulsos da rodada 2: Voto do herói, fala do boneco, entrada e saída de uma invocação */
+  evento(tipo: 'voto' | 'fala' | 'entrou' | 'saiu'): Promise<void>;
   parar(): void;
 }
 
@@ -196,14 +221,16 @@ const KANJI_TREINO: Partial<Record<Elemento, string>> = {
 };
 const PRE_NO = 'treino:';
 
-export async function iniciarTreino(ctx: Contexto, o: Pick<OpcoesDemo, 'cenario' | 'rodar'>): Promise<TreinoDemo> {
+export async function iniciarTreino(ctx: Contexto, o: Pick<OpcoesDemo, 'cenario' | 'rodar'> & { /** qual herói treina: 0 Shinkai, 1 Mikhail, 2 Thomas */ heroi?: number }): Promise<TreinoDemo> {
   const base = criarMotorMentira();
+  /** nós fabricados a cada pedido (grau, número, estágio) para a cena ler como se fossem do grafo */
+  const nosTreino = new Map<string, NoGrafo>();
   // nós de mentira "treino:<elemento>" para a cena descobrir a cor de formas e domínios
   const motor: MotorRegras = {
     ...base,
-    tecnica: (id) => (id.startsWith(PRE_NO) ? ({ id, nome: id, elemento: id.slice(PRE_NO.length) as Elemento } as NoGrafo) : base.tecnica(id)),
+    tecnica: (id) => nosTreino.get(id) ?? (id.startsWith(PRE_NO) ? ({ id, nome: id, elemento: id.slice(PRE_NO.length).split(':')[0] as Elemento } as NoGrafo) : base.tecnica(id)),
   };
-  const { estado } = motor.criarBatalha({ id: 'treino', herois: fichasOuMentira(ctx).slice(0, 1), inimigos: [BONECO_TREINO], cenario: o.cenario }, Math.random);
+  const { estado } = motor.criarBatalha({ id: 'treino', herois: ((f) => f.slice(Math.min(f.length - 1, Math.max(0, o.heroi ?? 0))).slice(0, 1))(fichasOuMentira(ctx)), inimigos: [BONECO_TREINO], cenario: o.cenario }, Math.random);
   const heroi = estado.combatentes.find((c) => c.lado === 'herois');
   const boneco = estado.combatentes.find((c) => c.lado === 'inimigos');
   if (!heroi || !boneco) throw new Error('treino sem combatentes');
@@ -239,14 +266,28 @@ export async function iniciarTreino(ctx: Contexto, o: Pick<OpcoesDemo, 'cenario'
         const emSi = !def.ofensiva || p.familia === 'dominio';
         const alvo = emSi ? ator : outro;
         const n = Math.max(1, Math.min(6, p.golpes ?? 1));
-        const no = `${PRE_NO}${p.elemento}`;
+        const grau = Math.max(1, Math.min(6, p.grau ?? (p.cutscene ? 6 : p.cutin ? 3 : 1)));
+        const no = `${PRE_NO}${p.elemento}:${p.familia}:${grau}:${p.numero ?? 0}:${p.estagio ?? 0}`;
+        const setor = (SETORES as string[]).includes(p.elemento) ? (p.elemento as Setor) : 'marcial';
+        nosTreino.set(no, {
+          id: no, nome: p.nome ?? `${p.familia} · ${p.elemento}`, setor, ramo: 'Treino', tipo: p.familia === 'forma' ? 'forma' : 'ataque', desc: '', grau: grau as NoGrafo['grau'], xp: 0,
+          rel: 'raiz', requer: [], elemento: p.elemento, numero: p.numero, choque: p.choque ? true : undefined, poder: 24,
+          forma: p.familia === 'forma' ? { turnos: 9, mods: {}, estagio: p.estagio } : undefined,
+        });
+        const contato = ['corte', 'soco', 'chute', 'agarrao', 'investida', 'tiro'].includes(p.familia);
+        const defesa = emSi ? undefined : contato ? ('aparar' as const) : ('esquivar' as const);
+        // o outro lado do Choque responde com uma técnica de Aura fabricada
+        const noRival = `${PRE_NO}aura:projetil:3:0:0`;
+        if (p.choque) nosTreino.set(noRival, { id: noRival, nome: 'Canhão de Aura', setor: 'aura', ramo: 'Treino', tipo: 'ataque', desc: '', grau: 3, xp: 0, rel: 'raiz', requer: [], elemento: 'aura', choque: true, poder: 24 });
         const tel: Telegrafo = {
           seq: ++seq,
           comando: { ator: ator.id, tipo: 'tecnica', no, alvos: [alvo.id] },
-          nome: `${p.familia} · ${p.elemento}`,
+          nome: p.nome ?? `${p.familia} · ${p.elemento}`,
           elemento: p.elemento,
           anim: { familia: p.familia, camera: p.camera, cutin: p.cutin, cutscene: p.cutscene, kanji: KANJI_TREINO[p.elemento] },
-          golpes: Array.from({ length: n }, (_, i) => ({ alvo: alvo.id, i })),
+          golpes: Array.from({ length: n }, (_, i) => ({ alvo: alvo.id, i, defesa })),
+          grau, apice: p.cutscene || undefined,
+          choque: p.choque && !emSi ? { alvo: alvo.id, opcoes: [noRival], certo: p.choque === 'ia' || undefined, forcado: p.choque === 'forcado' || undefined } : undefined,
           esperaDe: p.timing ? [heroi.id] : [],
           prazoMs: 8000,
         };
@@ -264,6 +305,14 @@ export async function iniciarTreino(ctx: Contexto, o: Pick<OpcoesDemo, 'cenario'
         } else if (p.familia === 'buff') {
           eventos.push({ t: 'cond', alvo: alvo.id, cond: 'atkUp', turnos: 3, aplicada: true });
           if (!alvo.conds.some((c) => c.cond === 'atkUp')) alvo.conds.push({ cond: 'atkUp', turnos: 3 });
+        } else if (p.choque && (p.choque === 'ia' || respostas.some((r) => r.combatente === alvo.id && r.choque))) {
+          // Choque resolvido: vence quem martelou mais (o lado da IA martela 0,55)
+          const fAtor = respostas.find((r) => r.combatente === ator.id)?.forca ?? 0.55;
+          const fAlvo = respostas.find((r) => r.combatente === alvo.id)?.forca ?? 0.55;
+          const vencedor = fAtor >= fAlvo ? ator : alvo;
+          const perdedor = vencedor === ator ? alvo : ator;
+          eventos.push({ t: 'choque', ator: ator.id, alvo: alvo.id, noAtor: no, noAlvo: noRival, forcaAtor: fAtor, forcaAlvo: fAlvo, vencedor: vencedor.id });
+          eventos.push({ t: 'dano', ator: vencedor.id, alvo: perdedor.id, v: Math.round(30 + 20 * Math.abs(fAtor - fAlvo)), elemento: vencedor === ator ? p.elemento : 'aura', golpe: 0 });
         } else {
           const rAtq = respostas.find((r) => r.combatente === ator.id)?.ataque;
           const rDef = respostas.find((r) => r.combatente === alvo.id)?.defesa;
@@ -278,7 +327,7 @@ export async function iniciarTreino(ctx: Contexto, o: Pick<OpcoesDemo, 'cenario'
               continue;
             }
             const timing = rAtq?.[i];
-            let v = Math.round((18 + Math.random() * 14) * (critico ? 1.5 : 1) * (timing === 'perfeito' ? 1.25 : timing === 'bom' ? 1.1 : 1) / Math.sqrt(n));
+            let v = Math.round((18 + Math.random() * 14) * (critico ? 1.5 : 1) * (timing === 'perfeito' ? 1.25 : timing === 'falha' ? 0.8 : 1) / Math.sqrt(n));
             if (defesa?.tipo === 'aparar') v = defesa.q === 'perfeito' ? 0 : defesa.q === 'bom' ? Math.round(v / 2) : v;
             eventos.push({ t: 'dano', ator: ator.id, alvo: alvo.id, v, elemento: p.elemento, golpe: i, critico: critico || undefined, timing, defesa });
           }
@@ -306,10 +355,29 @@ export async function iniciarTreino(ctx: Contexto, o: Pick<OpcoesDemo, 'cenario'
         boneco.quebrado = 0;
         await aplicar(eventos);
       }),
+    evento: (tipo) =>
+      exclusivo(async () => {
+        if (tipo === 'voto') {
+          const no = `${PRE_NO}fis:voto`;
+          nosTreino.set(no, { id: no, nome: 'Voto da Lâmina Nua', setor: 'marcial', ramo: 'Treino', tipo: 'voto', desc: '', grau: 2, xp: 0, rel: 'raiz', requer: [], elemento: 'fis', voto: { mods: { atk: 20 }, restricao: { t: 'semDefender' } } });
+          heroi.votos = [no];
+          await aplicar([{ t: 'voto', id: heroi.id, no }]);
+        } else if (tipo === 'fala') {
+          await aplicar([{ t: 'fala', id: boneco.id, texto: 'Diga a ela... que eu fiquei no posto.' }]);
+        } else if (tipo === 'entrou') {
+          if (estado.combatentes.some((c) => c.id === 'invocado')) return;
+          estado.combatentes.push({ ...boneco, id: 'invocado', nome: 'Cão do Trovão', lado: 'herois', controle: 'ia', conds: [], visual: { nome: 'Cão do Trovão', cor: '#f5c518', forma: 'besta', escala: 0.9, tracos: ['presas'] } });
+          await aplicar([{ t: 'entrou', id: 'invocado' }]);
+        } else {
+          if (!estado.combatentes.some((c) => c.id === 'invocado')) return;
+          estado.combatentes = estado.combatentes.filter((c) => c.id !== 'invocado');
+          await aplicar([{ t: 'saiu', id: 'invocado' }]);
+        }
+      }),
     parar() {
       if (parado) return;
       parado = true;
-      ctx.ui.anelTiming(null);
+      ctx.ui.cancelarQTE?.();
       ctx.ui.batalha(null);
       pararLaco();
       cena.descartar();

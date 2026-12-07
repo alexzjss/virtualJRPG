@@ -39,7 +39,8 @@ function grafoSintetico(): Grafo {
     filhos[no.id] ??= [];
     for (const pai of [...no.requer, ...(no.requerUm ?? [])]) (filhos[pai] ??= []).push(no.id);
   }
-  return { nos, porId, filhos, pos: layoutMandala(nos) };
+  const ramos = SETORES.flatMap((st) => ['Ofensiva', 'Corpo'].map((ramo) => ({ setor: st, ramo, tema: `Linha de demonstração de ${st}.`, progressao: 'Do golpe simples ao ápice, um elo por vez.' })));
+  return { ramos, nos, porId, filhos, pos: layoutMandala(nos) };
 }
 
 const sintetico = grafoReal.nos.length < 30;
@@ -114,12 +115,24 @@ function desenharSeletor(): void {
     ui.aviso('Despertar concedido');
     abrir();
   };
+  const lib = document.createElement('button');
+  lib.type = 'button';
+  lib.textContent = 'Liberar elementos';
+  lib.title = 'Simula o mestre: libera (ou tranca de novo) as linhas seladas de todos os Vínculos alheios';
+  lib.onclick = () => {
+    const f = ficha();
+    if (!f) return;
+    const tem = (f.liberados?.length ?? 0) > 0;
+    trocar({ ...f, liberados: tem ? [] : VINCULOS.filter((v) => !f.vinculos.includes(v)) });
+    ui.aviso(tem ? 'Linhas seladas de novo' : 'Linhas de infusão liberadas pelo mestre');
+    abrir();
+  };
   const nota = document.createElement('small');
   const semSetor = (VINCULOS as Setor[]).filter((s) => !g.nos.some((n) => n.setor === s)).length;
   nota.textContent = sintetico
     ? `grafo sintético (${g.nos.length} nós): o real tem ${grafoReal.nos.length}`
     : `grafo real: ${g.nos.length} nós${semSetor ? ` · ${semSetor} Vínculo(s) ainda vazios` : ''}`;
-  seletor.append(xp, desp, nota);
+  seletor.append(xp, desp, lib, nota);
 }
 
 document.getElementById('reabrir')?.addEventListener('click', abrir);

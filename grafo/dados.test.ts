@@ -1,11 +1,11 @@
 // Valida os dados reais dos 12 setores. Falha listando todos os erros.
 import { describe, expect, it } from 'vitest';
-import { NOS, grafo, validarGrafo } from './index';
+import { errosDoGrafo, grafo } from './index';
 import { DIST_MIN } from './montar';
 
 describe('dados do grafo', () => {
   it('validarGrafo(NOS) não acha erros', () => {
-    const erros = validarGrafo(NOS);
+    const erros = errosDoGrafo();
     expect(erros, `\n${erros.length} erro(s) nos dados do grafo:\n${erros.join('\n')}\n`).toEqual([]);
   });
 

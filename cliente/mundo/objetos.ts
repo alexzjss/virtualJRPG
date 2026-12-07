@@ -47,6 +47,11 @@ export function criarObjetos(zona: ZonaDef, kit: KitMateriais, enfeites: Enfeite
     }
     if (o.tipo === 'cristal') luzes.push({ x: o.x, y: y + 0.8, z: o.z, cor: '#7f8cff', forca: 0.7 * esc, fase: i * 1.7 });
     if (o.tipo === 'tocha') luzes.push({ x: o.x, y: y + 1.8, z: o.z, cor: '#ffad5c', forca: 1, fase: i * 2.3 });
+    if (o.tipo === 'casa') {
+      // lanterna de papel no beiral: a luz quente da porta
+      const r = o.rot ?? 0;
+      luzes.push({ x: o.x + (-0.1 * Math.cos(r) + 2.1 * Math.sin(r)) * esc, y: y + 1.9 * esc, z: o.z + (0.1 * Math.sin(r) + 2.1 * Math.cos(r)) * esc, cor: '#ff9a5a', forca: 0.9, fase: i * 1.1 });
+    }
     if (o.tipo === 'fogueira') luzes.push({ x: o.x, y: y + 0.9, z: o.z, cor: '#ff9a4a', forca: 1.5, fase: i });
     const chave = chaveModelo(o, zona.tema, i);
     if (chave) juntar(chave, matriz(o.x, y, o.z, o.rot ?? (o.tipo === 'pedra' ? i * 1.3 : 0), esc));
@@ -63,7 +68,7 @@ export function criarObjetos(zona: ZonaDef, kit: KitMateriais, enfeites: Enfeite
       matrizes.forEach((m, i) => inst.setMatrixAt(i, m));
       inst.instanceMatrix.needsUpdate = true;
       inst.castShadow = sombra;
-      inst.receiveShadow = sombra;
+      inst.receiveShadow = sombra && !modelo.macio;
       inst.computeBoundingSphere();
       grupo.add(inst);
       descartaveis.push(inst);

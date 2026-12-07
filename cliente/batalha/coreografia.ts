@@ -26,6 +26,9 @@ export interface Ator {
   tintaBase: { cor: string; forca: number } | null;
   auraForma?: AuraViva;
   noForma?: string;
+  /** estágio da transformação ativa (0 = nenhuma): engrossa o rastro e carrega a tinta no corpo */
+  estagio?: number;
+  corForma?: string;
   auraLimite?: AuraViva;
   marcas: THREE.Group;
   conds: string[];
@@ -54,24 +57,24 @@ const f = (contato: boolean, preparo: AnimNome, golpe: AnimNome, camera: CameraA
 
 /** as 18 famílias */
 export const FAMILIAS: Record<FamiliaAnim, DefFamilia> = {
-  corte: f(true, 'guarda', 'ataque', 'lateral', 0.18, 'fx/lamina-golpe', 0.22, 80),
+  corte: f(true, 'guarda', 'ataque', 'lateral', 0.18, 'fx/corte', 0.22, 80),
   soco: f(true, 'guarda', 'ataque', 'ombro', 0.16, 'fx/impacto', 0.28, 100),
-  chute: f(true, 'guarda', 'ataque', 'lateral', 0.2, 'fx/hit-2', 0.26, 90),
+  chute: f(true, 'guarda', 'ataque', 'lateral', 0.2, 'fx/impacto', 0.26, 90),
   agarrao: f(true, 'guarda', 'ataque', 'aproximacao', 0.26, 'fx/impacto', 0.42, 120),
-  investida: f(true, 'investida', 'ataque', 'travelling', 0.2, 'fx/whoosh', 0.35, 110),
-  projetil: f(false, 'conjurar', 'ataque', 'ombro', 0.3, 'fx/whoosh', 0.2, 70),
-  rajada: f(false, 'conjurar', 'ataque', 'travelling', 0.32, 'fx/rajada', 0.18, 60),
-  raio: f(false, 'conjurar', 'conjurar', 'corte-seco', 0.08, 'fx/choque', 0.35, 110),
-  onda: f(false, 'conjurar', 'ataque', 'lateral', 0.34, 'fx/whoosh', 0.3, 90),
-  area: f(false, 'conjurar', 'conjurar', 'aerea', 0.12, 'fx/trovao', 0.45, 120),
-  selo: f(false, 'conjurar', 'conjurar', 'aproximacao', 0.1, 'fx/sino', 0.12, 60),
-  buff: f(false, 'conjurar', 'conjurar', 'orbita', 0.1, 'fx/chime', 0, 0, false),
-  forma: f(false, 'conjurar', 'erguer', 'orbita', 0.1, 'fx/carga', 0.3, 80, false),
-  cura: f(false, 'conjurar', 'conjurar', 'aproximacao', 0.1, 'fx/luz', 0, 0, false),
-  ritual: f(false, 'conjurar', 'conjurar', 'orbita', 0.12, 'fx/gong', 0.3, 100),
-  dominio: f(false, 'conjurar', 'conjurar', 'aerea', 0.15, 'fx/gong', 0.5, 120),
-  invocacao: f(false, 'conjurar', 'conjurar', 'travelling', 0.34, 'fx/sombra', 0.35, 100),
-  tiro: f(false, 'guarda', 'ataque', 'ombro', 0.05, 'fx/disparo', 0.15, 60),
+  investida: f(true, 'investida', 'ataque', 'travelling', 0.2, 'fx/corte', 0.35, 110),
+  projetil: f(false, 'conjurar', 'ataque', 'ombro', 0.3, 'fx/impacto', 0.2, 70),
+  rajada: f(false, 'conjurar', 'ataque', 'travelling', 0.32, 'fx/impacto', 0.18, 60),
+  raio: f(false, 'conjurar', 'conjurar', 'corte-seco', 0.08, 'fx/impacto-forte', 0.35, 110),
+  onda: f(false, 'conjurar', 'ataque', 'lateral', 0.34, 'fx/impacto', 0.3, 90),
+  area: f(false, 'conjurar', 'conjurar', 'aerea', 0.12, 'fx/impacto-forte', 0.45, 120),
+  selo: f(false, 'conjurar', 'conjurar', 'aproximacao', 0.1, 'fx/buff', 0.12, 60),
+  buff: f(false, 'conjurar', 'conjurar', 'orbita', 0.1, 'fx/buff', 0, 0, false),
+  forma: f(false, 'conjurar', 'erguer', 'orbita', 0.1, 'fx/forma', 0.3, 80, false),
+  cura: f(false, 'conjurar', 'conjurar', 'aproximacao', 0.1, 'fx/cura', 0, 0, false),
+  ritual: f(false, 'conjurar', 'conjurar', 'orbita', 0.12, 'fx/dominio', 0.3, 100),
+  dominio: f(false, 'conjurar', 'conjurar', 'aerea', 0.15, 'fx/dominio', 0.5, 120),
+  invocacao: f(false, 'conjurar', 'conjurar', 'travelling', 0.34, 'fx/forma', 0.35, 100),
+  tiro: f(false, 'guarda', 'ataque', 'ombro', 0.05, 'fx/impacto', 0.15, 60),
 };
 export const LISTA_FAMILIAS = Object.keys(FAMILIAS) as FamiliaAnim[];
 /** famílias em que alvos diferentes são atingidos de uma vez */
@@ -93,7 +96,7 @@ export function tocar(rig: Rig, anim: AnimNome, velocidade?: number, variante?: 
 }
 
 const _v = new THREE.Vector3();
-function dadosGolpe(ator: Ator, alvos: Ator[], el: Elemento, i: number): DadosGolpe {
+function dadosGolpe(ator: Ator, alvos: Ator[], el: Elemento, i: number, forca = 1): DadosGolpe {
   const alvo0 = alvos[0] ?? ator;
   return {
     el,
@@ -107,6 +110,7 @@ function dadosGolpe(ator: Ator, alvos: Ator[], el: Elemento, i: number): DadosGo
       escala: a.escala,
     })),
     i,
+    forca,
     rotY: Math.atan2(alvo0.rig.raiz.position.x - ator.rig.raiz.position.x, alvo0.rig.raiz.position.z - ator.rig.raiz.position.z),
   };
 }
@@ -133,7 +137,7 @@ function pontoContato(ator: Ator, alvos: Ator[], alem = false): THREE.Vector3 {
  */
 export async function executarBatida(
   palco: Palco, fam: FamiliaAnim, ator: Ator, alvos: Ator[],
-  o: { el: Elemento; T: number; i: number; aoImpacto: (dados: DadosGolpe) => void },
+  o: { el: Elemento; T: number; i: number; forca?: number; aoImpacto: (dados: DadosGolpe) => void },
 ): Promise<void> {
   const def = FAMILIAS[fam];
   const { relogio, pecas } = palco;
@@ -144,7 +148,7 @@ export async function executarBatida(
   };
   olharAlvo();
   const lead = Math.max(0.05, o.T - relogio.t);
-  fxPreparo(pecas, fam, dadosGolpe(ator, alvos, o.el, o.i), lead);
+  fxPreparo(pecas, fam, dadosGolpe(ator, alvos, o.el, o.i, o.forca), lead);
   tocar(ator.rig, def.preparo);
 
   // antecipação: recua um pouco antes de partir (só no primeiro avanço)
@@ -157,16 +161,18 @@ export async function executarBatida(
   await relogio.esperarAte(o.T - def.ataque);
 
   // disparo
-  fxTrajeto(pecas, fam, dadosGolpe(ator, alvos, o.el, o.i), def.ataque);
+  fxTrajeto(pecas, fam, dadosGolpe(ator, alvos, o.el, o.i, o.forca), def.ataque);
   if (def.contato && alvo0 !== ator) {
     const ini = raiz.position.clone();
     const fim = pontoContato(ator, alvos);
     ator.longe = true;
     tocar(ator.rig, 'investida');
-    if (o.i === 0) palco.som('fx/movimento', 0.6);
+    if (o.i === 0) palco.som('fx/passo', 0.6);
+    // trajetória em arco, nunca linha reta: o lado alterna a cada golpe
+    const perp = new THREE.Vector3(-(fim.z - ini.z), 0, fim.x - ini.x).normalize().multiplyScalar((o.i % 2 ? -1 : 1) * Math.min(0.7, ini.distanceTo(fim) * 0.12));
     const salto = fam === 'chute' ? 0.55 : fam === 'agarrao' ? 0.2 : 0;
     void relogio.animar(def.ataque, (k) => {
-      raiz.position.lerpVectors(ini, fim, k * k); // parte devagar, chega estalando
+      raiz.position.lerpVectors(ini, fim, k * k).addScaledVector(perp, Math.sin(Math.PI * k)); // parte devagar, chega estalando
       raiz.position.y = Math.sin(Math.PI * k) * salto;
     });
     if (fam === 'agarrao') {
@@ -184,7 +190,7 @@ export async function executarBatida(
     tocar(ator.rig, def.golpe, 1.2, o.i);
     for (const a of alvos) a.rig.raiz.position.y = 0;
   }
-  const dados = dadosGolpe(ator, alvos, o.el, o.i);
+  const dados = dadosGolpe(ator, alvos, o.el, o.i, o.forca);
   fxImpacto(pecas, fam, dados);
   palco.som(def.som);
   o.aoImpacto(dados);

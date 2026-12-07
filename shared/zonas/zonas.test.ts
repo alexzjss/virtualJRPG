@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ZONAS, andavel, alturaChao, celula, conectado, gerarMasmorra, resolverColisao, tamanhoZona, validarZona, zonaPorId } from './index';
+import { CHEFE_MASMORRA, ZONAS, andavel, alturaChao, celula, conectado, gerarMasmorra, resolverColisao, tamanhoZona, validarZona, zonaPorId } from './index';
 import type { ZonaDef } from '../tipos';
 
-const BESTIARIO = ['onryo', 'larva-de-hiruko', 'carnical', 'acolito', 'golem-de-selo', 'oni-menor', 'kitsune-sombria', 'satan-renascido'];
+// ids de regras/bestiario-yokai.ts (seção 7 da rodada 2), por patente
+const LACAIOS = ['hitodama', 'kappa-do-brejo', 'noppera-bo'];
+const COMUNS = ['oni-menor', 'nure-onna', 'tengu-caido', 'jorogumo'];
+const ELITES = ['oni-de-clava', 'onryo', 'tsuchigumo'];
+const CHEFES = ['gashadokuro', 'nue', 'shuten-doji'];
+const BESTIARIO = [...LACAIOS, ...COMUNS, ...ELITES, ...CHEFES];
 const opts = { existeZona: (id: string) => zonaPorId(id) !== undefined, existeInimigo: (id: string) => BESTIARIO.includes(id) };
 const todas: ZonaDef[] = [...Object.values(ZONAS), gerarMasmorra(7), gerarMasmorra(1), gerarMasmorra(99)];
 
@@ -13,6 +18,8 @@ describe('zonas feitas à mão', () => {
     expect(tamanhoZona(ZONAS.vila)).toEqual({ largura: 40, profundidade: 30 });
     expect(ZONAS.floresta.nome).toBe('Bosque dos Enforcados');
     expect(ZONAS.floresta.tema).toBe('floresta');
+    // hora padrão: entardecer ou noite, nunca dia
+    for (const z of todas) expect(['tarde', 'noite']).toContain(z.hora);
     expect(tamanhoZona(ZONAS.floresta)).toEqual({ largura: 50, profundidade: 40 });
   });
   it('vila tem 3 NPCs, casas, fogueira, placas e cerca', () => {
@@ -30,7 +37,13 @@ describe('zonas feitas à mão', () => {
     expect(f.objetos.some((o) => o.tipo === 'estatua')).toBe(true);
     expect(f.objetos.some((o) => o.tipo === 'bau')).toBe(true);
     expect(f.inimigos.length).toBeGreaterThanOrEqual(5);
-    for (const i of f.inimigos) for (const d of [i.def, ...(i.grupo ?? [])]) expect(BESTIARIO.slice(0, 7)).toContain(d);
+    const defs = f.inimigos.flatMap((i) => [i.def, ...(i.grupo ?? [])]);
+    // bosque: só lacaios e comuns, mais exatamente um encontro de elite; nenhum chefe
+    for (const d of defs) expect([...LACAIOS, ...COMUNS, ...ELITES]).toContain(d);
+    expect(f.inimigos.filter((i) => ELITES.includes(i.def))).toHaveLength(1);
+    for (const l of LACAIOS) expect(defs).toContain(l);
+    for (const c of COMUNS) expect(defs).toContain(c);
+    for (const i of f.inimigos) expect(i.grupo?.[0] ?? i.def).toBe(i.def);
     // a ponte liga as duas margens
     expect(conectado(f, f.entrada.x, f.entrada.z, 30.5, 13.5)).toBe(true);
   });
@@ -73,7 +86,12 @@ describe('gerarMasmorra', () => {
     for (let s = 0; s < 40; s++) {
       const m = gerarMasmorra(s);
       expect(validarZona(m, opts), `semente ${s}`).toEqual([]);
-      const chefe = m.inimigos.find((i) => i.def === 'satan-renascido');
+      const chefe = m.inimigos.find((i) => i.def === CHEFE_MASMORRA);
+      expect(CHEFE_MASMORRA).toBe('gashadokuro');
+      // cripta: comuns e elites nas salas, um único chefe; nada de lacaio
+      for (const i of m.inimigos) for (const d of [i.def, ...(i.grupo ?? [])]) expect([...COMUNS, ...ELITES, CHEFE_MASMORRA]).toContain(d);
+      expect(m.inimigos.filter((i) => CHEFES.includes(i.def))).toHaveLength(1);
+      expect(m.inimigos.some((i) => ELITES.includes(i.def))).toBe(true);
       expect(chefe, `chefe da semente ${s}`).toBeDefined();
       expect(conectado(m, m.entrada.x, m.entrada.z, chefe!.x, chefe!.z), `caminho até o chefe, semente ${s}`).toBe(true);
       expect(m.tema).toBe('masmorra');

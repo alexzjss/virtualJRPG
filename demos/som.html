@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Som · virtualJRPG v2</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; min-height: 100%; background: #0b0d12; color: #e9e2d0; font: 14px/1.45 Georgia, 'Times New Roman', serif; }
+      body { background: radial-gradient(ellipse at 50% 0%, #27345e55, #0b0d12 60%) fixed, #0b0d12; }
+      main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 80px; }
+      header { display: flex; align-items: baseline; gap: 18px; border-bottom: 1px solid #c8a45a66; padding-bottom: 10px; }
+      header .kanji { font-size: 46px; color: #a3122a; line-height: 1; }
+      h1 { margin: 0; font: italic 600 26px Georgia, serif; color: #f0d48a; }
+      header p { margin: 0; color: #6b6f7a; }
+      #barra { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 0; background: #0b0d12ee; border-bottom: 1px solid #14171f; }
+      #estado { color: #c8a45a; min-width: 15em; }
+      h2 { margin: 26px 0 8px; font: 700 11px system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #c8a45a; }
+      h2 small { font-weight: 400; letter-spacing: 0; text-transform: none; color: #6b6f7a; margin-left: 8px; }
+      .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 6px; }
+      .som { display: flex; align-items: stretch; background: #14171f; border-left: 2px solid #c8a45a66; }
+      .som.ativa { border-left-color: #e0314a; background: #1b1820; }
+      button, input { font: inherit; }
+      button { cursor: pointer; color: #e9e2d0; background: none; border: 0; padding: 7px 9px; text-align: left; }
+      button:hover, button:focus-visible { background: #c8a45a; color: #0b0d12; outline: none; }
+      .som .nome { flex: 1; font: 600 12.5px system-ui, sans-serif; }
+      .som .nome small { display: block; font: 400 10.5px system-ui, sans-serif; color: #6b6f7a; }
+      .som .nome:hover small, .som .nome:focus-visible small { color: #14171f; }
+      .som .sint { font: 11px system-ui, sans-serif; color: #6f8fd8; border-left: 1px solid #0b0d12; }
+      .acao { border: 1px solid #c8a45a66; font: 600 12px system-ui, sans-serif; }
+      label { font: 12px system-ui, sans-serif; color: #e9e2d0; display: flex; align-items: center; gap: 6px; }
+      table { border-collapse: collapse; font: 12px ui-monospace, Consolas, monospace; margin-top: 8px; }
+      td, th { padding: 2px 12px 2px 0; text-align: left; }
+      th { color: #6b6f7a; font-weight: 400; }
+      td.ruim { color: #e0314a; } td.bom { color: #6f8fd8; }
+      a { color: #6f8fd8; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><span class="kanji">音</span><div><h1>Som</h1><p>Um botão por efeito e por faixa. O áudio só desperta no primeiro toque.</p></div></header>
+      <div id="barra"></div>
+      <div id="lista"></div>
+      <h2>Medição das receitas <small>renderiza cada síntese fora do tempo real: pico e RMS</small></h2>
+      <button class="acao" id="medir">Medir todas</button>
+      <div id="medicao"></div>
+      <p><a href="./index.html">← demos</a></p>
+    </main>
+    <script type="module" src="./som.ts"></script>
+  </body>
+</html>

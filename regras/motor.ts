@@ -2,12 +2,12 @@
 // Puro dado o Rng: só altera o estado recebido e devolve eventos na ordem em que a tela mostra.
 import type {
   AlvoNo, Comando, Combatente, CondAtiva, Condicao, ConfigBatalha, Efeito, Elemento, EstadoBatalha, EventoBatalha, Gatilho, NoGrafo,
-  OpcaoComando, Qualidade, RespostaTiming, ResultadoRolagem, Rng, Telegrafo, TipoDefesa,
+  OpcaoComando, Qualidade, RespostaTiming, ResultadoRolagem, Rng, Telegrafo, TipoDefesa, TipoNo,
 } from '../shared/tipos';
 import { COND, N, NC } from './numeros';
 import {
   ID_ATACAR, achar, animPadrao, attrDe, defesaDe, derivarAttrs, derivarFicha, efeitoProprio, ehBonus, estagiosDoenca, evolucoesDeForma, incapaz, inimigo,
-  modsDe, noAtacar, oposto, previsaoFila, proximo, recalcular, reducaoDe, tecnica, tecnicaDe, temCond, turnoDe, velocidade, vivos, xc, xe,
+  modsDe, noAtacar, oposto, previsaoFila, proximo, recalcular, reducaoDe, restricoesDe, tecnica, tecnicaDe, temCond, turnoDe, velocidade, vivos, xc, xe,
 } from './base';
 
 type Ev = EventoBatalha;
@@ -22,6 +22,8 @@ interface Ctx {
   prof: number;
   /** quem já disparou 'ferido' nesta ação */
   feridos: Set<string>;
+  /** dentro de um efeito `golpe`: não deixa gatilhos dispararem outro golpe (sem laço) */
+  emContra?: boolean;
 }
 function novoCtx(e: EstadoBatalha, rng: Rng): Ctx {
   return { e, rng, ev: [], prof: 0, feridos: new Set() };
@@ -35,8 +37,17 @@ const prender = (v: number, min: number, max: number): number => Math.max(min, M
 // =====================================================================================
 export function custoDe(c: Combatente, no: NoGrafo): { aura: number; san: number; hp: number } {
   const k = no.custo ?? {};
-  const aura = Math.ceil((k.aura ?? 0) * (temCond(c, 'exausto') ? NC.EXAUSTO_CUSTO : 1));
-  return { aura, san: k.san ?? 0, hp: k.hpPct ? Math.max(1, Math.round((c.hpMax * k.hpPct) / 100)) : 0 };
+  // salto direto de estágio de forma (sem estar no N−1 da cadeia): custo ×1,5
+  const salto = !!no.forma?.estagio && no.forma.estagio > 1
+    && !(c.forma && mesmaCadeia(c.forma.no, no.id) && (tecnica(c.forma.no)?.forma?.estagio ?? 0) === no.forma.estagio - 1);
+  const mult = (temCond(c, 'exausto') ? NC.EXAUSTO_CUSTO : 1) * (salto ? N.CUSTO_ESTAGIO : 1);
+  const aura = Math.ceil((k.aura ?? 0) * mult);
+  return { aura, san: Math.ceil((k.san ?? 0) * (salto ? N.CUSTO_ESTAGIO : 1)), hp: k.hpPct ? Math.max(1, Math.round((c.hpMax * k.hpPct) / 100 * (salto ? N.CUSTO_ESTAGIO : 1))) : 0 };
+}
+
+/** Duas formas na mesma cadeia de evolução (qualquer direção). */
+export function mesmaCadeia(a: string, b: string): boolean {
+  return a === b || evolucoesDeForma(a).has(b) || evolucoesDeForma(b).has(a);
 }
 
 export function alvosValidos(e: EstadoBatalha, c: Combatente, no: NoGrafo): string[] {
@@ -46,6 +57,8 @@ export function alvosValidos(e: EstadoBatalha, c: Combatente, no: NoGrafo): stri
       const ops = vivos(e, oposto(c.lado));
       const prov = ops.filter((o) => temCond(o, 'provocar'));
       if (prov.length) return prov.map((o) => o.id);
+      const jurado = xc(c).alvoJurado; // voto: trava a mira no primeiro atingido até ele cair
+      if (jurado && ops.some((o) => o.id === jurado)) return [jurado];
       const visiveis = ops.filter((o) => !temCond(o, 'furtivo'));
       return (visiveis.length ? visiveis : ops).map((o) => o.id);
     }
@@ -86,6 +99,29 @@ export function motivoBloqueio(e: EstadoBatalha, c: Combatente, no: NoGrafo): st
       || (setorPar !== undefined && (xc(k).vinculos as string[]).includes(setorPar))));
     if (!tem) return 'Parceiro ausente';
   }
+  if (no.rel === 'tripla') {
+    const p1 = no.dupla?.parceiro;
+    const p2 = no.dupla?.parceiro2;
+    if (!p1 || !p2) return 'Tripla sem parceiros definidos';
+    // dois aliados distintos: um com cada nó de parceiro (ou Vínculo do setor dele), em qualquer ordem
+    const cobre = (k: Combatente, id: string): boolean => {
+      const setor = tecnica(id)?.setor;
+      return k.nos.includes(id) || (setor !== undefined && (xc(k).vinculos as string[]).includes(setor));
+    };
+    const aliados = vivos(e, c.lado).filter((k) => k.id !== c.id);
+    const ok = aliados.some((a) => aliados.some((b) => a !== b && ((cobre(a, p1) && cobre(b, p2)) || (cobre(a, p2) && cobre(b, p1)))));
+    if (!ok) return 'Parceiros ausentes';
+  }
+  if (no.tipo === 'voto') {
+    if ((c.votos ?? []).includes(no.id)) return 'Voto já jurado';
+    if ((c.votos?.length ?? 0) >= N.VOTO_MAX) return 'Máximo de Votos ativos';
+  }
+  for (const r of restricoesDe(c)) {
+    if (r.t === 'semCura' && no.tipo === 'cura') return 'Voto: sem cura';
+    if (r.t === 'soElemento' && no.elemento !== r.elemento) return 'Voto: só técnicas deste elemento';
+    if (r.t === 'soTipo' && no.tipo !== r.tipo) return 'Voto: só técnicas deste tipo';
+    if (r.t === 'semTipo' && no.tipo === r.tipo) return 'Voto: tipo proibido';
+  }
   for (const f of no.efeitos ?? []) {
     if (f.t !== 'invocar') continue;
     if (vivos(e, c.lado).some((k) => xc(k).invocador === c.id)) return 'Invocação já em campo';
@@ -103,6 +139,17 @@ function motivoFuga(e: EstadoBatalha, c: Combatente): string | null {
   if (c.lado !== 'herois') return 'Inimigos não fogem';
   if (temCond(c, 'enraizado')) return 'Enraizado';
   if (vivos(e, 'inimigos').some((k) => k.patente === 'chefe')) return 'Não há como fugir de um chefe';
+  for (const r of restricoesDe(c)) {
+    if (r.t === 'semFugir' || r.t === 'soElemento' || r.t === 'soTipo') return 'Voto';
+  }
+  return null;
+}
+
+/** Restrições de Voto que bloqueiam comandos básicos (Atacar e Passar sempre restam). */
+function motivoVotoCmd(c: Combatente, tipo: 'defender' | 'fugir'): string | null {
+  for (const r of restricoesDe(c)) {
+    if (tipo === 'defender' && (r.t === 'semDefender' || r.t === 'soElemento' || r.t === 'soTipo')) return 'Voto';
+  }
   return null;
 }
 
@@ -110,9 +157,10 @@ export function opcoes(e: EstadoBatalha, atorId: string): OpcaoComando[] {
   const c = achar(e, atorId);
   const atk = noAtacar(c);
   const alvosAtk = alvosValidos(e, c, atk);
+  const md = motivoVotoCmd(c, 'defender');
   const lista: OpcaoComando[] = [
     { tipo: 'atacar', nome: 'Atacar', usavel: alvosAtk.length > 0, motivo: alvosAtk.length ? undefined : 'Sem alvos', alvo: 'inimigo', alvosValidos: alvosAtk },
-    { tipo: 'defender', nome: 'Defender', usavel: true, alvo: 'self', alvosValidos: [c.id] },
+    { tipo: 'defender', nome: 'Defender', usavel: !md, motivo: md ?? undefined, alvo: 'self', alvosValidos: [c.id] },
     { tipo: 'passar', nome: 'Passar', usavel: true, alvo: 'self', alvosValidos: [c.id] },
   ];
   const mf = motivoFuga(e, c);
@@ -167,7 +215,11 @@ function planejar(e: EstadoBatalha, cmd: Comando): Plano {
   const base: Plano = {
     ator, cmd, no: null, nome: '', elemento: 'fis', alvos: [ator], golpes: [], ofensiva: false, concentrando: false, cargaPronta: false,
   };
-  if (cmd.tipo === 'defender') return { ...base, nome: 'Defender' };
+  if (cmd.tipo === 'defender') {
+    const m = motivoVotoCmd(ator, 'defender');
+    if (m) throw new Error(`comando inválido: Defender (${m})`);
+    return { ...base, nome: 'Defender' };
+  }
   if (cmd.tipo === 'passar') return { ...base, nome: 'Passar' };
   if (cmd.tipo === 'fugir') {
     const m = motivoFuga(e, ator);
@@ -236,21 +288,45 @@ export function telegrafar(e: EstadoBatalha, cmd: Comando): Omit<Telegrafo, 'seq
   // bandeiras para a tela: mesmas regras que `golpear` usa na defesa (nunca divergem)
   const certeiro = !!p.no?.efeitos?.some((f) => f.t === 'certeiro');
   const mental = p.no?.tipo === 'mental';
+  const anim = !p.no ? { familia: p.cmd.tipo === 'fugir' ? 'investida' as const : 'buff' as const, camera: 'lateral' as const }
+    : p.concentrando ? { familia: 'buff' as const, camera: 'aproximacao' as const }
+      : animPadrao(p.no);
   const golpes: Telegrafo['golpes'] = p.golpes.map((g, k) => {
     const alvo = achar(e, g.alvo);
     const r: Telegrafo['golpes'][number] = { alvo: g.alvo, i: g.i };
     if (k > 0 && p.golpes[k - 1].i === g.i) r.simultaneo = true;
     if (mental) r.aparavel = false; // mental não pode ser aparado
     if (certeiro || temCond(alvo, 'enraizado')) r.esquivavel = false; // certeiro/enraizado não esquiva
+    const pedida = defesaPedida(r, anim.familia);
+    if (pedida) r.defesa = pedida;
     return r;
   });
-  const anim = !p.no ? { familia: p.cmd.tipo === 'fugir' ? 'investida' as const : 'buff' as const, camera: 'lateral' as const }
-    : p.concentrando ? { familia: 'buff' as const, camera: 'aproximacao' as const }
-      : animPadrao(p.no);
+  // Choque: técnica de feixe com alvo único; o alvo pode responder com uma técnica `choque` própria
+  let choque: Telegrafo['choque'];
+  const alvoChoque = p.no?.choque && p.alvos.length === 1 && p.alvos[0].lado !== p.ator.lado && p.alvos[0].vivo ? p.alvos[0] : undefined;
+  if (alvoChoque) {
+    const opcoes = alvoChoque.nos.filter((id) => !!tecnica(id)?.choque && !motivoBloqueio(e, alvoChoque, tecnicaDe(alvoChoque, id)));
+    choque = { alvo: alvoChoque.id, opcoes };
+    if (p.ator.patente === 'chefe') choque.forcado = true;
+    if (alvoChoque.controle === 'ia' && (alvoChoque.patente === 'elite' || alvoChoque.patente === 'chefe') && opcoes.length) choque.certo = true;
+  }
   return {
     comando: { ...cmd, alvos: p.alvos.map((a) => a.id) },
     nome: p.nome, elemento: p.elemento, anim, golpes, esperaDe,
+    grau: p.no?.grau ?? 1,
+    apice: p.no && (p.no.limite || p.no.anim?.cutscene) ? true : undefined,
+    choque,
   };
+}
+
+/** famílias de animação de contato: defesa pedida é aparar; as demais pedem esquiva */
+const FAMILIA_CONTATO = new Set(['corte', 'soco', 'chute', 'agarrao', 'investida', 'tiro']);
+/** Defesa que a tela pede para um golpe (aparar/esquivar; ausente quando nenhuma vale). */
+function defesaPedida(g: { aparavel?: boolean; esquivavel?: boolean }, familia: string): 'aparar' | 'esquivar' | undefined {
+  if (g.aparavel === false && g.esquivavel === false) return undefined;
+  if (g.aparavel === false) return 'esquivar';
+  if (g.esquivavel === false) return 'aparar';
+  return FAMILIA_CONTATO.has(familia) ? 'aparar' : 'esquivar';
 }
 
 // =====================================================================================
@@ -275,7 +351,7 @@ function perderSan(c: Ctx, k: Combatente, v: number): number {
 }
 
 function curar(c: Ctx, ator: Combatente, alvo: Combatente, v: number): number {
-  if (!alvo.vivo) return 0;
+  if (!alvo.vivo || restricoesDe(alvo).some((r) => r.t === 'semCura')) return 0; // voto: não recebe cura
   const bruto = v * (temCond(alvo, 'maldicao') ? NC.MALDICAO_CURA : 1);
   const real = Math.max(0, Math.min(alvo.hpMax - alvo.hp, Math.round(bruto)));
   alvo.hp += real;
@@ -312,6 +388,8 @@ function cair(c: Ctx, k: Combatente, fonte?: Combatente): void {
   const x = xc(k);
   x.carga = undefined; x.ecos = undefined; x.guardando = undefined; x.defendendo = false;
   c.ev.push({ t: 'queda', id: k.id });
+  const falaQueda = xc(k).falas?.queda;
+  if (falaQueda) c.ev.push({ t: 'fala', id: k.id, texto: falaQueda });
   if (c.e.dominio?.dono === k.id) encerrarDominio(c);
   if (fonte && fonte.vivo && fonte.lado !== k.lado) gatilho(c, fonte, 'abate', k);
   for (const a of vivos(c.e, k.lado)) gatilho(c, a, 'aliadoCai', k);
@@ -487,6 +565,7 @@ function invocar(c: Ctx, ator: Combatente, id: string): void {
   x.invocaNova = true;
   novo.espera = turnoDe(c.e, novo);
   c.e.combatentes.push(novo);
+  c.ev.push({ t: 'entrou', id: novo.id });
   // fila nova para o cliente criar o boneco ao ver o id novo no estado
   c.ev.push({ t: 'fila', ordem: previsaoFila(c.e, Math.max(8, vivos(c.e).length)) });
 }
@@ -605,13 +684,26 @@ function aplicarEfeito(c: Ctx, fonte: Combatente, alvo: Combatente, f: Efeito, n
       break;
     }
     case 'invocar': invocar(c, fonte, f.id); break;
-    // modificadores de golpe (perfurar, certeiro, executar, contra, furia, ricochete), eco e turnoExtra são tratados na execução
+    case 'golpe': {
+      // contra-golpe: acerto direto sem QTE nem rolagem; não dispara outros gatilhos de golpe (sem laço)
+      if (!alvo.vivo || !fonte.vivo || c.emContra) break;
+      const arma = { ...noAtacar(fonte), poder: f.poder, elemento: f.elemento ?? no.elemento };
+      c.emContra = true;
+      try {
+        danoDireto(c, fonte, alvo, f.poder * escalaAtaque(c, fonte, arma), arma.elemento,
+          (v) => ({ t: 'contraAtaque', ator: fonte.id, alvo: alvo.id, v }));
+      } finally {
+        c.emContra = false;
+      }
+      break;
+    }
+    // modificadores de golpe (perfurar, certeiro, executar, contra, furia, ricochete), união, eco e turnoExtra são tratados na execução
     default: break;
   }
 }
 
 const SO_UMA_VEZ = new Set<Efeito['t']>(['invocar']);
-const DE_GOLPE = new Set<Efeito['t']>(['perfurar', 'certeiro', 'executar', 'contra', 'furia', 'ricochete', 'eco', 'turnoExtra']);
+const DE_GOLPE = new Set<Efeito['t']>(['perfurar', 'certeiro', 'executar', 'contra', 'furia', 'ricochete', 'eco', 'turnoExtra', 'uniao']);
 
 /**
  * Aplica uma lista de efeitos. `principais` = alvos da técnica (ou o alvo contextual do gatilho).
@@ -681,6 +773,7 @@ function golpear(c: Ctx, ator: Combatente, alvo: Combatente, no: NoGrafo, o: OpG
   if (defesa && (defesa.tipo === 'nenhuma' || defesa.q === 'falha' || incapaz(alvo))) defesa = undefined;
   if (defesa?.tipo === 'aparar' && mental) defesa = undefined;
   if (defesa?.tipo === 'esquivar' && (certeiro || temCond(alvo, 'enraizado'))) defesa = undefined;
+  if (defesa && restricoesDe(alvo).some((r) => r.t === 'semDefender')) defesa = undefined; // voto: toda defesa vira 'nenhuma'
   let multDef = 1;
   if (defesa?.q === 'perfeito') {
     c.ev.push({ t: 'errou', ator: ator.id, alvo: alvo.id, golpe: o.idx, defesa });
@@ -703,6 +796,7 @@ function golpear(c: Ctx, ator: Combatente, alvo: Combatente, no: NoGrafo, o: OpG
   const timing: Qualidade = o.semTiming || ator.controle === 'ia' ? 'falha' : o.timing;
   if (timing === 'perfeito') bruto *= N.TIMING_PERFEITO;
   else if (timing === 'bom') bruto *= N.TIMING_BOM;
+  else bruto *= N.TIMING_FALHA;
   let perfurar = 0;
   for (const f of fx) {
     if (f.t === 'perfurar') perfurar = Math.max(perfurar, f.pct);
@@ -785,15 +879,10 @@ function ativarDominio(c: Ctx, ator: Combatente, no: NoGrafo): void {
   const ladoRival = !!(atual && dono && dono.vivo && dono.lado !== ator.lado);
   const atualReal = tecnica(atual?.no ?? '')?.tipo === 'dominio';
   const novoReal = no.tipo === 'dominio';
-  if (ladoRival && atualReal && !novoReal) {
-    // domínio menor perde automaticamente a disputa contra um Domínio verdadeiro
-    c.ev.push({ t: 'dominio', dono: ator.id, no: no.id, ativo: false });
-    return;
-  }
-  if (ladoRival && atualReal && novoReal) {
-    // disputa: INT + SAB + Aura atual + dado
+  if (ladoRival && atualReal) {
+    // disputa contra Domínio verdadeiro: INT + SAB + Aura atual + dado; o Domínio Simples disputa com −30
     const forca = (k: Combatente): number => attrDe(c.e, k, 'INT') + attrDe(c.e, k, 'SAB') + k.aura + c.rng() * N.DOMINIO_DADO;
-    const novo = forca(ator);
+    const novo = forca(ator) - (novoReal ? 0 : N.DOMINIO_MENOR_PENAL);
     const velho = forca(dono);
     if (novo <= velho) {
       c.ev.push({ t: 'dominio', dono: ator.id, no: no.id, ativo: false });
@@ -815,43 +904,116 @@ function executar(c: Ctx, p: Plano, respostas: RespostaTiming[]): boolean {
   const fx = no.efeitos ?? [];
   const dano = new Map<string, number>();
   const atingidos = new Set<string>();
+  const rAtor = respostas.find((r) => r.combatente === ator.id);
+
+  // fala de ápice (inimigos com `falas` na ficha do bestiário)
+  if (no.limite || no.anim?.cutscene) {
+    const apice = xc(ator).falas?.apice;
+    if (apice) c.ev.push({ t: 'fala', id: ator.id, texto: apice });
+  }
 
   if (p.ofensiva) {
-    const rAtor = respostas.find((r) => r.combatente === ator.id);
+    let multGolpe = 1;
+    // união: +pct% de poder por aliado vivo que paga `aura`
+    for (const f of fx) {
+      if (f.t !== 'uniao') continue;
+      for (const a of vivos(c.e, ator.lado)) {
+        if (a.id === ator.id) continue;
+        const custo = f.aura ?? 0;
+        if (a.aura < custo) continue;
+        if (custo) { a.aura -= custo; c.ev.push({ t: 'recurso', id: a.id, rec: 'aura', delta: -custo }); }
+        multGolpe += f.pct / 100;
+      }
+    }
+    let anulada = false;
+    // Choque: técnica de feixe com alvo único — disputa de martelar
+    const alvoQ = no.choque && p.alvos.length === 1 && p.alvos[0].lado !== ator.lado && p.alvos[0].vivo ? p.alvos[0] : undefined;
+    if (alvoQ) {
+      const forcaBase = (k: Combatente): number => N.CHOQUE_FORCA[k.patente ?? 'comum'] + (c.rng() - 0.5) * N.CHOQUE_FORCA_VAR;
+      const forcaAtor = ator.controle === 'ia' ? forcaBase(ator) : (rAtor?.forca ?? 0);
+      const rAlvo = respostas.find((r) => r.combatente === alvoQ.id);
+      const ops = alvoQ.nos.filter((id) => !!tecnica(id)?.choque && !motivoBloqueio(c.e, alvoQ, tecnicaDe(alvoQ, id)));
+      let noAlvo: NoGrafo | undefined;
+      if (alvoQ.controle === 'ia') {
+        if ((alvoQ.patente === 'elite' || alvoQ.patente === 'chefe') && ops.length) {
+          noAlvo = tecnicaDe(alvoQ, ops.reduce((m, id) => ((tecnicaDe(alvoQ, id).poder ?? 0) > (tecnicaDe(alvoQ, m).poder ?? 0) ? id : m)));
+        }
+      } else if (rAlvo?.choque && ops.includes(rAlvo.choque)) noAlvo = tecnicaDe(alvoQ, rAlvo.choque);
+      const forcaAlvo = alvoQ.controle === 'ia' ? forcaBase(alvoQ) : (rAlvo?.forca ?? 0);
+      if (noAlvo) {
+        pagar(c, alvoQ, noAlvo);
+        const pA = (no.poder ?? 0) * (0.5 + forcaAtor);
+        const pB = (noAlvo.poder ?? 0) * (0.5 + forcaAlvo);
+        const atorVence = pA >= pB;
+        const margem = Math.abs(pA - pB) / Math.max(pA, pB, 1e-9);
+        const mult = 1 + Math.min(N.CHOQUE_MARGEM_MAX, margem);
+        c.ev.push({ t: 'choque', ator: ator.id, alvo: alvoQ.id, noAtor: no.id, noAlvo: noAlvo.id, forcaAtor, forcaAlvo, vencedor: atorVence ? ator.id : alvoQ.id });
+        if (atorVence) multGolpe *= mult;
+        else {
+          anulada = true;
+          // a do perdedor é anulada; a do vencedor atinge com o bônus da margem
+          const r = golpear(c, alvoQ, ator, noAlvo, { poder: (noAlvo.poder ?? 0) * mult, fracao: 1, idx: 0, timing: 'falha', primeiro: true, semTiming: true });
+          if (r.acertou) aplicarLista(c, alvoQ, [ator], noAlvo.efeitos, noAlvo, true, new Map([[ator.id, r.hp]]));
+        }
+      } else if (ator.patente === 'chefe' || rAlvo?.choque === '') {
+        // só resistiu (martela sem técnica): reduz o dano do ator
+        multGolpe *= 1 - N.CHOQUE_RESISTE * prender(forcaAlvo, 0, 1);
+        c.ev.push({ t: 'choque', ator: ator.id, alvo: alvoQ.id, noAtor: no.id, forcaAtor, forcaAlvo, vencedor: ator.id });
+      } else {
+        // ninguém chocou: resolve normal; a força do ator rende até +15%
+        multGolpe *= 1 + N.FORCA_SEM_CHOQUE * prender(forcaAtor, 0, 1);
+      }
+    } else if (rAtor?.forca !== undefined) {
+      // sem Choque: `forca` do ator dá até +15% de dano
+      multGolpe *= 1 + N.FORCA_SEM_CHOQUE * prender(rAtor.forca, 0, 1);
+    }
     const nGolpes = Math.max(1, no.golpes ?? 1);
     const ric = fx.find((f) => f.t === 'ricochete');
     const ordemDef = new Map<string, number>();
     const aparos = new Map<string, { n: number; perfeitos: number }>();
-    p.golpes.forEach((g, k) => {
+    const familia = animPadrao(no).familia;
+    const certeiroFx = fx.some((f) => f.t === 'certeiro');
+    const mentalFx = no.tipo === 'mental';
+    (anulada ? [] : p.golpes).forEach((g, k) => {
       const alvo = achar(c.e, g.alvo);
       const iDef = ordemDef.get(alvo.id) ?? 0;
       ordemDef.set(alvo.id, iDef + 1);
       const humano = alvo.controle !== 'ia'; // defesa: alvos controlados por jogador/mestre, de qualquer lado
-      const defesa = humano ? respostas.find((r) => r.combatente === alvo.id)?.defesa?.[iDef] : undefined;
+      let defesa = humano ? respostas.find((r) => r.combatente === alvo.id)?.defesa?.[iDef] : undefined;
+      // defesa de tipo diferente do pedido no telégrafo vale 'nenhuma'
+      const pedida = defesaPedida({ aparavel: mentalFx ? false : undefined, esquivavel: certeiroFx || temCond(alvo, 'enraizado') ? false : undefined }, familia);
+      if (defesa && pedida && defesa.tipo !== 'nenhuma' && defesa.tipo !== pedida) defesa = undefined;
       const ap = aparos.get(alvo.id) ?? { n: 0, perfeitos: 0 };
       ap.n++;
       aparos.set(alvo.id, ap);
       const ricochete = g.i >= nGolpes && ric?.t === 'ricochete';
       const r = golpear(c, ator, alvo, no, {
-        poder: ricochete && ric?.t === 'ricochete' ? (no.poder ?? 0) * Math.pow(ric.mult, g.i - nGolpes + 1) : (no.poder ?? 0) / nGolpes,
+        poder: (ricochete && ric?.t === 'ricochete' ? (no.poder ?? 0) * Math.pow(ric.mult, g.i - nGolpes + 1) : (no.poder ?? 0) / nGolpes) * multGolpe,
         fracao: ricochete ? 1 : 1 / nGolpes,
         idx: g.i, timing: rAtor?.ataque?.[k] ?? 'falha', defesa, primeiro: !atingidos.has(alvo.id),
       });
       if (defesa?.tipo === 'aparar' && defesa.q === 'perfeito' && no.tipo !== 'mental') ap.perfeitos++;
       if (r.acertou) { atingidos.add(alvo.id); dano.set(alvo.id, (dano.get(alvo.id) ?? 0) + r.hp); }
     });
-    // efeitos nos alvos atingidos; efeitos próprios sempre
-    const tocados = [...new Set(p.golpes.map((g) => g.alvo))].map((id) => achar(c.e, id)).filter((a) => atingidos.has(a.id));
-    aplicarLista(c, ator, tocados, fx, no, true, dano, new Set<Efeito['t']>(['quebra']));
-    const eco = fx.find((f) => f.t === 'eco');
-    if (eco?.t === 'eco' && atingidos.size && ator.vivo) (xc(ator).ecos ??= []).push({ no: no.id, alvo: p.alvos[0].id, pct: eco.pct });
-    // contra-ataque: todos os golpes da ação aparados com perfeição
-    for (const [id, ap] of aparos) {
-      const def = achar(c.e, id);
-      if (ap.n > 0 && ap.perfeitos === ap.n && def.vivo && ator.vivo && !incapaz(def)) {
-        const arma = noAtacar(def);
-        const bruto = (arma.poder ?? 0) * escalaAtaque(c, def, arma) * N.CONTRA_ATAQUE_MULT;
-        danoDireto(c, def, ator, bruto, 'fis', (v) => ({ t: 'contraAtaque', ator: def.id, alvo: ator.id, v }));
+    if (!anulada) {
+      // efeitos nos alvos atingidos; efeitos próprios sempre
+      const tocados = [...new Set(p.golpes.map((g) => g.alvo))].map((id) => achar(c.e, id)).filter((a) => atingidos.has(a.id));
+      aplicarLista(c, ator, tocados, fx, no, true, dano, new Set<Efeito['t']>(['quebra']));
+      const eco = fx.find((f) => f.t === 'eco');
+      if (eco?.t === 'eco' && atingidos.size && ator.vivo) (xc(ator).ecos ??= []).push({ no: no.id, alvo: p.alvos[0].id, pct: eco.pct });
+      // contra-ataque: todos os golpes da ação aparados com perfeição
+      for (const [id, ap] of aparos) {
+        const def = achar(c.e, id);
+        if (ap.n > 0 && ap.perfeitos === ap.n && def.vivo && ator.vivo && !incapaz(def)) {
+          const arma = noAtacar(def);
+          const bruto = (arma.poder ?? 0) * escalaAtaque(c, def, arma) * N.CONTRA_ATAQUE_MULT;
+          danoDireto(c, def, ator, bruto, 'fis', (v) => ({ t: 'contraAtaque', ator: def.id, alvo: ator.id, v }));
+        }
+      }
+      // voto alvoJurado: trava a mira no primeiro inimigo atingido depois do voto, até ele cair
+      if (!xc(ator).alvoJurado && restricoesDe(ator).some((r) => r.t === 'alvoJurado')) {
+        const primeiro = p.golpes.map((g) => g.alvo).find((id) => atingidos.has(id) && achar(c.e, id).lado !== ator.lado);
+        if (primeiro) xc(ator).alvoJurado = primeiro;
       }
     }
   } else {
@@ -860,8 +1022,22 @@ function executar(c: Ctx, p: Plano, respostas: RespostaTiming[]): boolean {
       const v = (no.poder ?? 0) * (N.ESCALA_BASE + attrDe(c.e, ator, no.attr ?? 'SAB', { no }) / 100) * (1 + m.cura / 100);
       for (const a of p.alvos) curar(c, ator, a, v);
     }
+    if (no.tipo === 'voto' && no.voto) {
+      (ator.votos ??= []).push(no.id);
+      c.ev.push({ t: 'voto', id: ator.id, no: no.id });
+    }
     if (no.tipo === 'forma' && no.forma) {
-      if (ator.forma) encerrarForma(c, ator);
+      if (ator.forma) {
+        const antiga = tecnica(ator.forma.no);
+        if ((antiga?.forma?.estagio || no.forma.estagio) && mesmaCadeia(ator.forma.no, no.id)) {
+          // troca de estágio na mesma cadeia: a nova substitui sem cobrar o `fim` da anterior
+          const f = ator.forma;
+          ator.forma = undefined;
+          xc(ator).formaNova = false;
+          c.ev.push({ t: 'forma', id: ator.id, no: f.no, ativa: false });
+          recalcular(c.e, ator);
+        } else encerrarForma(c, ator);
+      }
       ator.forma = { no: no.id, turnos: no.forma.turnos };
       xc(ator).formaNova = true;
       c.ev.push({ t: 'forma', id: ator.id, no: no.id, ativa: true });
@@ -978,6 +1154,23 @@ function fimDeTurno(c: Ctx, k: Combatente): void {
     x.guardando.turnos--;
     if (x.guardando.turnos <= 0) x.guardando = undefined;
   }
+  // votos com preço: cobrado a cada turno próprio
+  for (const vid of k.votos ?? []) {
+    const r = tecnica(vid)?.voto?.restricao;
+    if (r?.t !== 'preco' || !k.vivo) continue;
+    if (r.rec === 'hp') {
+      const v = Math.min(r.v, k.hp - 1);
+      k.hp -= Math.max(0, v);
+      if (v > 0) c.ev.push({ t: 'recurso', id: k.id, rec: 'hp', delta: -v });
+    } else if (r.rec === 'san') {
+      const v = perderSan(c, k, r.v);
+      if (v > 0) c.ev.push({ t: 'recurso', id: k.id, rec: 'san', delta: -v });
+    } else {
+      const v = Math.min(r.v, k.aura);
+      k.aura -= v;
+      if (v > 0) c.ev.push({ t: 'recurso', id: k.id, rec: 'aura', delta: -v });
+    }
+  }
   // invocações deste invocador: duram N turnos DELE
   let sumiuInvocacao = false;
   for (const a of [...c.e.combatentes]) {
@@ -986,6 +1179,7 @@ function fimDeTurno(c: Ctx, k: Combatente): void {
     if (ax.invocaNova) { delete ax.invocaNova; continue; }
     ax.invocaTurnos = (ax.invocaTurnos ?? 1) - 1;
     if (ax.invocaTurnos <= 0) {
+      c.ev.push({ t: 'saiu', id: a.id });
       c.e.combatentes.splice(c.e.combatentes.indexOf(a), 1);
       sumiuInvocacao = true;
     }
@@ -1095,7 +1289,7 @@ export function resolver(e: EstadoBatalha, cmd: Comando, respostas: RespostaTimi
     } else {
       if (!(p.cargaPronta && cargaAntiga) && cmd.tipo === 'tecnica') pagar(c, ator, no);
       if (ator.vivo) extra = executar(c, p, respostas);
-      ct = no.ct ?? N.CT_PADRAO;
+      ct = no.ct ?? (no.tipo === 'voto' ? N.CT_VOTO : N.CT_PADRAO);
     }
   }
   if (ecos.length && ator.vivo && !e.fim) rodarEcos(c, ator, ecos);
@@ -1125,11 +1319,12 @@ function combatenteDeInimigo(def: NonNullable<ReturnType<typeof inimigo>>, id: s
     hp: def.hpMax, hpMax: def.hpMax, aura: def.auraMax, auraMax: def.auraMax, san, sanMax: san, limite: 0,
     quebra: def.quebraMax, quebraMax: def.quebraMax, quebrado: 0, escudo: 0,
     fraquezas: [...def.fraquezas], resistencias: [...def.resistencias], nos: [...def.nos], arma: { ...def.arma },
-    conds: [], selos: [], espera: 0, vivo: true, visual: { ...def.visual },
+    conds: [], selos: [], espera: 0, vivo: true, visual: { ...def.visual }, def: def.id,
   };
   const x = xc(k);
   x.xp = def.xp;
   x.def = def.id;
+  x.falas = def.falas;
   recalcular(null, k);
   k.hp = k.hpMax; k.aura = k.auraMax; k.san = k.sanMax;
   return k;
@@ -1174,6 +1369,11 @@ export function criarBatalha(cfg: ConfigBatalha, rng: Rng): { estado: EstadoBata
   }
   const c = novoCtx(estado, rng);
   c.ev.push({ t: 'inicio', estado });
+  // falas de entrada (elite/chefe com `falas.entrada` na ficha do bestiário)
+  for (const k of combatentes) {
+    const entrada = xc(k).falas?.entrada;
+    if (entrada && (k.patente === 'elite' || k.patente === 'chefe')) c.ev.push({ t: 'fala', id: k.id, texto: entrada });
+  }
   for (const k of combatentes) {
     if (k.san <= 0 && k.sanMax > 0) perderSan(c, k, 0);
     gatilho(c, k, 'inicio');

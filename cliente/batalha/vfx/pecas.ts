@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { emPassos, limitar, sairCubico, sairElastico, entrarCubico } from '../util';
 import { chapado, corSombra, matFx, matTextura, texCirculo, texGlifo } from './materiais';
+import { geoFita, matPintura, texFita, texFlor } from './tinta';
+import { CORES_ELEMENTO } from '../../nucleo/cel';
+import type { Elemento } from '../../../shared/tipos';
 
 export type FormaParticula = 'gota' | 'cristal' | 'bolha' | 'lasca' | 'crescente' | 'espinho' | 'raioReto' | 'rocha';
 
@@ -20,6 +23,12 @@ interface Efeito {
 export interface AuraViva {
   remover(): void;
 }
+export type FeixeVivo = AuraViva;
+/** flores que brotam do chão: ficam de pé, sem girar */
+const FLOR_RETA: ReadonlySet<string> = new Set(['kagutsuchi', 'aura', 'atlas', 'frio', 'susanoo']);
+const corEl = (el: Elemento | string): string => CORES_ELEMENTO[el as Elemento] ?? CORES_ELEMENTO.fis;
+/** passo de 12 quadros por segundo: os efeitos pintados andam "em dois" enquanto a câmera roda a 60 */
+const em12 = (t: number): number => Math.floor(t * 12) / 12;
 
 export interface Pecas {
   grupo: THREE.Group;
@@ -39,6 +48,19 @@ export interface Pecas {
   projetil(de: THREE.Vector3, para: THREE.Vector3, cor: string, o?: { dur?: number; forma?: FormaParticula; tam?: number; arco?: number; giro?: number }): void;
   aura(seguir: () => THREE.Vector3, cor: string, o?: { raio?: number; alt?: number; dur?: number; cor2?: string }): AuraViva;
   casca(pos: THREE.Vector3, cor: string, o?: { de?: number; ate?: number; dur?: number }): void;
+  // ----- pintura ukiyo-e (tinta.ts) -----
+  /** fita pintada do elemento ao longo de pontos do mundo; com `normal` fica plana nesse plano, sem ela vira para a câmera */
+  fita(pontos: THREE.Vector3[], el: Elemento | string, o?: { larg?: number; dur?: number; normal?: THREE.Vector3; cometa?: boolean; traco?: number; respingos?: boolean }): void;
+  /** arco de corte pintado (mesma orientação do `rastro`) */
+  arco(pos: THREE.Vector3, el: Elemento | string, o?: { tam?: number; rotY?: number; incl?: number; dur?: number; larg?: number; abertura?: number; inverso?: boolean }): void;
+  /** feixe pintado vivo entre dois pontos lidos a cada quadro (Choque, raios longos) */
+  feixeVivo(de: () => THREE.Vector3, para: () => THREE.Vector3, el: Elemento | string, o?: { larg?: number }): FeixeVivo;
+  /** a forma em que o rastro floresce no impacto (onda, labareda, relâmpago ramificado...) */
+  flor(pos: THREE.Vector3, el: Elemento | string, o?: { tam?: number; dur?: number }): void;
+  /** respingos de tinta chapados */
+  respingos(pos: THREE.Vector3, cor: string, o?: { n?: number; vel?: number; tam?: number; dur?: number; grav?: number }): void;
+  /** traços subindo do chão (respiração, voto) */
+  tracos(pos: THREE.Vector3, cor: string, o?: { n?: number; raio?: number; alt?: number; dur?: number }): void;
   limpar(): void;
   descartar(): void;
 }
@@ -490,6 +512,173 @@ export function criarPecas(): Pecas {
           m.rotation.y = idade * 0.6;
           mat.uniforms.uTempo.value = idade;
           mat.uniforms.uFuro.value = 0.35 + 0.65 * (k < 0.7 ? 0 : emPassos((k - 0.7) / 0.3, 4));
+        },
+      });
+    },
+
+    fita(pontos, el, o = {}) {
+      if (pontos.length < 2) return;
+      const mat = matPintura(texFita(el), o.normal ? 'plana' : 'virada');
+      const f = geoFita(pontos, o.normal);
+      const larg = o.larg ?? 0.7;
+      mat.uniforms.uLarg.value = larg;
+      mat.uniforms.uRep.value = Math.max(0.5, f.comprimento / (larg * 4));
+      mat.uniforms.uCometa.value = o.cometa ? 1 : 0;
+      const m = new THREE.Mesh(f.geo, mat);
+      m.frustumCulled = false;
+      m.renderOrder = 2;
+      const traco = o.traco ?? 0.12;
+      const dur = o.dur ?? 0.55;
+      let respingou = o.respingos === false;
+      por({
+        obj: m, dur, proprios: [mat, f.geo],
+        tick: (_k, _dt, _cam, idade) => {
+          const t = em12(idade);
+          mat.uniforms.uFim.value = Math.min(1, (t + 1 / 12) / traco);
+          mat.uniforms.uRola.value = t * 1.5;
+          // fica 0,3–0,5 s e se desfaz em manchas e respingos
+          const kd = (t / dur - 0.62) / 0.38;
+          mat.uniforms.uDesfaz.value = kd > 0 ? kd : 0;
+          mat.uniforms.uIni.value = kd > 0 ? kd * 0.45 : 0;
+          if (kd > 0 && !respingou) {
+            respingou = true;
+            pecas.respingos(pontos[pontos.length - 1], corEl(el), { n: 4, vel: 2.4, tam: larg * 0.22 });
+            pecas.respingos(pontos[Math.floor(pontos.length / 2)], corEl(el), { n: 3, vel: 1.8, tam: larg * 0.18 });
+          }
+        },
+      });
+    },
+
+    arco(pos, el, o = {}) {
+      const tam = o.tam ?? 1.4;
+      const ab = o.abertura ?? 2.5;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, o.rotY ?? 0, 0))
+        .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), o.incl ?? 0));
+      const pts: THREE.Vector3[] = [];
+      for (let j = 0; j <= 8; j++) {
+        const a = (-ab / 2 + (ab * j) / 8) * (o.inverso ? -1 : 1);
+        pts.push(new THREE.Vector3(Math.sin(a) * tam, 0, Math.cos(a) * tam).applyQuaternion(q).add(pos));
+      }
+      pecas.fita(pts, el, { larg: (o.larg ?? 0.5) * tam, normal: new THREE.Vector3(0, 1, 0).applyQuaternion(q), dur: o.dur ?? 0.5 });
+    },
+
+    feixeVivo(de, para, el, o = {}) {
+      const mat = matPintura(texFita(el), 'virada');
+      const larg = o.larg ?? 0.9;
+      mat.uniforms.uLarg.value = larg;
+      mat.uniforms.uCometa.value = 1;
+      const pts = [de().clone(), de().clone(), para().clone()];
+      const f = geoFita(pts);
+      const m = new THREE.Mesh(f.geo, mat);
+      m.frustumCulled = false;
+      m.renderOrder = 2;
+      let saindo = -1;
+      const ef = por({
+        obj: m, dur: 1, persistente: true, proprios: [mat, f.geo],
+        tick: (_k, _dt, _cam, idade) => {
+          const t = em12(idade);
+          pts[0].copy(de());
+          pts[2].copy(para());
+          pts[1].lerpVectors(pts[0], pts[2], 0.5);
+          pts[1].y += 0.14 * Math.sin(t * 23);
+          f.atualizar(pts);
+          mat.uniforms.uRep.value = Math.max(0.5, f.comprimento / (larg * 4));
+          mat.uniforms.uRola.value = t * 2.6;
+          mat.uniforms.uFim.value = Math.min(1, (t + 1 / 12) / 0.2);
+          if (saindo >= 0) {
+            const kd = (idade - saindo) / 0.3;
+            mat.uniforms.uDesfaz.value = Math.min(1, em12(kd));
+            if (kd >= 1) {
+              ef.persistente = false;
+              ef.dur = 0.0001;
+            }
+          }
+        },
+      });
+      return {
+        remover() {
+          if (saindo < 0) saindo = ef.idade;
+        },
+      };
+    },
+
+    flor(pos, el, o = {}) {
+      const mat = matPintura(texFlor(el), false);
+      const m = new THREE.Mesh(quad(), mat);
+      m.renderOrder = 3;
+      const tam = (o.tam ?? 1.8) / 2;
+      const dur = o.dur ?? 0.6;
+      const reta = FLOR_RETA.has(el);
+      const rot = reta ? 0 : (Math.random() - 0.5) * 1.2;
+      por({
+        obj: m, dur, proprios: [mat],
+        tick: (_k, _dt, cam, idade) => {
+          const q = Math.floor(idade * 12);
+          m.position.copy(pos);
+          if (reta) m.position.y = Math.max(pos.y, tam * 0.72); // a base da pintura assenta no chão
+          m.quaternion.copy(cam.quaternion);
+          m.rotateZ(rot + (q % 2 ? 0.035 : -0.035));
+          // estala em 2 quadros e depois "ferve" como desenho refeito a cada passo
+          m.scale.setScalar(tam * (q === 0 ? 0.5 : q === 1 ? 1.2 : 1 + (q % 2 ? 0.03 : 0)));
+          const kd = (q / 12 / dur - 0.6) / 0.4;
+          mat.uniforms.uDesfaz.value = kd > 0 ? kd : 0;
+        },
+      });
+    },
+
+    respingos(pos, cor, o = {}) {
+      const n = o.n ?? 6;
+      const mat = matFx('RADIAL', cor, undefined, { nucleo: 0, dentes: 5, prof: 0.3 });
+      const g = new THREE.Group();
+      const grav = o.grav ?? 9;
+      const itens: { m: THREE.Mesh; v: THREE.Vector3; s: number }[] = [];
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const vel = (o.vel ?? 3) * (0.5 + Math.random());
+        const m = new THREE.Mesh(quad(), mat);
+        itens.push({ m, v: new THREE.Vector3(Math.cos(a) * vel, vel * (0.5 + Math.random()), Math.sin(a) * vel), s: (o.tam ?? 0.14) * (0.6 + Math.random() * 0.8) });
+        g.add(m);
+      }
+      por({
+        obj: g, dur: o.dur ?? 0.5, proprios: [mat],
+        tick: (k, _dt, cam, idade) => {
+          const t = em12(idade);
+          for (const it of itens) {
+            it.m.position.set(pos.x + it.v.x * t, Math.max(0.03, pos.y + it.v.y * t - 0.5 * grav * t * t), pos.z + it.v.z * t);
+            it.m.quaternion.copy(cam.quaternion);
+            it.m.scale.setScalar(Math.max(0.001, it.s * (k < 0.5 ? 1 : 1 - emPassos((k - 0.5) / 0.5, 4))));
+          }
+        },
+      });
+    },
+
+    tracos(pos, cor, o = {}) {
+      const n = o.n ?? 7;
+      const raio = o.raio ?? 0.8;
+      const alt = o.alt ?? 2.2;
+      const dur = o.dur ?? 0.5;
+      const mat = matFx('FAIXA', cor, undefined, { nucleo: 0.3, afila: 1.4 });
+      const g = new THREE.Group();
+      g.position.set(pos.x, 0.02, pos.z);
+      const hastes: THREE.Group[] = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.6;
+        const h = new THREE.Group();
+        h.position.set(Math.cos(a) * raio * (0.6 + Math.random() * 0.5), 0, Math.sin(a) * raio * (0.6 + Math.random() * 0.5));
+        const m = new THREE.Mesh(tira(), mat);
+        m.rotation.x = -Math.PI / 2;
+        m.scale.set(0.05 + Math.random() * 0.07, 1, alt * (0.6 + Math.random() * 0.6));
+        h.add(m);
+        g.add(h);
+        hastes.push(h);
+      }
+      por({
+        obj: g, dur, proprios: [mat],
+        tick: (k, _dt, cam) => {
+          const kk = em12(k * dur) / dur;
+          mat.uniforms.uFim.value = Math.min(1, kk * 2.2 + 0.2);
+          mat.uniforms.uIni.value = Math.max(0, kk * 1.7 - 0.7);
+          for (const h of hastes) h.rotation.y = Math.atan2(cam.position.x - (g.position.x + h.position.x), cam.position.z - (g.position.z + h.position.z));
         },
       });
     },

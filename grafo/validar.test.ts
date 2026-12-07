@@ -1,6 +1,6 @@
 // Um grafo sintético pequeno para cada regra do validar.ts.
 import { describe, expect, it } from 'vitest';
-import type { NoGrafo } from '../shared/tipos';
+import type { NoGrafo, RamoInfo } from '../shared/tipos';
 import { idAtual, slug } from './slug';
 import { acharCiclos, avisos, validarGrafo, type KitAtual } from './validar';
 
@@ -222,12 +222,10 @@ describe('validarGrafo', () => {
 });
 
 describe('avisos', () => {
-  it('setor vazio e setor fora de 30–50 nós', () => {
+  it('setor vazio vira aviso (o tamanho do setor agora é erro de conjunto)', () => {
     const a = avisos([no('indra-a')], SEM_KIT);
     expect(a).toContain('fuhaku: setor vazio');
-    expect(a.some(x => x.startsWith('indra: 1 nós'))).toBe(true);
-    const cheio = Array.from({ length: 35 }, (_, i) => no(`marcial-n${i}`));
-    expect(avisos(cheio, SEM_KIT).some(x => x.startsWith('marcial: '))).toBe(false);
+    expect(a.some(x => x.startsWith('indra: 1 nós'))).toBe(false);
   });
 
   it('proporção de tipos, Domínio e Limite por Vínculo', () => {
@@ -250,5 +248,262 @@ describe('avisos', () => {
     expect(a.some(x => x.startsWith('indra-selo: técnica atual sem filho'))).toBe(true);
     expect(a.some(x => x.startsWith('indra-faisca: '))).toBe(false);
     expect(a.some(x => x.startsWith('indra-inventada: atual: true mas'))).toBe(true);
+  });
+});
+
+// ---------- rodada 2: tripla, voto, liberação, formas numeradas, estágios, choque, golpe, ramos, conjunto ----------
+
+const passiva = (id: string, extra: Partial<NoGrafo> = {}): NoGrafo =>
+  no(id, { tipo: 'passiva', alvo: undefined, anim: undefined, passiva: { mods: { atk: 1 } }, ...extra });
+
+/** Três espelhos de uma tripla válida (indra/fuhaku/hiruko), cada um com seu pai de grau 3. */
+function trio(extra: Partial<Record<'indra' | 'fuhaku' | 'hiruko', Partial<NoGrafo>>> = {}): NoGrafo[] {
+  const setores = ['indra', 'fuhaku', 'hiruko'] as const;
+  return setores.flatMap(s => {
+    const [p1, p2] = setores.filter(x => x !== s).map(x => `${x}-tripla-juramento`);
+    return [
+      no(`${s}-base`, { grau: 3, xp: 40 }),
+      no(`${s}-tripla-juramento`, {
+        nome: 'Juramento dos Três', rel: 'tripla', requer: [`${s}-base`], grau: 5, xp: 110, poder: 60, custo: { aura: 20, san: 5 },
+        dupla: { parceiro: p1!, parceiro2: p2! }, anim: { familia: 'area', cutin: true, kanji: '誓' }, ...extra[s],
+      }),
+    ];
+  });
+}
+
+describe('validarGrafo: tripla', () => {
+  it('aceita três espelhos mútuos com o mesmo nome, saltando do grau 3 ao 5', () => {
+    expect(erros(trio())).toEqual([]);
+  });
+  it('exige os dois parceiros, diferentes e de setores diferentes', () => {
+    expect(temErro(erros(trio({ indra: { dupla: { parceiro: 'fuhaku-tripla-juramento' } } })), 'indra-tripla-juramento',
+      'sem dupla.parceiro e dupla.parceiro2')).toBe(true);
+    const repetido = { parceiro: 'fuhaku-tripla-juramento', parceiro2: 'fuhaku-tripla-juramento' };
+    expect(temErro(erros(trio({ indra: { dupla: repetido } })), 'indra-tripla-juramento', 'diferentes entre si')).toBe(true);
+    const mesmoSetor = [...trio(), no('indra-outra', { rel: 'tripla', requer: ['indra-base'], grau: 5, xp: 110, poder: 60,
+      custo: { aura: 20, san: 5 }, dupla: { parceiro: 'indra-tripla-juramento', parceiro2: 'fuhaku-tripla-juramento' },
+      anim: { familia: 'area', cutin: true } })];
+    expect(temErro(erros(mesmoSetor), 'indra-outra', 'é do mesmo setor')).toBe(true);
+    expect(temErro(erros(mesmoSetor), 'indra-outra', 'não aponta para os outros dois')).toBe(true);
+  });
+  it('acusa espelho que não é tripla ou não aponta de volta', () => {
+    const e = erros(trio({ fuhaku: { rel: 'dupla', dupla: { parceiro: 'indra-tripla-juramento' } } }));
+    expect(temErro(e, 'indra-tripla-juramento', "tem rel 'dupla', não 'tripla'")).toBe(true);
+    expect(temErro(e, 'indra-tripla-juramento', 'fuhaku-tripla-juramento não aponta para os outros dois')).toBe(true);
+  });
+  it('grau 5, pai de grau 3 ou 4 do próprio setor, mesmo poder e custo nos espelhos', () => {
+    expect(temErro(erros(trio({ indra: { grau: 4, xp: 70 } })), 'indra-tripla-juramento', 'exige grau 5')).toBe(true);
+    const paiFraco = trio().map(n => (n.id === 'indra-base' ? { ...n, grau: 2 as const, xp: 25 } : n));
+    expect(temErro(erros(paiFraco), 'indra-tripla-juramento', 'grau 3 ou 4 do próprio setor')).toBe(true);
+    expect(temErro(erros(trio({ hiruko: { poder: 70 } })), 'indra-tripla-juramento', 'poder 60 difere do espelho hiruko-tripla-juramento')).toBe(true);
+    expect(temErro(erros(trio({ hiruko: { custo: { aura: 20 } } })), 'fuhaku-tripla-juramento', 'custo difere')).toBe(true);
+  });
+  it('parceiro2 fora de tripla é erro; nome repetido fora de espelho continua erro', () => {
+    const e = erros([no('indra-a', { nome: 'Igual', dupla: { parceiro: 'indra-a', parceiro2: 'fuhaku-b' } }), no('fuhaku-b', { nome: 'Igual' }),
+      no('hiruko-c', { nome: 'Igual' })]);
+    expect(temErro(e, 'indra-a', "parceiro2 só vale em rel 'tripla'")).toBe(true);
+    expect(temErro(e, 'fuhaku-b', "nome 'Igual' repetido")).toBe(false);
+    expect(temErro(e, 'hiruko-c', "nome 'Igual' repetido")).toBe(true);
+  });
+});
+
+describe('validarGrafo: voto', () => {
+  const voto = { mods: { atk: 20 }, restricao: { t: 'semDefender' } } as const;
+  const base = { tipo: 'voto', alvo: undefined, anim: { familia: 'selo' }, voto } as const;
+  it('aceita voto sem alvo e sem poder', () => {
+    expect(erros([no('indra-voto', { ...base })])).toEqual([]);
+    expect(erros([no('indra-voto', { ...base, alvo: 'self', poder: 0 })])).toEqual([]);
+  });
+  it('exige o campo voto e anim, proíbe poder e alvo', () => {
+    const e = erros([
+      no('indra-a', { ...base, voto: undefined }), no('indra-b', { ...base, poder: 12 }),
+      no('indra-c', { ...base, alvo: 'inimigo' }), no('indra-d', { ...base, anim: undefined }), no('indra-e', { voto }),
+    ]);
+    expect(temErro(e, 'indra-a', "tipo 'voto' sem o campo voto")).toBe(true);
+    expect(temErro(e, 'indra-b', 'com poder 12')).toBe(true);
+    expect(temErro(e, 'indra-c', "com alvo 'inimigo'")).toBe(true);
+    expect(temErro(e, 'indra-d', "tipo 'voto' sem anim")).toBe(true);
+    expect(temErro(e, 'indra-e', "campo voto em nó do tipo 'ataque'")).toBe(true);
+  });
+});
+
+describe('validarGrafo: requerLiberacao', () => {
+  const linha = (extra: Partial<NoGrafo> = {}): NoGrafo[] => [
+    no('fuhaku-wakaze'),
+    no('fuhaku-wakaze-trovejante', { rel: 'infusao', infusao: 'indra', requerLiberacao: 'indra', requer: ['fuhaku-wakaze'], grau: 2, xp: 25, ...extra }),
+    filho('fuhaku-wakaze-relampago', 'fuhaku-wakaze-trovejante', { grau: 3, xp: 40 }),
+    filho('fuhaku-wakaze-tempestade', 'fuhaku-wakaze-relampago', { grau: 4, xp: 70, requerLiberacao: 'indra', anim: { familia: 'corte', cutin: true } }),
+  ];
+  it('aceita a linha: infusão trancada na cabeça, descendentes com ou sem a tranca repetida', () => {
+    expect(erros(linha())).toEqual([]);
+  });
+  it('a tranca é de outro Vínculo e nasce numa infusão do mesmo elemento', () => {
+    expect(temErro(erros(linha({ requerLiberacao: 'fuhaku', infusao: 'fuhaku' })), 'fuhaku-wakaze-trovejante', 'é o próprio setor')).toBe(true);
+    expect(temErro(erros(linha({ rel: 'derivada', infusao: undefined })), 'fuhaku-wakaze-trovejante', "exige rel 'infusao'")).toBe(true);
+    expect(temErro(erros(linha({ infusao: 'atlas', requerLiberacao: 'indra' })), 'fuhaku-wakaze-trovejante', "difere de infusao 'atlas'")).toBe(true);
+    expect(temErro(erros(linha({ requerLiberacao: 'aura' as never, infusao: 'aura' })), 'fuhaku-wakaze-trovejante', 'não é um Vínculo')).toBe(true);
+  });
+  it('infusão com outro Vínculo sem tranca é erro; frio e sistemas abertos são livres; herdar a tranca basta', () => {
+    expect(temErro(erros(linha({ requerLiberacao: undefined })), 'fuhaku-wakaze-trovejante', "sem requerLiberacao: 'indra'")).toBe(true);
+    expect(erros([no('fuhaku-a'), no('fuhaku-b', { rel: 'infusao', infusao: 'frio', requer: ['fuhaku-a'] })])).toEqual([]);
+    expect(erros([no('aura-a'), no('aura-b', { rel: 'infusao', infusao: 'indra', requerLiberacao: 'indra', requer: ['aura-a'] })])).toEqual([]);
+    const herdada = [...linha(), no('fuhaku-x', { rel: 'infusao', infusao: 'indra', requer: ['fuhaku-wakaze-relampago'], grau: 3, xp: 40 })];
+    expect(erros(herdada)).toEqual([]);
+  });
+});
+
+describe('validarGrafo: formas numeradas', () => {
+  /** n formas em cadeia, numeradas 1..n, graus subindo até 6 */
+  const estilo = (setor: string, n: number): NoGrafo[] => Array.from({ length: n }, (_, i) => {
+    const grau = Math.min(6, i + 1) as NoGrafo['grau'];
+    const xp = [10, 25, 40, 70, 110, 180][grau - 1]!;
+    const anim = { familia: 'corte', kanji: '雷', cutin: true, cutscene: grau === 6 } as const;
+    return i === 0 ? no(`${setor}-f1`, { numero: 1, anim }) : filho(`${setor}-f${i + 1}`, `${setor}-f${i}`, { numero: i + 1, grau, xp, anim });
+  });
+  it('aceita 1..N em ordem de grau', () => {
+    expect(erros(estilo('indra', 8))).toEqual([]);
+  });
+  it('acusa buraco, repetição, grau que diminui, falta de kanji e número em passiva', () => {
+    const buraco = estilo('indra', 5).map(n => (n.numero === 3 ? { ...n, numero: undefined } : n));
+    expect(temErro(erros(buraco), 'setor indra', 'falta(m) 3 (vai até 5)')).toBe(true);
+    const repetida = estilo('indra', 5).map(n => (n.numero === 3 ? { ...n, numero: 2 } : n));
+    expect(temErro(erros(repetida), 'indra-f3', "numero 2 repetido no setor 'indra'")).toBe(true);
+    const trocada = estilo('indra', 4).map(n => (n.numero === 1 ? { ...n, numero: 4 } : n.numero === 4 ? { ...n, numero: 1 } : n));
+    expect(temErro(erros(trocada), 'indra-f2', 'menor que o da Forma 1')).toBe(true);
+    expect(temErro(erros([no('indra-a', { numero: 1 })]), 'indra-a', 'sem anim.kanji')).toBe(true);
+    expect(temErro(erros([passiva('indra-p', { numero: 1 })]), 'indra-p', "numero em nó do tipo 'passiva'")).toBe(true);
+    expect(temErro(erros([no('indra-a', { numero: 0 })]), 'indra-a', 'numero 0 inválido')).toBe(true);
+  });
+  it('a numeração é por setor; com completo, Vínculo tem de 7 a 10 Formas', () => {
+    expect(erros([...estilo('indra', 3), ...estilo('fuhaku', 2)])).toEqual([]);
+    const completo = (nos: NoGrafo[]): string[] => validarGrafo(nos, SEM_KIT, { completo: true });
+    expect(temErro(completo(estilo('indra', 6)), 'setor indra', '6 Formas numeradas')).toBe(true);
+    expect(temErro(completo(estilo('indra', 7)), 'setor indra', 'Formas numeradas')).toBe(false);
+    expect(temErro(completo([no('indra-a'), no('aura-a')]), 'setor indra', '0 Formas numeradas')).toBe(true);
+    expect(temErro(completo([no('indra-a'), no('aura-a')]), 'setor aura', 'Formas numeradas')).toBe(false);
+  });
+});
+
+describe('validarGrafo: estágios, choque e golpe', () => {
+  const forma = (id: string, estagio: number | undefined, extra: Partial<NoGrafo> = {}): NoGrafo =>
+    no(id, { tipo: 'forma', alvo: 'self', anim: { familia: 'forma', cutin: true }, forma: { turnos: 3, mods: { atk: 10 }, estagio }, ...extra });
+  it('aceita a cadeia de estágios 1 → 2 → 3 por evolucao', () => {
+    expect(erros([
+      forma('indra-e1', 1),
+      forma('indra-e2', 2, { rel: 'evolucao', requer: ['indra-e1'], grau: 2, xp: 25 }),
+      forma('indra-e3', 3, { rel: 'evolucao', requer: ['indra-e2'], grau: 3, xp: 40 }),
+    ])).toEqual([]);
+  });
+  it('acusa salto de estágio, rel errada, estágio fora de forma e valor inválido', () => {
+    const e = erros([
+      forma('indra-e1', 1),
+      forma('indra-e3', 3, { rel: 'evolucao', requer: ['indra-e1'], grau: 2, xp: 25 }),
+      forma('indra-d2', 2, { rel: 'derivada', requer: ['indra-e1'], grau: 2, xp: 25 }),
+      forma('indra-z', 0),
+      no('indra-atq', { forma: { turnos: 1, mods: {}, estagio: 1 } }),
+    ]);
+    expect(temErro(e, 'indra-e3', 'sem pai em requer com forma.estagio 2')).toBe(true);
+    expect(temErro(e, 'indra-d2', "exige rel 'evolucao' do estágio 1")).toBe(true);
+    expect(temErro(e, 'indra-z', 'forma.estagio 0 inválido')).toBe(true);
+    expect(temErro(e, 'indra-atq', "forma.estagio em nó do tipo 'ataque'")).toBe(true);
+  });
+  it('choque: só ataque de alvo único com grau 3 ou mais', () => {
+    const g3 = { grau: 3, xp: 40 } as const;
+    expect(erros([no('indra-a', { ...g3, choque: true })])).toEqual([]);
+    const e = erros([
+      no('indra-b', { choque: true }), no('indra-c', { ...g3, choque: true, alvo: 'inimigos' }),
+      no('indra-d', { ...g3, choque: true, tipo: 'suporte' }),
+    ]);
+    expect(temErro(e, 'indra-b', 'choque exige grau 3 ou mais')).toBe(true);
+    expect(temErro(e, 'indra-c', "choque exige alvo 'inimigo'")).toBe(true);
+    expect(temErro(e, 'indra-d', "choque em nó do tipo 'suporte'")).toBe(true);
+  });
+  it("efeito 'golpe' só dentro de passiva.gatilho", () => {
+    const golpe = { t: 'golpe', poder: 10 } as const;
+    expect(erros([passiva('indra-r', { passiva: { gatilho: { em: 'aparoPerfeito', efeitos: [golpe] } } })])).toEqual([]);
+    const e = erros([
+      no('indra-a', { efeitos: [golpe] }),
+      forma('indra-f', undefined, { forma: { turnos: 2, mods: {}, fim: [golpe] } }),
+      passiva('indra-p', { passiva: { amplia: { no: 'indra-a', efeitos: [golpe] } } }),
+    ]);
+    expect(temErro(e, 'indra-a', "efeito 'golpe' em efeitos")).toBe(true);
+    expect(temErro(e, 'indra-f', "efeito 'golpe' em forma.fim")).toBe(true);
+    expect(temErro(e, 'indra-p', "efeito 'golpe' em passiva.amplia.efeitos")).toBe(true);
+  });
+});
+
+describe('validarGrafo: ramos e regras de conjunto', () => {
+  const info = (setor: RamoInfo['setor'], ramo: string, extra: Partial<RamoInfo> = {}): RamoInfo =>
+    ({ setor, ramo, tema: 'tema', progressao: 'progressão', ...extra });
+  it('todo ramo usado tem RamoInfo, sem sobra, repetição ou texto vazio', () => {
+    const nos = [no('indra-a', { ramo: 'Descarga' }), no('indra-b', { ramo: 'Selos' })];
+    expect(validarGrafo(nos, SEM_KIT, { ramos: [info('indra', 'Descarga'), info('indra', 'Selos')] })).toEqual([]);
+    expect(validarGrafo(nos, SEM_KIT)).toEqual([]); // sem `ramos`, não cobra
+    const e = validarGrafo(nos, SEM_KIT, { ramos: [info('indra', 'Descarga', { tema: ' ' }), info('indra', 'Descarga'), info('fuhaku', 'Selos')] });
+    expect(temErro(e, 'ramo indra/Selos', 'sem RamoInfo (exporte em RAMOS_INDRA)')).toBe(true);
+    expect(temErro(e, 'ramo indra/Descarga', 'RamoInfo sem tema')).toBe(true);
+    expect(temErro(e, 'ramo indra/Descarga', 'RamoInfo repetido')).toBe(true);
+    expect(temErro(e, 'ramo fuhaku/Selos', 'nenhum nó usa')).toBe(true);
+  });
+  it('completo: setor de 60 a 70 nós, ramo de 5 a 14, nenhum nó órfão', () => {
+    /** setor em ramos de 10 nós encadeados (grau 1) */
+    const setor = (s: string, total: number): NoGrafo[] => Array.from({ length: total }, (_, i) =>
+      (i % 10 === 0 ? no(`${s}-n${i}`, { ramo: `R${Math.floor(i / 10)}` }) : filho(`${s}-n${i}`, `${s}-n${i - 1}`, { ramo: `R${Math.floor(i / 10)}` })));
+    const completo = (nos: NoGrafo[]): string[] => validarGrafo(nos, SEM_KIT, { completo: true });
+    const ok = completo(setor('aura', 60));
+    expect(ok.filter(x => x.startsWith('setor aura') || x.startsWith('ramo aura') || x.startsWith('aura-'))).toEqual([]);
+    expect(temErro(ok, 'setor marcial', '0 nós (o setor tem de 60 a 70)')).toBe(true);
+    expect(temErro(completo(setor('aura', 71)), 'setor aura', '71 nós')).toBe(true);
+    expect(temErro(completo(setor('aura', 64)), 'ramo aura/R6', '4 nós (um ramo tem de 5 a 14)')).toBe(true);
+    const gordo = setor('aura', 60).map(n => (n.ramo === 'R1' ? { ...n, ramo: 'R0' } : n));
+    expect(temErro(completo(gordo), 'ramo aura/R0', '20 nós')).toBe(true);
+    expect(temErro(completo([...setor('aura', 60), no('aura-solto', { ramo: 'R0' })]), 'aura-solto', 'nó órfão')).toBe(true);
+    expect(temErro(validarGrafo([no('aura-solto')], SEM_KIT), 'aura-solto', 'nó órfão')).toBe(false);
+  });
+});
+
+describe('avisos: peças obrigatórias da rodada 2', () => {
+  const corpo = (s: string): NoGrafo[] => Array.from({ length: 12 }, (_, i) => no(`${s}-n${i}`));
+  it('Vínculo sem Voto, tripla, estágios, Reação, choque e linhas trancadas', () => {
+    const a = avisos(corpo('indra'), SEM_KIT);
+    for (const trecho of ['0 Voto(s) (o mínimo é 1)', '0 triplas', 'transformação sem os estágios 1, 2 e 3', 'nenhuma Reação',
+      'nenhuma técnica com choque', '0 linhas de infusão trancadas']) {
+      expect(a.some(x => x.startsWith('indra: ') && x.includes(trecho)), trecho).toBe(true);
+    }
+  });
+  it('as peças presentes calam os avisos correspondentes', () => {
+    const nos = corpo('indra');
+    nos.push(
+      no('indra-voto', { tipo: 'voto', alvo: undefined, voto: { mods: {}, restricao: { t: 'semFugir' } } }),
+      no('indra-feixe', { grau: 3, xp: 40, choque: true }),
+      no('indra-reacao', { tipo: 'passiva', alvo: undefined, anim: undefined,
+        passiva: { gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'golpe', poder: 10 }] } } }),
+    );
+    const a = avisos(nos, SEM_KIT);
+    expect(a.some(x => x.includes('Voto(s)') && x.startsWith('indra'))).toBe(false);
+    expect(a.some(x => x.startsWith('indra: nenhuma técnica com choque'))).toBe(false);
+    expect(a.some(x => x.startsWith('indra: nenhuma Reação'))).toBe(false);
+  });
+  it('estágios sem dreno de Sanidade ou sem sequela, última Forma que não é ápice, linha trancada sem continuação', () => {
+    const nos = corpo('indra');
+    nos.push(
+      no('indra-e1', { tipo: 'forma', alvo: 'self', forma: { turnos: 3, mods: {}, estagio: 1, dreno: { rec: 'hp', v: 2 } } }),
+      no('indra-f1', { numero: 1, grau: 2, xp: 25, anim: { familia: 'corte', kanji: '雷' } }),
+      no('indra-inf', { rel: 'infusao', infusao: 'atlas', requerLiberacao: 'atlas', requer: ['indra-n0'] }),
+      no('indra-g4', { grau: 4, xp: 70, anim: { familia: 'corte', cutin: true } }),
+    );
+    const a = avisos(nos, SEM_KIT);
+    expect(a).toContain('indra: forma(s) em estágio sem dreno de Sanidade (indra-e1)');
+    expect(a).toContain('indra: forma(s) em estágio sem sequela em forma.fim (indra-e1)');
+    expect(a).toContain('indra: a última Forma numerada (indra-f1, grau 2) não é ápice (grau 5 ou 6)');
+    expect(a).toContain('indra: 1 linha(s) trancada(s) sem evolução que a continue (indra-inf)');
+    expect(a).toContain('indra: 1 técnica(s) de grau 4+ sem anim.kanji (indra-g4)');
+  });
+  it('setores abertos: Votos mínimos (Marcial 2, Oculto 5), matriz da Aura', () => {
+    expect(avisos(corpo('marcial'), SEM_KIT)).toContain('marcial: 0 Voto(s) (o mínimo é 2)');
+    expect(avisos(corpo('oculto'), SEM_KIT)).toContain('oculto: 0 Voto(s) (o mínimo é 5)');
+    const a = avisos(corpo('aura'), SEM_KIT);
+    expect(a.some(x => x.startsWith('aura: matriz de infusões incompleta'))).toBe(true);
+    expect(a.some(x => x.startsWith('aura: ataques são'))).toBe(false); // proporção só vale para Vínculo
   });
 });

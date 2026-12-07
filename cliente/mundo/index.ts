@@ -14,6 +14,8 @@ import { criarObjetos } from './objetos';
 import { CameraDiorama } from './camera';
 import { PosProcesso } from './pos';
 import { Boneco } from './boneco';
+import { criarAtmosfera } from './atmosfera';
+import { VISUAIS_YOKAI } from '../personagens/yokai';
 
 export type Hora = 'dia' | 'tarde' | 'noite';
 
@@ -36,23 +38,24 @@ export interface CenaMundoDiorama extends CenaMundo {
 
 // visual de reserva dos inimigos, enquanto o motor não conhecer o id
 const VISUAIS: Record<string, VisualPersonagem> = {
-  onryo: { nome: 'Onryō', cor: '#b9a8e8', forma: 'espectro', cabelo: '#1c1a2a', roupa: '#e8e2f0', pele: '#cfd3e6' },
   'larva-de-hiruko': { nome: 'Larva de Hiruko', cor: '#8fd400', forma: 'besta', escala: 0.6, pele: '#b7c98a', roupa: '#6f8f2a' },
   carnical: { nome: 'Carniçal', cor: '#a8553f', forma: 'besta', escala: 0.9, pele: '#8f7a70', roupa: '#5a3a34', arma: 'garras' },
   acolito: { nome: 'Acólito', cor: '#9b2fd6', forma: 'humanoide', roupa: '#3a2452', cabelo: '#201530', pele: '#d9c7c0', arma: 'cajado' },
   'golem-de-selo': { nome: 'Golem de Selo', cor: '#c9a04a', forma: 'colosso', escala: 1.25, pele: '#8a8791', roupa: '#6a6578' },
-  'oni-menor': { nome: 'Oni Menor', cor: '#d1123f', forma: 'humanoide', escala: 1.2, pele: '#c8524a', roupa: '#3a2a2a', cabelo: '#1b1b1b', arma: 'manoplas' },
   'kitsune-sombria': { nome: 'Kitsune Sombria', cor: '#7a5cff', forma: 'besta', pele: '#3a3358', roupa: '#272040' },
+  ...VISUAIS_YOKAI,
   'satan-renascido': { nome: 'Satã Renascido', cor: '#d1123f', forma: 'colosso', escala: 1.6, pele: '#5a1a26', roupa: '#1a0f18', cabelo: '#0e0a0e' },
 };
 const CORES_NPC = ['#c98a5a', '#6fa0c8', '#b8c46a', '#c86f8a', '#8a7cc8', '#6ac8a8'];
 const CABELOS_NPC = ['#d8d4d0', '#3a2a22', '#5a4030', '#22242e', '#8a5a34'];
 
 interface Ambiente { fundo: string; ceu: string; solo: string; hemi: number; sol: string; solF: number; dir: [number, number, number]; luz: string; tochas: number }
+// Episódio noturno: a tarde é um entardecer carmesim já escuro e a noite é luar índigo. Sombra fria e funda,
+// luz quente só das lanternas (as tochas ganham força conforme escurece).
 const AMBIENTES: Record<Hora, Ambiente> = {
-  dia: { fundo: '#b4d9e8', ceu: '#e2f2ff', solo: '#8a9474', hemi: 1.75, sol: '#fff1d2', solF: 2.0, dir: [-0.55, 1, 0.5], luz: '#ffffff', tochas: 0.3 },
-  tarde: { fundo: '#e7a273', ceu: '#ffd2aa', solo: '#5c4a66', hemi: 1.45, sol: '#ff9a58', solF: 2.1, dir: [-0.9, 0.55, 0.35], luz: '#ffd6b4', tochas: 0.75 },
-  noite: { fundo: '#131a38', ceu: '#6c84d8', solo: '#1b1a33', hemi: 0.95, sol: '#8ea6ff', solF: 0.9, dir: [0.45, 1, 0.35], luz: '#7f90d2', tochas: 1 },
+  dia: { fundo: '#aab6cc', ceu: '#dfe8f6', solo: '#77806e', hemi: 1.45, sol: '#fff0d6', solF: 1.9, dir: [-0.55, 1, 0.5], luz: '#f4f2f0', tochas: 0.3 },
+  tarde: { fundo: '#3a2c4a', ceu: '#8e7ab4', solo: '#3a2a46', hemi: 0.95, sol: '#ff8a52', solF: 2.3, dir: [-0.95, 0.42, 0.3], luz: '#c49aa8', tochas: 1 },
+  noite: { fundo: '#141c3c', ceu: '#5266b8', solo: '#14162e', hemi: 1.0, sol: '#a8baff', solF: 1.7, dir: [0.5, 0.9, 0.4], luz: '#6f82cc', tochas: 1.25 },
 };
 
 const VEL_ANDAR = 3.3;
@@ -124,7 +127,9 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
     cena.add(l);
   }
   let forcaTochas = 1;
-  let horaAtual: Hora = zona.hora ?? 'dia';
+  let horaAtual: Hora = zona.hora ?? 'tarde';
+  const atm = criarAtmosfera(zona);
+  cena.add(atm.grupo);
   const sombrasAntes = { ligado: ctx.renderer.shadowMap.enabled, tipo: ctx.renderer.shadowMap.type };
   ctx.renderer.shadowMap.enabled = true;
   ctx.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -133,7 +138,9 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
   const aplicarHora = (h: Hora) => {
     horaAtual = h;
     const a = AMBIENTES[h];
-    fundo.set(interior ? '#0f0c1c' : a.fundo);
+    atm.aplicarHora(h);
+    kit.u.uLua.value = interior || h === 'dia' ? 0 : h === 'noite' ? 1 : 0.6;
+    fundo.copy(atm.corNevoa);
     if (interior) {
       hemi.color.set('#8f88c8');
       hemi.groundColor.set('#1a1530');
@@ -237,6 +244,7 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
     let visual: VisualPersonagem | undefined;
     try {
       visual = ctx.motor.inimigo(def.def)?.visual;
+      if (visual && VISUAIS_YOKAI[def.def] && !visual.tracos?.length) visual = undefined;
     } catch {
       visual = undefined;
     }
@@ -702,8 +710,8 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
       kit.u.uOclAlvo.value.set(px(), y + 1, pz());
       kit.u.uOclRaio.value = eu ? 1.25 : 0;
       terreno.definirJogador(px(), pz());
-      nevoa.near = cam.distancia + (interior ? 7 : 14);
-      nevoa.far = cam.distancia + (interior ? 42 : 80);
+      nevoa.near = cam.distancia + (interior ? 5 : 9);
+      nevoa.far = cam.distancia + (interior ? 34 : 58);
       // o sol acompanha o jogador (em passos de 2 m, para a sombra não tremer)
       const sx = Math.round(px() / 2) * 2;
       const sz = Math.round(pz() / 2) * 2;
@@ -711,6 +719,7 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
       sol.position.set(sx + dirSol.x * 50, dirSol.y * 50, sz + dirSol.z * 50);
       atualizarLuzes();
       objetos.atualizar(tempo, dt);
+      atm.atualizar(dt, tempo, px(), pz());
       atualizarEfeitos(dt);
       for (const b of grupo.values()) b.atualizar(dt, camera);
       for (const n of npcs) n.b.atualizar(dt, camera);
@@ -773,6 +782,7 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
         i.b.descartar();
         i.marca.removeFromParent();
       }
+      atm.descartar();
       terreno.descartar();
       objetos.descartar();
       kit.descartar();

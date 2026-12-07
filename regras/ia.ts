@@ -58,6 +58,12 @@ export function decidirIA(e: EstadoBatalha, atorId: string, rng: Rng): Comando {
     if (mal.length && rng() < N.IA_CURA_CHANCE) return cmd(k.o, mal[0].id);
   }
 
+  // 1b. Voto: no máximo um por luta, quando há um utilizável (bônus permanente compensa cedo)
+  if (!(c.votos?.length)) {
+    const voto = tecs.find((k) => k.no.tipo === 'voto');
+    if (voto && rng() < N.IA_VOTO_CHANCE) return cmd(voto.o);
+  }
+
   // 2. bônus que ainda não tem
   const buffs = tecs.filter((k) => !ehOfensiva(k.no) && k.no.tipo !== 'cura' && k.no.alvo !== 'inimigo' && k.no.alvo !== 'inimigos'
     && buffFazFalta(e, c, k.no, k.o.alvosValidos.map((id) => achar(e, id))));
@@ -88,6 +94,7 @@ export function decidirIA(e: EstadoBatalha, atorId: string, rng: Rng): Comando {
       esperado = estimarDano(e, c, a, k.no);
     } else esperado = k.o.alvosValidos.reduce((s, id) => s + estimarDano(e, c, achar(e, id), k.no), 0);
     if (k.no.limite) esperado *= 2;
+    if (k.no.choque && c.patente === 'chefe') esperado *= 2; // chefes puxam o Choque
     candidatos.push({ item: cmd(k.o, alvo), peso: Math.max(0.1, esperado) ** 2 });
   }
   // penalidades sem dano (poder 0 em inimigos): valem um ataque médio se o alvo ainda não tem a condição

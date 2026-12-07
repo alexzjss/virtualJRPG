@@ -141,6 +141,16 @@ export function validarTiming(bruto: unknown): RespostaTiming {
       return { tipo: od.tipo as TipoDefesa, q: od.q as Qualidade };
     });
   }
+  if (o.forca !== undefined && o.forca !== null) {
+    if (typeof o.forca !== 'number' || !Number.isFinite(o.forca) || o.forca < 0 || o.forca > 1) {
+      throw new ErroMesa('timing.forca: esperado um número entre 0 e 1');
+    }
+    r.forca = o.forca;
+  }
+  if (o.choque !== undefined && o.choque !== null) {
+    if (typeof o.choque !== 'string' || o.choque.length > 64) throw new ErroMesa('timing.choque: esperado um id de técnica');
+    r.choque = o.choque;
+  }
   return r;
 }
 

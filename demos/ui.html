@@ -5,21 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>UI · virtualJRPG v2</title>
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f12; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; }
       #cena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
       #controles {
-        position: fixed; right: 10px; bottom: 10px; z-index: 30; width: 232px; max-height: 58vh; overflow: auto;
-        padding: 8px; font: 12px system-ui, sans-serif; color: #efe6d4; background: #0b0c0fdd; border-top: 2px solid #c9a56a;
+        position: fixed; right: 12px; bottom: 12px; z-index: 30; width: 236px; max-height: 44vh; overflow: auto; scrollbar-width: thin;
+        padding: 10px 12px; font: 12px 'Segoe UI', system-ui, sans-serif; color: #e9e2d0; background: #0b0d12e6; border-top: 1px solid #c8a45a;
       }
-      #controles h1 { margin: 0 0 2px; font: italic 600 17px Georgia, serif; color: #f3d48a; }
-      #controles p { margin: 0 0 6px; color: #a99f8c; line-height: 1.35; }
-      #controles h2 { margin: 8px 0 3px; font: 700 9px system-ui; letter-spacing: .1em; text-transform: uppercase; color: #c9a56a; }
+      #controles.oculto { display: none; }
+      #controles h1 { margin: 0 0 2px; font: 600 15px 'Palatino Linotype', Georgia, serif; letter-spacing: .18em; text-transform: uppercase; color: #f0d48a; }
+      #controles p { margin: 0 0 6px; color: #a9a595; line-height: 1.35; }
+      #controles h2 { margin: 9px 0 4px; font: 600 9px 'Segoe UI', system-ui; letter-spacing: .2em; text-transform: uppercase; color: #c8a45a; }
       #controles div { display: flex; flex-wrap: wrap; gap: 4px; }
       #controles button {
-        cursor: pointer; padding: 4px 8px; font: 600 11px system-ui, sans-serif; color: #efe6d4; background: #1c3038; border: 1px solid #c9a56a66;
+        cursor: pointer; padding: 4px 8px; font: 500 11px 'Segoe UI', system-ui, sans-serif; color: #e9e2d0; background: #14171f; border: 1px solid #c8a45a55;
       }
-      #controles button:hover, #controles button:focus-visible { background: #c9a56a; color: #0b0c0f; outline: none; }
-      #controles a { color: #7fe3ff; }
+      #controles button:hover, #controles button:focus-visible { background: #c8a45a; color: #0b0d12; outline: none; }
+      #controles a { color: #6f8fd8; }
     </style>
   </head>
   <body>

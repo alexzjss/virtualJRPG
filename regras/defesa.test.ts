@@ -5,16 +5,17 @@ import { motor } from './index';
 import { rngD100 } from './rng';
 import { agir, batalha, c, danos, def, evs, ficha, tecs, usar, vez } from './testes.util';
 
-const [GOLPE, DUPLO, CERTEIRO, MENTAL, APICE, RITUAL] = tecs(
+const [GOLPE, DUPLO, CERTEIRO, MENTAL, APICE, RITUAL, PROJ] = tecs(
   { id: 't-d-golpe', nome: 'Golpe', tipo: 'ataque', elemento: 'indra', attr: 'FOR', alvo: 'inimigo', poder: 20 },
   { id: 't-d-duplo', nome: 'Duplo', tipo: 'ataque', elemento: 'fis', attr: 'FOR', alvo: 'inimigo', poder: 20, golpes: 2 },
   { id: 't-d-certeiro', nome: 'Certeiro', tipo: 'ataque', elemento: 'fis', attr: 'FOR', alvo: 'inimigo', poder: 20, efeitos: [{ t: 'certeiro' }] },
   { id: 't-d-mental', nome: 'Sussurro', tipo: 'mental', elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 40 },
   { id: 't-d-apice', nome: 'Ápice', tipo: 'ataque', elemento: 'fis', attr: 'FOR', alvo: 'inimigo', poder: 60, limite: true },
   { id: 't-d-ritual', nome: 'Ritual', tipo: 'ataque', elemento: 'oculto', attr: 'INT', alvo: 'inimigo', poder: 20, custo: { san: 35 } },
+  { id: 't-d-proj', nome: 'Disparo', tipo: 'ataque', elemento: 'oculto', attr: 'INT', alvo: 'inimigo', poder: 20 },
 );
 const heroi = () => ficha('h', { nos: [GOLPE, APICE, RITUAL, MENTAL] });
-const bicho = () => def('x', { nos: [GOLPE, DUPLO, CERTEIRO, MENTAL] });
+const bicho = () => def('x', { nos: [GOLPE, DUPLO, CERTEIRO, MENTAL, PROJ] });
 const resp = (...d: [TipoDefesa, Qualidade][]): RespostaTiming[] => [{ seq: 1, combatente: 'h', defesa: d.map(([tipo, q]) => ({ tipo, q })) }];
 
 describe('defesa por golpe', () => {
@@ -34,23 +35,23 @@ describe('defesa por golpe', () => {
     const { e } = batalha([heroi()], [bicho()]);
     const ev = agir(e, usar('x-1', DUPLO, 'h'), resp(['aparar', 'perfeito'], ['aparar', 'bom']));
     expect(evs(ev, 'contraAtaque')).toHaveLength(0);
-    expect(danos(ev)).toEqual([4]); // 7,5 × 0,5
+    expect(danos(ev)).toEqual([3]); // 6 × 0,5
   });
   it('aparar bom −50%; esquivar bom −30%; falha ou nenhuma = dano cheio', () => {
-    const com = (tipo: TipoDefesa, q: Qualidade) => {
+    const com = (tipo: TipoDefesa, q: Qualidade, tec = GOLPE) => {
       const { e } = batalha([heroi()], [bicho()]);
-      return danos(agir(e, usar('x-1', GOLPE, 'h'), resp([tipo, q])));
+      return danos(agir(e, usar('x-1', tec, 'h'), resp([tipo, q])));
     };
-    expect(com('aparar', 'bom')).toEqual([8]);
-    expect(com('esquivar', 'bom')).toEqual([11]);
-    expect(com('aparar', 'falha')).toEqual([15]);
-    expect(com('nenhuma', 'perfeito')).toEqual([15]);
+    expect(com('aparar', 'bom')).toEqual([6]);
+    expect(com('esquivar', 'bom', PROJ)).toEqual([8]); // projétil pede esquiva
+    expect(com('aparar', 'falha')).toEqual([11]);
+    expect(com('nenhuma', 'perfeito')).toEqual([11]);
   });
   it('esquivar perfeito: dano 0 e +10% de adiantamento na fila', () => {
     const a = batalha([heroi()], [bicho()]);
-    agir(a.e, usar('x-1', GOLPE, 'h'), resp(['esquivar', 'falha']));
+    agir(a.e, usar('x-1', PROJ, 'h'), resp(['esquivar', 'falha']));
     const b = batalha([heroi()], [bicho()]);
-    const ev = agir(b.e, usar('x-1', GOLPE, 'h'), resp(['esquivar', 'perfeito']));
+    const ev = agir(b.e, usar('x-1', PROJ, 'h'), resp(['esquivar', 'perfeito']));
     expect(danos(ev)).toEqual([]);
     expect(evs(ev, 'contraAtaque')).toHaveLength(0);
     // 10% de um turno de 200 = 20 de espera a menos (medido contra o inimigo, que não muda)
@@ -59,15 +60,15 @@ describe('defesa por golpe', () => {
   });
   it('certeiro não pode ser esquivado, mas pode ser aparado', () => {
     const a = batalha([heroi()], [bicho()]);
-    expect(danos(agir(a.e, usar('x-1', CERTEIRO, 'h'), resp(['esquivar', 'perfeito']), rngD100(90)))).toEqual([15]);
+    expect(danos(agir(a.e, usar('x-1', CERTEIRO, 'h'), resp(['esquivar', 'perfeito']), rngD100(90)))).toEqual([11]);
     const b = batalha([heroi()], [bicho()]);
     expect(danos(agir(b.e, usar('x-1', CERTEIRO, 'h'), resp(['aparar', 'perfeito'])))).toEqual([]);
   });
   it('ataque mental não pode ser aparado, mas pode ser esquivado', () => {
     const a = batalha([heroi()], [bicho()]);
     const ev = agir(a.e, usar('x-1', MENTAL, 'h'), resp(['aparar', 'perfeito']));
-    expect(evs(ev, 'dano')[0]).toMatchObject({ mental: true, v: 10 }); // 40 × 0,3 − 50 × 0,04
-    expect(c(a.e, 'h').san).toBe(25);
+    expect(evs(ev, 'dano')[0]).toMatchObject({ mental: true, v: 8 }); // 40 × 0,8 × 0,3 − 50 × 0,04
+    expect(c(a.e, 'h').san).toBe(27);
     expect(c(a.e, 'h').hp).toBe(105);
     const b = batalha([heroi()], [bicho()]);
     expect(danos(agir(b.e, usar('x-1', MENTAL, 'h'), resp(['esquivar', 'perfeito'])))).toEqual([]);
@@ -75,7 +76,7 @@ describe('defesa por golpe', () => {
   it('inimigo controlado pela IA não defende; assumido pelo mestre, defende', () => {
     const { e } = batalha([heroi()], [bicho()]);
     const r: RespostaTiming[] = [{ seq: 1, combatente: 'x-1', defesa: [{ tipo: 'aparar', q: 'perfeito' }] }];
-    expect(danos(agir(e, usar('h', GOLPE, 'x-1'), r))).toEqual([15]);
+    expect(danos(agir(e, usar('h', GOLPE, 'x-1'), r))).toEqual([11]);
     c(e, 'x-1').controle = 'mestre';
     vez(e, 'h');
     expect(motor.telegrafar(e, usar('h', GOLPE, 'x-1')).esperaDe).toEqual(['h', 'x-1']);
@@ -109,7 +110,7 @@ describe('Quebra', () => {
     c(e, 'h').espera = 0;
     c(e, 'x-1').espera = 500;
     const ev = motor.resolver(e, usar('h', GOLPE, 'x-1'), [], rngD100(50));
-    expect(danos(ev)).toEqual([23]); // 15 × 1,5
+    expect(danos(ev)).toEqual([17]); // 11 × 1,5
     expect(evs(ev, 'quebraDano')).toHaveLength(0);
   });
   it('heróis não têm barra de Quebra', () => {
@@ -125,7 +126,7 @@ describe('Limite', () => {
     const { e } = batalha([heroi()], [def('x', { fraquezas: ['indra'], nos: [GOLPE], quebraMax: 500 })]);
     agir(e, usar('x-1', GOLPE, 'h'));
     const antes = c(e, 'h').limite;
-    expect(antes).toBeCloseTo((15 / 105) * 100 * 0.8, 0);
+    expect(antes).toBeCloseTo((11 / 105) * 100 * 0.8, 0);
     agir(e, usar('h', GOLPE, 'x-1'));
     expect(c(e, 'h').limite).toBeCloseTo(antes + 6, 5);
     agir(e, usar('h', GOLPE, 'x-1'), [], rngD100(5));
@@ -147,7 +148,7 @@ describe('Limite', () => {
     const ev2 = agir(e, usar('h', APICE, 'x-1'));
     expect(evs(ev2, 'recurso')).toContainEqual({ t: 'recurso', id: 'h', rec: 'limite', delta: -100 });
     expect(c(e, 'h').limite).toBe(0);
-    expect(danos(ev2)).toEqual([55]);
+    expect(danos(ev2)).toEqual([43]);
   });
 });
 
@@ -177,8 +178,8 @@ describe('Sanidade e Aflição', () => {
     expect(evs(ev, 'aflicao')).toHaveLength(1);
     expect(c(e, 'h').san).toBe(0);
     const ev2 = agir(e, usar('x-1', MENTAL, 'h'));
-    expect(evs(ev2, 'dano')[0]).toMatchObject({ v: 35, mental: true }); // 40 − 5, no HP
-    expect(c(e, 'h').hp).toBe(70);
+    expect(evs(ev2, 'dano')[0]).toMatchObject({ v: 27, mental: true }); // 40 × 0,8 − 5, no HP
+    expect(c(e, 'h').hp).toBe(78);
     const fim = agir(e, usar('h', GOLPE, 'x-1'));
     expect(evs(fim, 'fim')[0].resultado).toBe('vitoria');
     expect(c(e, 'h').san).toBe(9); // 25% de 35

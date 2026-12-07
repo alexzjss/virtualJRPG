@@ -144,4 +144,118 @@ describe('integração com o motor real', () => {
     const gravado = JSON.parse(readFileSync(mesa.arquivoSessao, 'utf8')) as { fichas?: { id: string; xp: number }[] };
     expect(gravado.fichas?.find((f) => f.id === 'shinkai')?.xp).toBe(depois!.xp);
   });
+
+  it('mestre libera elemento, jogador aprende nó requerLiberacao, e a batalha tem voto + choque certo', { timeout: 90000 }, async () => {
+    // mikhail (Vínculo fuhaku): XP de sobra para aprender e um Voto injetado direto nos `nos`
+    // (injetar nos`nos` contorna a validação de `aprender`, que o teste exercita só no nó liberado)
+    const fichas = () => fichasReais().map((f) =>
+      f.id === 'mikhail' ? { ...f, xp: 200, nos: [...f.nos, 'aura-voto-da-aura-pura', 'susanoo-invocar-kappa-de-poca'] } : f);
+    mesa = await criarMesa({
+      porta: 0, raiz: dir, dirDados: dir, motor, rng: Math.random, fichasIniciais: fichas,
+      zonaPorId, chaveMestre: CHAVE, tempos: TEMPOS, quieto: true,
+    });
+    const gm = await Cliente.abrir(mesa.porta);
+    const jog = await Cliente.abrir(mesa.porta);
+    clientes.push(gm, jog);
+    await gm.entrar('narrador', { chaveMestre: CHAVE });
+    const bj = await jog.entrar('flex');
+    expect(bj.ficha).toBe('mikhail');
+
+    // sem liberação, o nó requerLiberacao é recusado (o erro vai para quem pediu)
+    jog.enviar({ t: 'aprender', ficha: 'mikhail', no: 'aura-canhao-de-aura-trovejante' });
+    const erro = await jog.receber('erro', () => true, 4000).catch(() => null);
+    expect(erro, 'esperava recusa antes da liberação').not.toBeNull();
+
+    // mestre libera o elemento → o jogador aprende o nó
+    gm.enviar({ t: 'mestre.liberar', ficha: 'mikhail', elemento: 'indra', liberar: true });
+    await jog.receber('fichas', (m) => m.fichas.find((f) => f.id === 'mikhail')?.liberados?.includes('indra') ?? false, 4000);
+    jog.enviar({ t: 'aprender', ficha: 'mikhail', no: 'aura-canhao-de-aura-trovejante' });
+    const aprendeu = await jog.receber('fichas', (m) => m.fichas.find((f) => f.id === 'mikhail')?.nos.includes('aura-canhao-de-aura-trovejante') ?? false, 4000);
+    expect(aprendeu.fichas.find((f) => f.id === 'mikhail')?.nos).toContain('aura-canhao-de-aura-trovejante');
+
+    // batalha contra um yokai chefe com técnica de Choque própria (certo)
+    gm.enviar({ t: 'mestre.batalha', inimigos: ['nue'] });
+
+    let fim: Extract<MsgServidor, { t: 'batalha' }> | null = null;
+    let resultado: string | null = null;
+    let viuVoto = false;
+    let viuChoque = false;
+    let viuEntrou = false;
+    const pendenteComando = new Set<string>();
+    // roteiro do mikhail: invocação (entrou), Forma numerada, técnica de Choque, e o Voto por último
+    // (o voto `soElemento: aura` bloquearia as técnicas susanoo/fuhaku se viesse antes)
+    let rodada = 0;
+    const ROTEIRO: { tipo: 'tecnica'; no: string }[] = [
+      { tipo: 'tecnica', no: 'susanoo-invocar-kappa-de-poca' },
+      { tipo: 'tecnica', no: 'fuhaku-sopro-cortante' },
+      { tipo: 'tecnica', no: 'aura-canhao-de-aura' },
+      { tipo: 'tecnica', no: 'aura-voto-da-aura-pura' },
+    ];
+    const comandoDirigido = (estado: EstadoBatalha, atorId: string): Comando => {
+      const opcoes = motor.opcoes(estado, atorId);
+      if (rodada < ROTEIRO.length) {
+        const passo = ROTEIRO[rodada];
+        const op = opcoes.find((o) => o.usavel && o.tipo === passo.tipo && o.no === passo.no);
+        rodada++;
+        if (op) {
+          const alvos = op.alvo === 'self' ? [atorId] : op.alvo === 'inimigos' || op.alvo === 'aliados' ? op.alvosValidos : [op.alvosValidos[0]];
+          return { ator: atorId, tipo: op.tipo, no: op.no, alvos: alvos.filter(Boolean) };
+        }
+      }
+      return comandoDo(estado, atorId);
+    };
+    const ouvir = (c: Cliente, papel: 'jogador' | 'mestre', fichaId: string | undefined) => {
+      c.ws.on('message', (dados) => {
+        const m = JSON.parse(dados.toString()) as MsgServidor;
+        if (m.t === 'batalha' && !m.estado) fim = m;
+        const estado = m.t === 'batalha' ? m.estado : m.t === 'eventos' ? m.estado : null;
+        if (!estado) return;
+        if (m.t === 'eventos') {
+          if (m.eventos.some((e) => e.t === 'voto')) viuVoto = true;
+          if (m.eventos.some((e) => e.t === 'choque')) viuChoque = true;
+          if (m.eventos.some((e) => e.t === 'entrou')) viuEntrou = true;
+          const ev = m.eventos.find((e) => e.t === 'fim');
+          if (ev) resultado = ev.resultado;
+        }
+        const ator = estado.daVez;
+        if (ator && meus(estado, papel, fichaId).includes(ator) && !pendenteComando.has(ator)) {
+          pendenteComando.add(ator);
+          try {
+            c.enviar({ t: 'comando', comando: papel === 'jogador' ? comandoDirigido(estado, ator) : comandoDo(estado, ator) });
+          } finally {
+            pendenteComando.delete(ator);
+          }
+        }
+      });
+    };
+    ouvir(gm, 'mestre', undefined);
+    ouvir(jog, 'jogador', 'mikhail');
+
+    const ultimos = new Map<Cliente, string[]>();
+    const ligarTiming = (c: Cliente, papel: 'jogador' | 'mestre', fichaId: string | undefined) => {
+      c.ws.on('message', (dados) => {
+        const m = JSON.parse(dados.toString()) as MsgServidor;
+        if (m.t === 'batalha' || m.t === 'eventos') {
+          const estado = m.t === 'batalha' ? m.estado : m.estado;
+          if (estado) ultimos.set(c, meus(estado, papel, fichaId));
+        } else if (m.t === 'telegrafo') {
+          const meusIds = ultimos.get(c) ?? [];
+          for (const r of respostasDo(m.tel, meusIds)) {
+            if (m.tel.choque && r.combatente === m.tel.comando.ator) r.forca = 0.8;
+            c.enviar({ t: 'timing', resposta: r });
+          }
+        }
+      });
+    };
+    ligarTiming(gm, 'mestre', undefined);
+    ligarTiming(jog, 'jogador', 'mikhail');
+
+    const limite = Date.now() + 80000;
+    while (!fim && Date.now() < limite) await new Promise((ok) => setTimeout(ok, 50));
+    expect(fim, 'a batalha não terminou em 80 s').not.toBeNull();
+    expect(resultado).not.toBeNull();
+    expect(viuVoto, 'nenhum evento voto chegou').toBe(true);
+    expect(viuChoque, 'nenhum evento choque chegou').toBe(true);
+    expect(viuEntrou, 'a invocação não emitiu entrou').toBe(true);
+  });
 });

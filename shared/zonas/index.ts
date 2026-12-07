@@ -5,7 +5,7 @@ import { vila } from './vila';
 import { floresta } from './floresta';
 import { gerarMasmorra } from './masmorra';
 
-export { gerarMasmorra, VOLTA_FLORESTA } from './masmorra';
+export { gerarMasmorra, VOLTA_FLORESTA, CHEFE_MASMORRA } from './masmorra';
 export { ID_MASMORRA } from './floresta';
 export {
   celula, celulaAndavel, andavel, alturaChao, validarZona, resolverColisao, linhaDeVisao, alcancaveis, conectado,

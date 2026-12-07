@@ -4,7 +4,7 @@
 // por UMA fila de promessas para as animações nunca se atropelarem.
 import * as THREE from 'three';
 import { criarEntrada } from './nucleo/entrada';
-import { tocarSom } from './nucleo/som';
+import { tocarMusica, tocarSom } from './nucleo/som';
 import { criarUI } from './ui';
 import { criarRig } from './personagens';
 import { motor } from '../regras';
@@ -26,7 +26,7 @@ const raizUi = document.getElementById('ui')!;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-const ui = criarUI(raizUi);
+const ui = criarUI(raizUi, { som: tocarSom });
 const entrada = criarEntrada(canvas);
 
 const ESTILOS: EstiloRig[] = ['billboard', 'procedural', 'vrm'];
@@ -40,7 +40,7 @@ type CenaRender = Cena & { renderizar?(r: THREE.WebGLRenderer): void };
 
 const OFFLINE = new URLSearchParams(location.search).has('offline');
 const rede: RedeJogo | null = OFFLINE ? null : criarRede();
-const ctx: Contexto = { renderer, ui, entrada, rede, motor, grafo, criarRig, estilo: () => estilo, som: tocarSom };
+const ctx: Contexto = { renderer, ui, entrada, rede, motor, grafo, criarRig, estilo: () => estilo, som: tocarSom, musica: tocarMusica };
 
 // ---------- laço único ----------
 let atual: CenaRender | null = null;
@@ -67,10 +67,23 @@ const redimensionar = () => {
 window.addEventListener('resize', redimensionar);
 redimensionar();
 
+// ---------- trilha ----------
+/** faixa do mundo pelo tema da zona (só há três; os demais temas fechados usam a da masmorra) */
+function musicaDoMundo(z: ZonaDef | undefined): void {
+  if (!z) return;
+  ctx.musica(z.tema === 'vila' ? 'mundo/vila' : z.tema === 'floresta' ? 'mundo/floresta' : 'mundo/masmorra');
+}
+/** faixa da batalha pela maior patente em campo */
+function musicaDaBatalha(e: EstadoBatalha): void {
+  const ini = e.combatentes.filter((c) => c.lado === 'inimigos');
+  ctx.musica(ini.some((c) => c.patente === 'chefe') ? 'batalha/chefe' : ini.some((c) => c.patente === 'elite') ? 'batalha/elite' : 'batalha/comum');
+}
+
 // ---------- estado do jogo ----------
 let mundo: CenaMundoDiorama | null = null;
 let mundoZonaId = '';
 let batalha: { cena: CenaBatalha; estado: EstadoBatalha } | null = null;
+let ultimoTelSeq = 0;
 let fimBatalha: { resultado: string; xp: number } | null = null;
 let pedindoComando: string | null = null;
 let mandalaAberta = false;
@@ -144,6 +157,7 @@ async function abrirBatalha(estado: EstadoBatalha, fila: string[], eventos: Even
   batalha = { cena, estado };
   fimBatalha = null;
   atual = cena;
+  musicaDaBatalha(estado);
   await cena.abrir(eventos);
   hudBatalha(fila);
   talvezComandar();
@@ -155,14 +169,18 @@ async function fecharBatalha(): Promise<void> {
   batalha = null;
   pedindoComando = null;
   ui.fecharLeque();
-  ui.anelTiming(null);
+  ui.cancelarQTE();
   const fim = fimBatalha;
-  if (fim && fim.resultado !== 'fuga') await b.cena.fechar(fim.resultado === 'vitoria');
+  if (fim && fim.resultado !== 'fuga') {
+    ctx.musica(fim.resultado === 'vitoria' ? 'vitoria' : 'derrota');
+    await b.cena.fechar(fim.resultado === 'vitoria');
+  }
   ui.batalha(null);
   atual = mundo;
   mundo?.pausar(false);
   b.cena.descartar();
   if (fim) await ui.resultado({ vitoria: fim.resultado === 'vitoria', xp: fim.xp });
+  musicaDoMundo(rede?.sessao()?.zona ?? sessaoLocal?.zona);
 }
 
 // ---------- mundo ----------
@@ -187,6 +205,7 @@ async function criarMundo(s: Sessao): Promise<void> {
   mundo = cena;
   mundoZonaId = s.zona.id;
   ligarMundo(cena);
+  if (!batalha) musicaDoMundo(s.zona);
   if (!batalha) atual = cena;
   antiga?.descartar();
 }
@@ -269,6 +288,7 @@ async function batalhaLocal(inimigoId: string, vantagem: boolean): Promise<void>
   const cena = await criarCenaBatalha(ctx, estado);
   batalha = { cena, estado };
   atual = cena;
+  musicaDaBatalha(estado);
   let seq = 0;
   const hud = () => {
     let fila: string[] = [];
@@ -288,7 +308,7 @@ async function batalhaLocal(inimigoId: string, vantagem: boolean): Promise<void>
       if (!ator) break;
       let cmd: Comando | null;
       if (meusIds().includes(ator.id)) {
-        ctx.som('fx/seu-turno', { volume: 0.5 });
+        ctx.som('fx/ui-foco', { volume: 0.6 });
         cmd = await comandoDoJogador(ator.id);
       } else {
         cmd = motor.decidirIA(estado, ator.id, Math.random);
@@ -327,22 +347,27 @@ async function batalhaLocal(inimigoId: string, vantagem: boolean): Promise<void>
       if (fim === 'vitoria') f.xp += xp;
     }
     batalha = null;
-    if (fim !== 'fuga') await cena.fechar(fim === 'vitoria');
+    if (fim !== 'fuga') {
+      ctx.musica(fim === 'vitoria' ? 'vitoria' : 'derrota');
+      await cena.fechar(fim === 'vitoria');
+    }
     ui.batalha(null);
     atual = mundo;
     mundo?.pausar(false);
     cena.descartar();
     await ui.resultado({ vitoria: fim === 'vitoria', xp });
+    musicaDoMundo(sessaoLocal?.zona);
   } catch (e) {
     console.error('batalha local', e);
     ui.aviso(`Erro na batalha: ${(e as Error).message}`);
     batalha = null;
     ui.fecharLeque();
-    ui.anelTiming(null);
+    ui.cancelarQTE();
     ui.batalha(null);
     atual = mundo;
     mundo?.pausar(false);
     cena.descartar();
+    musicaDoMundo(sessaoLocal?.zona);
   }
 }
 
@@ -404,7 +429,7 @@ window.addEventListener('keydown', (e) => {
 entrada.aoPressionar('estilo', () => {
   estilo = ESTILOS[(ESTILOS.indexOf(estilo) + 1) % ESTILOS.length];
   localStorage.setItem(CHAVE_ESTILO, estilo);
-  ui.aviso(`estilo: ${estilo}`);
+  ui.aviso(`Estilo dos personagens: ${estilo}`);
   void mundo?.trocarEstilo?.();
   void batalha?.cena.trocarEstilo?.();
 });
@@ -424,6 +449,7 @@ if (rede) {
   rede.em('erro', (m) => ui.aviso(m.msg));
   rede.em('batalha', (m) => aoBatalhaMsg(m.estado, m.fila, m.eventos ?? []));
   rede.em('telegrafo', (m) => {
+    ultimoTelSeq = m.tel.seq;
     naFila(async () => {
       if (!batalha) return;
       const respostas = await batalha.cena.encenar(m.tel, meusIds());
@@ -442,7 +468,7 @@ if (rede) {
     });
   });
   rede.aoMudar((online) => {
-    ui.aviso(online ? 'conexão restabelecida' : 'conexão perdida — tentando de novo…');
+    ui.aviso(online ? 'A mesa voltou.' : 'A mesa se calou. Tentando de novo…');
     if (online) {
       const s = rede.sessao();
       if (s) aoSessao(s);
@@ -455,47 +481,91 @@ const CHAVE_LOGIN = 'vj_login';
 const raizInicio = document.getElementById('inicio')!;
 raizInicio.innerHTML = `
   <style>
-    #inicio { display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(ellipse at 50% 35%, #1b2229 0%, #0e1114 70%); }
-    .ini-caixa { width: 330px; padding: 30px 34px 26px; color: #e8e2d0; text-align: center;
-      background: #141a1fdd; border: 1px solid #2a3640; border-top: 3px solid #d8a94e;
-      box-shadow: 0 18px 60px #000c, inset 0 0 60px #0a0d10; font-family: Georgia, 'Times New Roman', serif; }
-    .ini-caixa h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: 3px; color: #d8a94e; font-weight: normal; }
-    .ini-caixa .ini-sub { margin: 0 0 22px; font-size: 12px; color: #8a96a0; font-style: italic; }
-    .ini-caixa input { width: 100%; box-sizing: border-box; margin: 5px 0; padding: 9px 11px; font-size: 14px;
-      background: #0d1216; color: #e8e2d0; border: 1px solid #33424e; font-family: inherit; }
-    .ini-caixa input:focus { outline: none; border-color: #d8a94e; }
-    .ini-caixa button { width: 100%; margin-top: 14px; padding: 10px; font-size: 14px; letter-spacing: 2px; cursor: pointer;
-      background: #d8a94e; color: #181410; border: 0; font-family: inherit; }
-    .ini-caixa button:hover { background: #eec25e; }
-    .ini-caixa button:disabled { opacity: .5; cursor: default; }
-    .ini-gm { margin: 10px 0 2px; font-size: 12px; color: #8a96a0; cursor: pointer; user-select: none; }
-    .ini-gm:hover { color: #d8a94e; }
-    .ini-erro { min-height: 18px; margin-top: 8px; font-size: 12px; color: #e06a5a; }
-    .ini-links { margin-top: 18px; font-size: 11px; color: #66727c; }
-    .ini-links a { color: #7fa8ba; }
-    .ini-fichas button { display: block; width: 100%; margin: 6px 0; padding: 9px; font-size: 13px; cursor: pointer;
-      background: #1c252d; color: #e8e2d0; border: 1px solid #33424e; font-family: inherit; }
-    .ini-fichas button:hover { border-color: #d8a94e; }
-    .ini-fichas small { display: block; color: #8a96a0; }
+    #inicio { --tinta: #0b0d12; --papel: #e9e2d0; --ouro: #c8a45a; --ouro2: #f0d48a; --carmesim: #e0314a; --dim: #a9a595;
+      --serif: 'Cormorant Garamond', 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Palatino, 'Times New Roman', serif;
+      --sans: 'Inter', 'Segoe UI', system-ui, sans-serif; --kanji: 'Yu Mincho', 'Hiragino Mincho ProN', 'MS Mincho', serif;
+      overflow: hidden; color: var(--papel); font-family: var(--sans);
+      background: radial-gradient(ellipse at 70% 30%, #27345e 0%, #14171f 46%, #0b0d12 80%); }
+    #inicio * { box-sizing: border-box; }
+    .ini-lua { position: absolute; right: 16%; top: 12%; width: 300px; height: 300px; border-radius: 50%;
+      background: radial-gradient(circle at 42% 40%, #f4eedd, #d9d2bd 62%, #b9b3a2); box-shadow: 0 0 0 26px #e9e2d00d, 0 0 0 70px #e9e2d008; }
+    .ini-serra { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: #0b0d12;
+      clip-path: polygon(0 62%, 9% 44%, 17% 56%, 27% 30%, 36% 52%, 47% 38%, 57% 60%, 68% 26%, 78% 54%, 88% 40%, 100% 58%, 100% 100%, 0 100%); }
+    .ini-serra.longe { height: 54%; background: #1a2036; clip-path: polygon(0 50%, 12% 30%, 24% 48%, 38% 18%, 52% 44%, 64% 30%, 76% 50%, 90% 22%, 100% 40%, 100% 100%, 0 100%); }
+    .ini-nevoa { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: linear-gradient(0deg, #0b0d12 8%, #27345e55 60%, transparent); }
+    .ini-vertical { position: absolute; right: 7%; top: 13%; writing-mode: vertical-rl; font: 30px/1 var(--kanji); letter-spacing: .5em; color: #e9e2d059; }
+    .ini-vertical::before { content: ''; display: block; width: 1px; height: 70px; margin: 0 auto 18px; background: linear-gradient(transparent, var(--ouro)); }
+    .ini-caixa { position: absolute; left: 11%; top: 50%; width: 400px; transform: translateY(-50%); }
+    .ini-sobre { display: flex; align-items: center; gap: 12px; font: 600 10px/1 var(--sans); letter-spacing: .4em; text-transform: uppercase; color: var(--ouro); }
+    .ini-sobre::before { content: ''; width: 7px; height: 7px; background: var(--ouro); transform: rotate(45deg); }
+    .ini-caixa h1 { margin: 14px 0 0; font: 600 68px/.95 var(--serif); letter-spacing: .08em; text-transform: uppercase; }
+    .ini-caixa h1 b { display: block; font-weight: 700; color: var(--ouro2); letter-spacing: .2em; }
+    .ini-divisor { display: flex; align-items: center; gap: 8px; margin: 22px 0 18px; }
+    .ini-divisor::before, .ini-divisor::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #c8a45a, #c8a45a22); }
+    .ini-divisor::after { background: linear-gradient(90deg, #c8a45a22, transparent); }
+    .ini-divisor i { width: 6px; height: 6px; background: var(--ouro); transform: rotate(45deg); }
+    .ini-sub { margin: 0 0 18px; font: italic 20px/1.3 var(--serif); color: var(--dim); }
+    .ini-rotulo { display: block; margin: 14px 0 2px; font: 600 9px/1 var(--sans); letter-spacing: .3em; text-transform: uppercase; color: var(--dim); }
+    .ini-caixa input { width: 100%; height: 40px; padding: 0 2px; font: 500 22px/1 var(--serif); letter-spacing: .06em; color: var(--papel);
+      background: none; border: 0; border-bottom: 1px solid #c8a45a88; border-radius: 0; }
+    .ini-caixa input::placeholder { color: #6b6f7a; font-style: italic; }
+    .ini-caixa input:focus { outline: none; border-bottom-color: var(--ouro2); }
+    .ini-entrar { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 26px; padding: 0; cursor: pointer; color: var(--papel);
+      background: none; border: 0; font: 600 17px/1 var(--serif); letter-spacing: .3em; text-transform: uppercase; text-align: left; }
+    .ini-entrar span { position: relative; display: grid; place-items: center; width: 46px; height: 46px; font: 600 16px/1 var(--serif); letter-spacing: 0; }
+    .ini-entrar span::before { content: ''; position: absolute; inset: 7px; border: 1px solid var(--ouro); transform: rotate(45deg); transition: background .14s; }
+    .ini-entrar span b { position: relative; }
+    .ini-entrar::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--ouro), transparent); transform-origin: 0 50%; transform: scaleX(.4); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+    .ini-entrar:hover, .ini-entrar:focus-visible { color: var(--ouro2); outline: none; }
+    .ini-entrar:hover span::before, .ini-entrar:focus-visible span::before { background: var(--ouro); }
+    .ini-entrar:hover span b, .ini-entrar:focus-visible span b { color: var(--tinta); }
+    .ini-entrar:hover::after, .ini-entrar:focus-visible::after { transform: scaleX(1); }
+    .ini-entrar:disabled { opacity: .45; cursor: default; }
+    .ini-gm { display: inline-flex; align-items: center; gap: 8px; margin: 16px 0 0; padding: 0; cursor: pointer; user-select: none; color: var(--dim);
+      background: none; border: 0; font: 600 10px/1 var(--sans); letter-spacing: .26em; text-transform: uppercase; }
+    .ini-gm::before { content: ''; width: 6px; height: 6px; border: 1px solid currentColor; transform: rotate(45deg); }
+    .ini-gm.aberto::before { background: currentColor; }
+    .ini-gm:hover, .ini-gm:focus-visible { color: var(--ouro2); outline: none; }
+    .ini-erro { min-height: 22px; margin-top: 14px; font: italic 16px/1.3 var(--serif); color: #ff8f9d; }
+    .ini-links { margin-top: 26px; font: 600 10px/1 var(--sans); letter-spacing: .26em; text-transform: uppercase; }
+    .ini-links a { color: var(--dim); text-decoration: none; border-bottom: 1px solid #a9a59555; padding-bottom: 2px; }
+    .ini-links a:hover { color: var(--ouro2); border-color: var(--ouro2); }
+    .ini-fichas { display: flex; flex-direction: column; }
+    .ini-fichas button { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 11px 2px; cursor: pointer; color: var(--papel); text-align: left;
+      background: none; border: 0; border-bottom: 1px solid #e9e2d01f; font: 600 20px/1 var(--serif); letter-spacing: .2em; text-transform: uppercase; }
+    .ini-fichas button::before { content: ''; align-self: center; width: 7px; height: 7px; border: 1px solid var(--cor, var(--ouro)); transform: rotate(45deg); transition: background .14s; }
+    .ini-fichas button:hover, .ini-fichas button:focus-visible { color: var(--ouro2); outline: none; background: linear-gradient(90deg, #c8a45a22, transparent); }
+    .ini-fichas button:hover::before, .ini-fichas button:focus-visible::before { background: var(--cor, var(--ouro)); }
+    .ini-fichas small { margin-left: auto; font: italic 400 15px/1 var(--serif); letter-spacing: .02em; text-transform: none; color: var(--dim); }
+    .ini-verso { position: absolute; left: 0; right: 0; bottom: 30px; margin: 0; text-align: center; font: italic 17px/1.3 var(--serif); letter-spacing: .04em; color: #a9a595aa; }
+    @media (max-width: 900px) { .ini-caixa { left: 6%; width: min(400px, 88%); } .ini-lua { width: 180px; height: 180px; right: 8%; } .ini-caixa h1 { font-size: 50px; } }
   </style>
+  <div class="ini-lua"></div><div class="ini-serra longe"></div><div class="ini-serra"></div><div class="ini-nevoa"></div>
+  <div class="ini-vertical">夜明け前</div>
   <div class="ini-caixa">
-    <h1>virtualJRPG</h1>
-    <p class="ini-sub">a mesa espera o grupo</p>
+    <div class="ini-sobre">Mesa de RPG · mestre e jogadores</div>
+    <h1>virtual<b>JRPG</b></h1>
+    <div class="ini-divisor"><i></i></div>
     <div class="ini-corpo"></div>
-    <div class="ini-erro"></div>
-    <div class="ini-links"><a href="/demos/">demos offline</a></div>
-  </div>`;
+    <div class="ini-erro" role="status"></div>
+    <div class="ini-links"><a href="/demos/">Demos sem servidor</a> &nbsp; <a href="/?offline=1">Jogar sozinho</a></div>
+  </div>
+  <p class="ini-verso">Todo poder cobra algo de quem o usa.</p>`;
 const corpoIni = raizInicio.querySelector('.ini-corpo') as HTMLElement;
 const erroIni = raizInicio.querySelector('.ini-erro') as HTMLElement;
 
 function telaFichas(sessao: Sessao, login: string): void {
   const livres = sessao.fichas.filter((f) => !f.dono || f.dono === login);
-  corpoIni.innerHTML = `<p style="font-size:13px;color:#aab4c0">Quem é você na história?</p><div class="ini-fichas"></div>`;
+  corpoIni.innerHTML = `<p class="ini-sub">Quem é você nesta história?</p><div class="ini-fichas"></div>`;
   const lista = corpoIni.querySelector('.ini-fichas') as HTMLElement;
   for (const f of livres) {
     const b = document.createElement('button');
-    b.innerHTML = `${f.nome}<small>${f.vinculos.join(' · ')}</small>`;
+    b.type = 'button';
+    b.style.setProperty('--cor', f.visual.cor);
+    b.append(f.nome);
+    const vinc = document.createElement('small');
+    vinc.textContent = f.vinculos.map((v) => v[0].toUpperCase() + v.slice(1)).join(' · ') || 'sem Vínculo';
+    b.append(vinc);
     b.onclick = () => {
       erroIni.textContent = '';
       void rede!.entrar({ login, ficha: f.id }).then(entrarNoMundo).catch((e) => {
@@ -505,7 +575,8 @@ function telaFichas(sessao: Sessao, login: string): void {
     lista.append(b);
   }
   const sem = document.createElement('button');
-  sem.innerHTML = `Entrar sem ficha<small>só olhar, sem personagem</small>`;
+  sem.type = 'button';
+  sem.innerHTML = `Só assistir<small>sem personagem</small>`;
   sem.onclick = () => entrarNoMundo();
   lista.append(sem);
 }
@@ -518,7 +589,7 @@ async function entrarNoMundo(): Promise<void> {
   }
   raizInicio.remove();
   if (!s) {
-    ui.aviso('sem sessão do servidor');
+    ui.aviso('O servidor não mandou a sessão.');
     return;
   }
   await criarMundo(s);
@@ -527,34 +598,41 @@ async function entrarNoMundo(): Promise<void> {
     atualizarMestre();
   }
   if (s.batalha) aoBatalhaMsg(s.batalha, s.fila, []);
-  ui.aviso(`${s.zona.nome} — WASD anda · E interage · G grafo · V estilo${rede!.papel === 'mestre' ? ' · M mestre' : ''}`);
+  ui.aviso(`WASD andar · E interagir · G mandala · V estilo${rede!.papel === 'mestre' ? ' · M mestre' : ''}`);
 }
 
 function telaLogin(): void {
   corpoIni.innerHTML = `
-    <input class="ini-login" maxlength="24" placeholder="seu nome (login)" autocomplete="off" />
-    <div class="ini-gm">▸ sou o mestre</div>
-    <input class="ini-chave" placeholder="chave do mestre" style="display:none" autocomplete="off" />
-    <button class="ini-entrar">Sentar à mesa</button>`;
+    <p class="ini-sub">A mesa espera. Diga o seu nome.</p>
+    <label class="ini-rotulo" for="ini-login">Nome</label>
+    <input class="ini-login" id="ini-login" maxlength="24" placeholder="como a mesa o chama" autocomplete="off" />
+    <button class="ini-gm" type="button">Sou o mestre</button>
+    <div class="ini-cx-chave" style="display:none">
+      <label class="ini-rotulo" for="ini-chave">Chave do mestre</label>
+      <input class="ini-chave" id="ini-chave" type="password" placeholder="a palavra combinada" autocomplete="off" />
+    </div>
+    <button class="ini-entrar" type="button"><span><b>↵</b></span>Sentar à mesa</button>`;
   const login = corpoIni.querySelector('.ini-login') as HTMLInputElement;
   const chave = corpoIni.querySelector('.ini-chave') as HTMLInputElement;
   const gm = corpoIni.querySelector('.ini-gm') as HTMLElement;
+  const cxChave = corpoIni.querySelector('.ini-cx-chave') as HTMLElement;
   const botao = corpoIni.querySelector('.ini-entrar') as HTMLButtonElement;
   login.value = localStorage.getItem(CHAVE_LOGIN) ?? '';
   gm.onclick = () => {
-    const aberto = chave.style.display !== 'none';
-    chave.style.display = aberto ? 'none' : 'block';
-    gm.textContent = aberto ? '▸ sou o mestre' : '▾ sou o mestre';
-    if (!aberto) chave.focus();
+    const aberto = cxChave.style.display !== 'none';
+    cxChave.style.display = aberto ? 'none' : 'block';
+    gm.classList.toggle('aberto', !aberto);
+    if (aberto) chave.value = '';
+    else chave.focus();
   };
   const entrar = () => {
     const nome = login.value.trim().toLowerCase();
     if (!nome) {
-      erroIni.textContent = 'digite um login';
+      erroIni.textContent = 'Falta o nome.';
       return;
     }
     botao.disabled = true;
-    erroIni.textContent = 'conectando…';
+    erroIni.textContent = 'Chamando a mesa…';
     localStorage.setItem(CHAVE_LOGIN, nome);
     void rede!.entrar({ login: nome, chaveMestre: chave.value || undefined })
       .then(() => void entrarNoMundo())
@@ -571,6 +649,12 @@ function telaLogin(): void {
     });
   }
   login.focus();
+  // a trilha só pode começar depois de um gesto: tenta no primeiro toque ou tecla
+  const comecarMenu = () => {
+    if (raizInicio.isConnected) ctx.musica('menu');
+  };
+  window.addEventListener('pointerdown', comecarMenu, { once: true });
+  window.addEventListener('keydown', comecarMenu, { once: true });
 }
 
 // ---------- arranque ----------
@@ -579,7 +663,7 @@ if (OFFLINE) {
   sessaoLocal = sessaoDe(zona);
   raizInicio.remove();
   void criarMundo(sessaoLocal).then(() => {
-    ui.aviso(`${zona.nome} — modo local · WASD anda · E interage · G grafo · V estilo`);
+    ui.aviso('Modo local · WASD andar · E interagir · G mandala · V estilo');
   });
 } else {
   telaLogin();
@@ -591,4 +675,6 @@ if (OFFLINE) {
   sessao: () => rede?.sessao() ?? sessaoLocal,
   estado: () => batalha?.estado ?? null,
   meus: () => meusIds(),
+  enviar: (m: unknown) => rede?.enviar(m as never),
+  seq: () => ultimoTelSeq,
 };

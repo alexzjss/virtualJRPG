@@ -1,7 +1,8 @@
 // Setor Marcial — técnicas marciais abertas a todos os personagens.
-// Ramos: Golpes (impacto/desarmado), Corte, Distância, Estados (formas de combate), Tática (leitura e reações), Dupla.
-// Sem Domínio. Ápice de Limite: Shura Rengeki. Convenções em .devin/skills/grafo-habilidades.
-import type { NoGrafo } from '../../shared/tipos';
+// Ramos: Golpes e Corte (com linhas trancadas de infusão), Distância, Estados, Portões (5 estágios, dreno de HP),
+// Liberação (arma Selada → Liberada → Final), Tática (leitura, fôlego, Domínio Simples), Reações (contra-ataques), Dupla.
+// Sem Domínio verdadeiro. Ápice de Limite: Shura Rengeki. Convenções em .devin/skills/grafo-habilidades.
+import type { NoGrafo, RamoInfo } from '../../shared/tipos';
 
 export const MARCIAL: NoGrafo[] = [
   // ===================== GOLPES (impacto e desarmado) =====================
@@ -170,14 +171,6 @@ export const MARCIAL: NoGrafo[] = [
     anim: { familia: 'forma', camera: 'aproximacao' },
   },
   {
-    id: 'marcial-colera-rubra', nome: 'Cólera Rubra', setor: 'marcial', ramo: 'Estados', tipo: 'forma',
-    desc: 'A pele fica vermelha, as veias saltam, o sangue ferve de verdade. Bate mais forte que a Cólera e cobra mais caro por turno.',
-    grau: 2, xp: 30, rel: 'evolucao', requer: ['marcial-colera'],
-    elemento: 'fis', attr: 'FOR', alvo: 'self', ct: 100, custo: { aura: 5 },
-    forma: { turnos: 3, mods: { atk: 35, crit: 4 }, dreno: { rec: 'hp', v: 11 }, fim: [{ t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }] },
-    anim: { familia: 'forma', camera: 'orbita' },
-  },
-  {
     id: 'marcial-golpe-de-colera', nome: 'Golpe de Cólera', setor: 'marcial', ramo: 'Estados', tipo: 'ataque',
     desc: 'Só sai com a Cólera acesa. Quanto mais sangue o usuário já perdeu, mais fundo o punho entra.',
     grau: 2, xp: 25, rel: 'derivada', requer: ['marcial-colera'], naForma: 'marcial-colera',
@@ -214,17 +207,6 @@ export const MARCIAL: NoGrafo[] = [
     elemento: 'fis', attr: 'SAB', alvo: 'self', ct: 100, custo: { aura: 3 },
     forma: { turnos: 3, mods: { danoAura: 25 }, dreno: { rec: 'aura', v: 5 }, fim: [{ t: 'perder', rec: 'aura', v: 99 }] },
     anim: { familia: 'forma', camera: 'aproximacao' },
-  },
-  {
-    id: 'marcial-kai-pleno', nome: 'Kai Pleno', setor: 'marcial', ramo: 'Estados', tipo: 'forma',
-    desc: 'A comporta não é aberta: é arrancada. A Aura jorra ainda mais violenta, e quando seca leva junto a força das pernas.',
-    grau: 2, xp: 30, rel: 'evolucao', requer: ['marcial-kai'], attrReq: { SAB: 50 },
-    elemento: 'fis', attr: 'SAB', alvo: 'self', ct: 100, custo: { aura: 5 },
-    forma: {
-      turnos: 3, mods: { danoAura: 35 }, dreno: { rec: 'aura', v: 6 },
-      fim: [{ t: 'perder', rec: 'aura', v: 99 }, { t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }],
-    },
-    anim: { familia: 'forma', camera: 'orbita' },
   },
   {
     id: 'marcial-descarga-de-kai', nome: 'Descarga de Kai', setor: 'marcial', ramo: 'Estados', tipo: 'ataque',
@@ -304,7 +286,7 @@ export const MARCIAL: NoGrafo[] = [
     anim: { familia: 'buff', camera: 'ombro' },
   },
   {
-    id: 'marcial-resposta-do-aparo', nome: 'Resposta do Aparo', setor: 'marcial', ramo: 'Tática', tipo: 'passiva',
+    id: 'marcial-resposta-do-aparo', nome: 'Resposta do Aparo', setor: 'marcial', ramo: 'Reações', tipo: 'passiva',
     desc: 'Aparar no tempo exato deixa o inimigo com o braço aberto e o lutador com meio passo de vantagem. Ele aprendeu a não desperdiçar.',
     grau: 2, xp: 25, rel: 'derivada', requer: ['marcial-intuicao'],
     elemento: 'fis', attr: 'DES',
@@ -313,7 +295,7 @@ export const MARCIAL: NoGrafo[] = [
     },
   },
   {
-    id: 'marcial-passo-em-falso', nome: 'Passo em Falso', setor: 'marcial', ramo: 'Tática', tipo: 'passiva',
+    id: 'marcial-passo-em-falso', nome: 'Passo em Falso', setor: 'marcial', ramo: 'Reações', tipo: 'passiva',
     desc: 'Sair do golpe por um fio e ver o inimigo tropeçar no próprio embalo. A Intuição passa a adiantar o próximo movimento, e o instante depois de uma esquiva perfeita fica claro como água.',
     grau: 2, xp: 25, rel: 'maestria', requer: ['marcial-intuicao'],
     elemento: 'fis', attr: 'AGI',
@@ -386,5 +368,311 @@ export const MARCIAL: NoGrafo[] = [
     elemento: 'fis', attr: 'DES', alvo: 'inimigo', poder: 34, golpes: 2, ct: 110, custo: { aura: 13, hpPct: 8 },
     efeitos: [{ t: 'perfurar', pct: 40 }, { t: 'cond', cond: 'sangramento', turnos: 3 }],
     anim: { familia: 'corte', camera: 'corte-seco', cutin: true, kanji: '誓' },
+  },
+
+  // ===================== GOLPES: linhas trancadas do Golpe Pesado (atlas, kagutsuchi) =====================
+  {
+    id: 'marcial-golpe-pesado-titanico', nome: 'Golpe Pesado Titânico', setor: 'marcial', ramo: 'Golpes', tipo: 'ataque',
+    desc: 'O mesmo golpe de corpo inteiro, com o punho vestido de pedra. É mais lento, e o que ele procura é a postura, não a carne.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'atlas', requerLiberacao: 'atlas', requer: ['marcial-golpe-pesado'],
+    elemento: 'atlas', attr: 'FOR', alvo: 'inimigo', poder: 15, ct: 110, custo: { aura: 6 },
+    efeitos: [{ t: 'cond', cond: 'atordoado', turnos: 1, chance: 25 }, { t: 'quebra', v: 10 }],
+    anim: { familia: 'soco', camera: 'ombro', kanji: '岩' },
+  },
+  {
+    id: 'marcial-golpe-demolidor-titanico', nome: 'Golpe Demolidor Titânico', setor: 'marcial', ramo: 'Golpes', tipo: 'ataque',
+    desc: 'O punho de pedra mirado no joelho que sustenta a guarda. Além de trincar a postura, tira o chão de baixo do inimigo.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['marcial-golpe-pesado-titanico'],
+    elemento: 'atlas', attr: 'FOR', alvo: 'inimigo', poder: 23, ct: 110, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'atordoado', turnos: 1, chance: 30 }, { t: 'quebra', v: 16 }, { t: 'cond', cond: 'derrubado', turnos: 1, chance: 50 }],
+    anim: { familia: 'soco', camera: 'aproximacao', kanji: '崩' },
+  },
+  {
+    id: 'marcial-golpe-pesado-de-brasa', nome: 'Golpe Pesado de Brasa', setor: 'marcial', ramo: 'Golpes', tipo: 'ataque',
+    desc: 'O mesmo golpe de corpo inteiro, com o punho em brasa. A pancada passa; a queimadura fica na roupa e na pele de quem levou.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'kagutsuchi', requerLiberacao: 'kagutsuchi', requer: ['marcial-golpe-pesado'],
+    elemento: 'kagutsuchi', attr: 'FOR', alvo: 'inimigo', poder: 15, ct: 100, custo: { aura: 6 },
+    efeitos: [{ t: 'cond', cond: 'atordoado', turnos: 1, chance: 25 }, { t: 'cond', cond: 'queimadura', turnos: 2 }],
+    anim: { familia: 'soco', camera: 'ombro', kanji: '火' },
+  },
+  {
+    id: 'marcial-golpe-demolidor-de-brasa', nome: 'Golpe Demolidor de Brasa', setor: 'marcial', ramo: 'Golpes', tipo: 'ataque',
+    desc: 'O punho em brasa mirado onde a guarda é mais fina. O fogo entra pela rachadura que o golpe abriu e queima por mais tempo.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['marcial-golpe-pesado-de-brasa'],
+    elemento: 'kagutsuchi', attr: 'FOR', alvo: 'inimigo', poder: 23, ct: 100, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'atordoado', turnos: 1, chance: 30 }, { t: 'cond', cond: 'queimadura', turnos: 3 }, { t: 'quebra', v: 6 }],
+    anim: { familia: 'soco', camera: 'aproximacao', kanji: '焔' },
+  },
+
+  // ===================== CORTE: linhas trancadas do Fio Afiado (fuhaku, shukketsu) =====================
+  {
+    id: 'marcial-fio-afiado-de-vendaval', nome: 'Fio Afiado de Vendaval', setor: 'marcial', ramo: 'Corte', tipo: 'passiva',
+    desc: 'O fio cuidado toda noite passa a ser afiado também contra o vento. A lâmina pesa menos na mão, e quem a segura anda mais leve.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'fuhaku', requerLiberacao: 'fuhaku', requer: ['marcial-fio-afiado'],
+    elemento: 'fuhaku', attr: 'DES',
+    passiva: { mods: { atk: 5, agi: 3 }, escopo: 'arma:corte' },
+  },
+  {
+    id: 'marcial-fio-de-vendaval-uivante', nome: 'Fio de Vendaval Uivante', setor: 'marcial', ramo: 'Corte', tipo: 'passiva',
+    desc: 'O fio de vento começa a assobiar antes do corte. Quando acha a veia, a rajada que vem atrás da lâmina joga o inimigo para trás na ordem da luta.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['marcial-fio-afiado-de-vendaval'],
+    elemento: 'fuhaku', attr: 'DES',
+    passiva: { mods: { atk: 7, agi: 5 }, escopo: 'arma:corte', gatilho: { em: 'critico', efeitos: [{ t: 'empurrar', v: 20 }] } },
+  },
+  {
+    id: 'marcial-fio-afiado-rubro', nome: 'Fio Afiado Rubro', setor: 'marcial', ramo: 'Corte', tipo: 'passiva',
+    desc: 'O fio cuidado toda noite passa a ser temperado no sangue de quem o carrega. Quando acha a veia do inimigo, a ferida não fecha.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'shukketsu', requerLiberacao: 'shukketsu', requer: ['marcial-fio-afiado'],
+    elemento: 'shukketsu', attr: 'DES',
+    passiva: { mods: { atk: 5 }, escopo: 'arma:corte', gatilho: { em: 'critico', efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 2 }] } },
+  },
+  {
+    id: 'marcial-fio-rubro-sedento', nome: 'Fio Rubro Sedento', setor: 'marcial', ramo: 'Corte', tipo: 'passiva',
+    desc: 'O fio de sangue aprende a beber. Cada veia achada sangra por mais tempo e devolve um gole a quem corta. A lâmina cobra o dela antes: o corpo anda sempre um pouco mais vazio.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['marcial-fio-afiado-rubro'],
+    elemento: 'shukketsu', attr: 'DES',
+    passiva: {
+      mods: { atk: 7, hpMax: -4 }, escopo: 'arma:corte',
+      gatilho: { em: 'critico', efeitos: [{ t: 'cond', cond: 'sangramento', turnos: 3 }, { t: 'ganhar', rec: 'hp', v: 4, em: 'self' }] },
+    },
+  },
+
+  // ===================== PORTÕES (cinco estágios; cada um sangra mais por turno e deixa sequela) =====================
+  {
+    id: 'marcial-primeiro-portao-folego', nome: 'Primeiro Portão: Fôlego', setor: 'marcial', ramo: 'Portões', tipo: 'forma',
+    desc: 'A Cólera com método: em vez de soltar tudo, o lutador abre uma tranca só, a que segura o fôlego. O corpo bate e corre além do que devia, e sangra por isso a cada turno.',
+    grau: 2, xp: 30, rel: 'derivada', requer: ['marcial-colera'],
+    elemento: 'fis', attr: 'FOR', alvo: 'self', ct: 100, custo: { aura: 5 },
+    forma: {
+      turnos: 3, estagio: 1, mods: { atk: 30, agi: 4 }, dreno: { rec: 'hp', v: 9 },
+      fim: [{ t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'aproximacao', kanji: '息' },
+  },
+  {
+    id: 'marcial-segundo-portao-dor', nome: 'Segundo Portão: Dor', setor: 'marcial', ramo: 'Portões', tipo: 'forma',
+    desc: 'A segunda tranca é a que avisa quando parar. Aberta, a dor deixa de chegar e os golpes acham mais vezes o ponto fraco. Quando fecha, tudo o que não doeu dói junto, e as fibras rasgadas sangram.',
+    grau: 3, xp: 50, rel: 'evolucao', requer: ['marcial-primeiro-portao-folego'],
+    elemento: 'fis', attr: 'FOR', alvo: 'self', ct: 100, custo: { aura: 8 },
+    forma: {
+      turnos: 3, estagio: 2, mods: { atk: 38, agi: 7, crit: 4 }, dreno: { rec: 'hp', v: 11 },
+      fim: [{ t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }, { t: 'cond', cond: 'sangramento', turnos: 2, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'orbita', kanji: '痛' },
+  },
+  {
+    id: 'marcial-terceiro-portao-luto', nome: 'Terceiro Portão: Luto', setor: 'marcial', ramo: 'Portões', tipo: 'forma',
+    desc: 'A terceira tranca guarda o que o lutador ainda tem a perder. Ele a abre pensando em quem já perdeu. A pele escurece, o ar em volta treme, e cada golpe racha a guarda. No fim o corpo cobra mais um turno de joelhos.',
+    grau: 4, xp: 80, rel: 'evolucao', requer: ['marcial-segundo-portao-dor'], attrReq: { FOR: 52 },
+    elemento: 'fis', attr: 'FOR', alvo: 'self', ct: 100, custo: { aura: 12 },
+    forma: {
+      turnos: 3, estagio: 3, mods: { atk: 46, agi: 10, crit: 6, quebra: 10 }, dreno: { rec: 'hp', v: 13 },
+      fim: [{ t: 'cond', cond: 'exausto', turnos: 3, em: 'self' }, { t: 'cond', cond: 'sangramento', turnos: 3, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, kanji: '喪' },
+  },
+  {
+    id: 'marcial-quarto-portao-cinza', nome: 'Quarto Portão: Cinza', setor: 'marcial', ramo: 'Portões', tipo: 'forma',
+    desc: 'A quarta tranca é a do calor do corpo. O suor vira vapor, o sangue que escorre seca antes de cair, e o lutador se move como algo que já queimou. Quando apaga, sobra um corpo fraco, de joelhos, com gosto de cinza na boca.',
+    grau: 5, xp: 125, rel: 'evolucao', requer: ['marcial-terceiro-portao-luto'], attrReq: { FOR: 56 },
+    elemento: 'fis', attr: 'FOR', alvo: 'self', ct: 100, custo: { aura: 16 },
+    forma: {
+      turnos: 3, estagio: 4, mods: { atk: 56, agi: 14, crit: 8, quebra: 15 }, dreno: { rec: 'hp', v: 16 },
+      fim: [
+        { t: 'cond', cond: 'exausto', turnos: 3, em: 'self' }, { t: 'cond', cond: 'sangramento', turnos: 3, em: 'self' },
+        { t: 'cond', cond: 'fraco', turnos: 3, em: 'self' },
+      ],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, kanji: '灰' },
+  },
+  {
+    id: 'marcial-quinto-portao-morte', nome: 'Quinto Portão: Morte', setor: 'marcial', ramo: 'Portões', tipo: 'forma',
+    desc: 'A última tranca é a do coração, e só se abre uma vez por luta com a certeza de não precisar do depois. Por três turnos nada no campo é mais forte nem mais rápido. Depois o corpo cai onde está: cego, sem forças, sangrando, com o pouco de vida que o portão deixou.',
+    grau: 6, xp: 200, rel: 'evolucao', requer: ['marcial-quarto-portao-cinza'], attrReq: { FOR: 60 },
+    elemento: 'fis', attr: 'FOR', alvo: 'self', ct: 100, custo: { aura: 20 },
+    forma: {
+      turnos: 3, estagio: 5, mods: { atk: 70, agi: 18, crit: 12, quebra: 20 }, dreno: { rec: 'hp', v: 20 },
+      fim: [
+        { t: 'perder', rec: 'hp', v: 30 }, { t: 'cond', cond: 'exausto', turnos: 4, em: 'self' },
+        { t: 'cond', cond: 'sangramento', turnos: 3, em: 'self' }, { t: 'cond', cond: 'fraco', turnos: 4, em: 'self' },
+        { t: 'cond', cond: 'cego', turnos: 2, em: 'self' },
+      ],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, cutscene: true, kanji: '死門' },
+  },
+  {
+    id: 'marcial-queda-do-lotus', nome: 'Queda do Lótus', setor: 'marcial', ramo: 'Portões', tipo: 'ataque',
+    desc: 'Só com um Portão aberto. O lutador agarra o inimigo, sobe com ele e desce de cabeça, girando, com a força que o fôlego destrancado empresta. Os braços de quem segura também batem no chão.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['marcial-primeiro-portao-folego'], naForma: 'marcial-primeiro-portao-folego',
+    elemento: 'fis', attr: 'FOR', alvo: 'inimigo', poder: 25, ct: 110, custo: { aura: 8, hpPct: 6 },
+    efeitos: [{ t: 'cond', cond: 'derrubado', turnos: 1, chance: 70 }, { t: 'quebra', v: 10 }],
+    anim: { familia: 'agarrao', camera: 'aerea', kanji: '蓮' },
+  },
+
+  // ===================== LIBERAÇÃO (a arma tem um nome: Selada → Liberada → Final) =====================
+  {
+    id: 'marcial-arma-selada', nome: 'Arma Selada', setor: 'marcial', ramo: 'Liberação', tipo: 'passiva',
+    desc: 'Toda arma velha tem um nome e não o diz. Quem dorme com ela ao lado, anos a fio, começa a acertar onde não mirou.',
+    grau: 1, xp: 12, rel: 'raiz', requer: [],
+    elemento: 'fis', attr: 'DES',
+    passiva: { mods: { acerto: 3 } },
+  },
+  {
+    id: 'marcial-ouvir-o-nome', nome: 'Ouvir o Nome', setor: 'marcial', ramo: 'Liberação', tipo: 'suporte',
+    desc: 'A arma selada no colo, os olhos fechados, no meio da luta. Lá dentro alguma coisa responde, baixo. O lutador volta mais atento e mais perto do próprio ápice.',
+    grau: 2, xp: 22, rel: 'derivada', requer: ['marcial-arma-selada'],
+    elemento: 'fis', attr: 'SAB', alvo: 'self', ct: 80, custo: { aura: 4 },
+    efeitos: [{ t: 'cond', cond: 'foco', turnos: 2, em: 'self' }, { t: 'ganhar', rec: 'limite', v: 12, em: 'self' }],
+    anim: { familia: 'buff', camera: 'aproximacao' },
+  },
+  {
+    id: 'marcial-arma-liberada', nome: 'Arma Liberada', setor: 'marcial', ramo: 'Liberação', tipo: 'forma',
+    desc: 'O nome ouvido é dito em voz alta, e a arma selada muda de forma na mão. Corta mais, acha mais, e bebe Aura enquanto estiver acordada. Quando volta a dormir, leva o fôlego junto.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['marcial-arma-selada', 'marcial-ouvir-o-nome'],
+    elemento: 'fis', attr: 'DES', alvo: 'self', ct: 100, custo: { aura: 8 },
+    forma: {
+      turnos: 4, estagio: 1, mods: { atk: 14, acerto: 6, crit: 4 }, dreno: { rec: 'aura', v: 3 },
+      fim: [{ t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'aproximacao', kanji: '解' },
+  },
+  {
+    id: 'marcial-presa-liberada', nome: 'Presa Liberada', setor: 'marcial', ramo: 'Liberação', tipo: 'ataque', choque: true,
+    desc: 'Só com a arma liberada. O corte sai da lâmina e continua sozinho, um arco de pressão que atravessa o campo e parte da guarda. Pode ser respondido de frente, força contra força.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['marcial-arma-liberada'], naForma: 'marcial-arma-liberada',
+    elemento: 'fis', attr: 'DES', alvo: 'inimigo', poder: 24, ct: 100, custo: { aura: 9 },
+    efeitos: [{ t: 'perfurar', pct: 20 }],
+    anim: { familia: 'onda', camera: 'lateral', kanji: '牙' },
+  },
+  {
+    id: 'marcial-liberacao-final', nome: 'Liberação Final', setor: 'marcial', ramo: 'Liberação', tipo: 'forma',
+    desc: 'A arma liberada mostra a forma inteira, a que o nome escondia. Nada nela é mais do lutador: ele só a acompanha. Dura pouco, bebe muito, e exige sangue na empunhadura para acordar. Depois vêm dois turnos sem forças e sem voz.',
+    grau: 4, xp: 80, rel: 'evolucao', requer: ['marcial-arma-liberada'], attrReq: { DES: 55 },
+    elemento: 'fis', attr: 'DES', alvo: 'self', ct: 100, custo: { aura: 14, hpPct: 8 },
+    forma: {
+      turnos: 3, estagio: 2, mods: { atk: 24, acerto: 10, crit: 8, agi: 6 }, dreno: { rec: 'aura', v: 5 },
+      fim: [{ t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }, { t: 'cond', cond: 'silencio', turnos: 2, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, kanji: '終解' },
+  },
+  {
+    id: 'marcial-corte-sem-nome', nome: 'Corte Sem Nome', setor: 'marcial', ramo: 'Liberação', tipo: 'ataque',
+    desc: 'Só na Liberação Final. Um único corte, com tudo o que a arma é. Não erra e quase não encontra guarda. Em troca, a arma esquece o próprio nome por um tempo: quem cortou fica dois turnos sem forças e três sem voz para chamá-la.',
+    grau: 5, xp: 120, rel: 'derivada', requer: ['marcial-liberacao-final'], naForma: 'marcial-liberacao-final',
+    elemento: 'fis', attr: 'DES', alvo: 'inimigo', poder: 46, ct: 120, custo: { aura: 20 },
+    efeitos: [
+      { t: 'certeiro' }, { t: 'perfurar', pct: 40 },
+      { t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }, { t: 'cond', cond: 'silencio', turnos: 3, em: 'self' },
+    ],
+    anim: { familia: 'corte', camera: 'corte-seco', cutin: true, kanji: '無名' },
+  },
+
+  // ===================== REAÇÕES (contra-ataques automáticos) =====================
+  {
+    id: 'marcial-contragolpe', nome: 'Contragolpe', setor: 'marcial', ramo: 'Reações', tipo: 'passiva',
+    desc: 'O meio passo de vantagem da Resposta do Aparo deixa de ser guardado para depois. O braço que aparou no tempo exato já volta batendo, sem esperar ordem.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['marcial-resposta-do-aparo'],
+    elemento: 'fis', attr: 'DES',
+    passiva: { gatilho: { em: 'aparoPerfeito', efeitos: [{ t: 'golpe', poder: 10 }] } },
+  },
+  {
+    id: 'marcial-corte-de-passagem', nome: 'Corte de Passagem', setor: 'marcial', ramo: 'Reações', tipo: 'passiva',
+    desc: 'O inimigo que tropeça no próprio embalo depois de um Passo em Falso passa ao alcance da arma. O golpe sai no cruzamento dos dois corpos e deixa a guarda dele aberta.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['marcial-passo-em-falso'],
+    elemento: 'fis', attr: 'AGI',
+    passiva: { gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'golpe', poder: 8 }, { t: 'cond', cond: 'exposto', turnos: 1 }] } },
+  },
+  {
+    id: 'marcial-zanshin', nome: 'Zanshin', setor: 'marcial', ramo: 'Reações', tipo: 'passiva',
+    desc: 'O espírito que fica. Quem aprendeu a responder ao aparo e à esquiva passa a responder também ao golpe que entrou: às vezes o corpo ferido devolve antes de sentir. A guarda nunca mais baixa, nem no sono.',
+    grau: 4, xp: 70, rel: 'fusao', requer: ['marcial-contragolpe', 'marcial-corte-de-passagem'],
+    elemento: 'fis', attr: 'DES',
+    passiva: { mods: { sanMax: -3 }, gatilho: { em: 'ferido', chance: 30, efeitos: [{ t: 'golpe', poder: 12 }] } },
+  },
+
+  // ===================== VOTOS MARCIAIS e DOMÍNIO SIMPLES =====================
+  {
+    id: 'marcial-voto-da-guarda-aberta', nome: 'Voto da Guarda Aberta', setor: 'marcial', ramo: 'Estados', tipo: 'voto',
+    desc: 'O que a Cólera solta por três turnos, o voto solta até o fim: o lutador jura não aparar, não esquivar, não se defender. Cada golpe sai com o corpo inteiro, e cada golpe que vem entra inteiro.',
+    grau: 2, xp: 28, rel: 'derivada', requer: ['marcial-colera'],
+    elemento: 'fis', attr: 'FOR', alvo: 'self', ct: 30,
+    voto: { mods: { atk: 18, crit: 5 }, restricao: { t: 'semDefender' } },
+    anim: { familia: 'selo', camera: 'aproximacao', kanji: '誓' },
+  },
+  {
+    id: 'marcial-voto-do-duelo', nome: 'Voto do Duelo', setor: 'marcial', ramo: 'Tática', tipo: 'voto',
+    desc: 'Em vez de apontar a falha da guarda ao grupo, o lutador a guarda para si e jura: o primeiro que ele atacar será o único, até cair. Ler um só inimigo a luta inteira deixa os golpes sem erro; os outros ficam livres.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['marcial-ler-a-guarda'],
+    elemento: 'fis', attr: 'SAB', alvo: 'self', ct: 30,
+    voto: { mods: { atk: 8, acerto: 12, crit: 8 }, restricao: { t: 'alvoJurado' } },
+    anim: { familia: 'selo', camera: 'aproximacao', kanji: '決' },
+  },
+  {
+    id: 'marcial-dominio-simples', nome: 'Domínio Simples', setor: 'marcial', ramo: 'Tática', tipo: 'suporte',
+    desc: 'O ar da Respiração Profunda e a leitura da Intuição, postos num círculo riscado com o calcanhar, do tamanho de um passo. Dentro dele não vale a regra de ninguém: o campo que estava de pé se desfaz, e o grupo firma a guarda por dois turnos.',
+    grau: 3, xp: 45, rel: 'fusao', requer: ['marcial-respiracao-profunda', 'marcial-intuicao-agucada'],
+    elemento: 'fis', attr: 'SAB', alvo: 'campo', ct: 100, custo: { aura: 10 },
+    dominio: { turnos: 2, aliados: { def: 4 } },
+    anim: { familia: 'dominio', camera: 'aerea', kanji: '簡' },
+  },
+
+  // ===================== TRIPLA (com Aura e Oculto) =====================
+  {
+    id: 'marcial-tripla-formacao-do-triangulo', nome: 'Formação do Triângulo', setor: 'marcial', ramo: 'Dupla', tipo: 'ataque',
+    desc: 'O primeiro vértice: o lutador entra de frente e prende o inimigo no lugar, corpo contra corpo, enquanto um aliado carrega o canhão atrás dele e outro fecha o círculo no chão. Quem segura fica dentro do triângulo até o fim, e os três pagam pelo que o círculo pede.',
+    grau: 5, xp: 120, rel: 'tripla', requer: ['marcial-juramento-de-aco'],
+    dupla: { parceiro: 'aura-tripla-formacao-do-triangulo', parceiro2: 'oculto-tripla-formacao-do-triangulo' },
+    elemento: 'fis', attr: 'FOR', alvo: 'inimigo', poder: 48, golpes: 3, ct: 120, custo: { aura: 18, san: 4 },
+    efeitos: [{ t: 'cond', cond: 'enraizado', turnos: 2 }, { t: 'perfurar', pct: 30 }, { t: 'cond', cond: 'silencio', turnos: 2 }],
+    anim: { familia: 'agarrao', camera: 'aerea', cutin: true, kanji: '三角' },
+  },
+];
+
+/** Linhas (ramos) do setor Marcial: do que tratam e como progridem. */
+export const RAMOS_MARCIAL: RamoInfo[] = [
+  {
+    setor: 'marcial', ramo: 'Golpes',
+    tema: 'O golpe de corpo inteiro: impacto que atordoa e racha a postura.',
+    progressao: 'O Golpe Pesado ganha mira (Demolidor), altura (Esmagador) e um turno de carga (Quebra-Montanha); a Rasteira leva o mesmo peso para a perna. Ao lado correm duas linhas trancadas do mesmo golpe: Titânico (pedra, quebra e derruba) e de Brasa (fogo que fica).',
+  },
+  {
+    setor: 'marcial', ramo: 'Corte',
+    tema: 'O fio cuidado toda noite e os cortes que ele permite.',
+    progressao: 'O Fio Afiado vira Fio de Navalha; dele nasce o Corte Limpo, que dobra (Cruzado), quadruplica (Dança) e termina no Corte do Carrasco, com o Saque Rápido e a Lâmina Amaldiçoada como desvios. Duas linhas trancadas afiam o mesmo fio em vento (de Vendaval, Uivante) e em sangue (Rubro, Sedento).',
+  },
+  {
+    setor: 'marcial', ramo: 'Distância',
+    tema: 'Respirar e esperar: a disciplina de quem luta de longe.',
+    progressao: 'Alvo na Mira vira Olho de Atirador; dele nasce o Tiro Certeiro, que se abre em área (Chuva de Chumbo) ou procura a junta (Tiro na Junta) até o Tiro de Misericórdia, que executa.',
+  },
+  {
+    setor: 'marcial', ramo: 'Estados',
+    tema: 'Estados de combate: o que o corpo e a mente soltam, e o que cobram quando acabam.',
+    progressao: 'A Cólera dá o Golpe de Cólera, o Voto da Guarda Aberta e a Inconsciência, que desce à Besta Sem Nome. O Kai abre a Aura (Descarga de Kai). A Clareza cresce em Clareza Absoluta e Ponto Cego. Besta e Clareza se fundem na Mente Vazia, e ela, com o Quebra-Montanha, no Shura Rengeki.',
+  },
+  {
+    setor: 'marcial', ramo: 'Portões',
+    tema: 'A Cólera com método: cinco trancas do corpo abertas uma depois da outra, cada uma pagando em sangue por turno.',
+    progressao: 'Fôlego, Dor, Luto, Cinza, Morte: cada Portão substitui o anterior, soma força e velocidade, drena mais HP e deixa uma sequela maior ao fechar. A Queda do Lótus só existe com um Portão aberto.',
+  },
+  {
+    setor: 'marcial', ramo: 'Liberação',
+    tema: 'A arma tem um nome. Aprender a ouvi-lo, dizê-lo e, por fim, mostrar a forma inteira dela.',
+    progressao: 'A Arma Selada dá precisão; Ouvir o Nome adianta o ápice; a Arma Liberada é a forma que nasce do nome dito, com a Presa Liberada; a Liberação Final substitui a Liberada e permite o Corte Sem Nome, que cala e esgota quem o usa.',
+  },
+  {
+    setor: 'marcial', ramo: 'Tática',
+    tema: 'Ler o inimigo e administrar o próprio fôlego.',
+    progressao: 'A Intuição vira reflexo (Aguçada), é dita ao grupo (Ler a Guarda) ou jurada sobre um só inimigo (Voto do Duelo). Carregar vira Respiração Profunda e Fôlego de Combate. Respiração e Intuição se fundem no Domínio Simples, que desfaz o campo inimigo.',
+  },
+  {
+    setor: 'marcial', ramo: 'Reações',
+    tema: 'O instante depois da defesa perfeita: contra-ataques que saem sozinhos.',
+    progressao: 'A Resposta do Aparo dá vantagem e evolui no Contragolpe, que devolve o golpe; o Passo em Falso dá foco e deriva no Corte de Passagem, que golpeia quem errou. Os dois se fundem no Zanshin, que responde até ao golpe que entrou.',
+  },
+  {
+    setor: 'marcial', ramo: 'Dupla',
+    tema: 'Lutar junto: técnicas que só existem com um aliado ao lado.',
+    progressao: 'O Soco da Dualidade vira Uníssono e ensina a Cobertura; a Lâmina da Irmandade sobe ao Juramento de Aço, e dele sai a Formação do Triângulo, que pede um emissor de Aura e um ritualista.',
   },
 ];

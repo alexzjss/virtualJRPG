@@ -1,18 +1,22 @@
 // Setor Indra — raio e velocidade, reações e selos. Trancado a quem tem o Vínculo (Shinkai).
-// Ramos: Descarga (raio à distância) · Lâmina (Ketsujutsu e a arma condutora) · Passo (esquiva e reações) ·
-// Selos (carga que estoura depois) · Manto (o corpo carregado, formas e Domínio).
+// Ramos: Descarga (a Faísca e o que ela vira) · Faísca Alheia (a Faísca com outros elementos) · Lança (o raio com haste, até o Choque) · Lâmina (Ketsujutsu e a arma condutora) ·
+// Passo (esquiva e reações) · Selos (carga que estoura depois) · Manto (o corpo carregado, Voto e Domínio) ·
+// Mil Olhos (a transformação em três estágios, paga em Sanidade). Tema e progressão de cada linha: RAMOS_INDRA, no fim.
+// Estilo de Indra: dez Formas numeradas (`numero`), da Faísca ao Vajra.
+// Linhas trancadas (`requerLiberacao`): Faísca de Brasa, Abissal e Lunar (ramo Faísca Alheia); Lança de Trovão de Vendaval, Solar e Titânica.
 // Tudo nasce das 13 técnicas atuais de Shinkai (`atual: true`); nenhuma técnica atual depende de nó novo.
-import type { NoGrafo } from '../../shared/tipos';
+import type { NoGrafo, RamoInfo } from '../../shared/tipos';
 
 export const INDRA: NoGrafo[] = [
   // ───────────── Descarga ─────────────
+  // Escala da Faísca: Faísca → Faísca Dupla → Enxame de Faíscas; em área: Chuva de Faíscas → Céu de Mil Faíscas.
   {
     id: 'indra-faisca', nome: 'Faísca', setor: 'indra', ramo: 'Descarga', tipo: 'ataque', atual: true,
     desc: 'Um estalo seco salta da mão para o inimigo. Pequeno, rápido, e às vezes trava um músculo no caminho.',
-    grau: 1, xp: 10, rel: 'raiz', requer: [],
+    numero: 1, grau: 1, xp: 10, rel: 'raiz', requer: [],
     elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 8, ct: 70, custo: { aura: 3 },
     efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 15 }],
-    anim: { familia: 'projetil', camera: 'ombro' },
+    anim: { familia: 'projetil', camera: 'ombro', kanji: '閃' },
   },
   {
     id: 'indra-faisca-dupla', nome: 'Faísca Dupla', setor: 'indra', ramo: 'Descarga', tipo: 'ataque', atual: true,
@@ -31,9 +35,17 @@ export const INDRA: NoGrafo[] = [
     anim: { familia: 'rajada', camera: 'ombro' },
   },
   {
+    id: 'indra-chuva-de-faiscas', nome: 'Chuva de Faíscas', setor: 'indra', ramo: 'Descarga', tipo: 'ataque',
+    desc: 'As duas faíscas são soltas para cima em vez de para a frente. Caem repartidas sobre todos os inimigos, mais fracas em cada um e sem escolher ninguém.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['indra-faisca-dupla'],
+    elemento: 'indra', attr: 'INT', alvo: 'inimigos', poder: 15, ct: 90, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 20 }],
+    anim: { familia: 'area', camera: 'aerea' },
+  },
+  {
     id: 'indra-ceu-de-mil-faiscas', nome: 'Céu de Mil Faíscas', setor: 'indra', ramo: 'Descarga', tipo: 'ataque',
-    desc: 'As faíscas sobem, se multiplicam e caem como chuva sobre todos. Quem as soltou fica sem fôlego, de braços caídos.',
-    grau: 4, xp: 70, rel: 'evolucao', requer: ['indra-enxame-de-faiscas'],
+    desc: 'A chuva de faíscas não termina: sobe de novo, se multiplica e desce três vezes sobre todos. Quem a soltou fica sem fôlego, de braços caídos.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['indra-chuva-de-faiscas'],
     elemento: 'indra', attr: 'INT', alvo: 'inimigos', poder: 24, golpes: 3, ct: 120, custo: { aura: 14 },
     efeitos: [
       { t: 'cond', cond: 'paralisia', turnos: 1, chance: 30 },
@@ -52,34 +64,10 @@ export const INDRA: NoGrafo[] = [
   {
     id: 'indra-canto-dos-mil-passaros', nome: 'Canto dos Mil Pássaros', setor: 'indra', ramo: 'Descarga', tipo: 'ataque',
     desc: 'O grito vira coro. A mão entra no peito do alvo junto com o raio, e volta com a pele rachada.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['indra-canto-do-relampago'],
+    numero: 6, grau: 3, xp: 45, rel: 'evolucao', requer: ['indra-canto-do-relampago'],
     elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 22, ct: 80, custo: { aura: 10 },
     efeitos: [{ t: 'perfurar', pct: 50 }],
-    anim: { familia: 'investida', camera: 'aproximacao' },
-  },
-  {
-    id: 'indra-lanca-de-trovao', nome: 'Lança de Trovão', setor: 'indra', ramo: 'Descarga', tipo: 'ataque', atual: true,
-    desc: 'O raio ganha haste e ponta e é arremessado. Não existe passo para o lado rápido o bastante.',
-    grau: 2, xp: 30, rel: 'derivada', requer: ['indra-faisca'],
-    elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 9, ct: 75, custo: { aura: 4 },
-    efeitos: [{ t: 'certeiro' }],
-    anim: { familia: 'projetil', camera: 'lateral' },
-  },
-  {
-    id: 'indra-lanca-do-ceu-partido', nome: 'Lança do Céu Partido', setor: 'indra', ramo: 'Descarga', tipo: 'ataque',
-    desc: 'A lança acerta, se parte e procura o próximo corpo. Cada salto leva metade da força e nenhum da pontaria.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['indra-lanca-de-trovao'],
-    elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 20, ct: 85, custo: { aura: 10 },
-    efeitos: [{ t: 'certeiro' }, { t: 'ricochete', n: 2, mult: 0.5 }],
-    anim: { familia: 'projetil', camera: 'travelling' },
-  },
-  {
-    id: 'indra-canhao-de-trovao', nome: 'Canhão de Trovão', setor: 'indra', ramo: 'Descarga', tipo: 'ataque',
-    desc: 'A lança é enfiada dentro da esfera de Aura e as duas saem juntas. Um turno inteiro parado, segurando o que quer explodir.',
-    grau: 3, xp: 50, rel: 'infusao', infusao: 'aura', requer: ['indra-lanca-de-trovao', 'aura-canhao-de-aura'],
-    elemento: 'indra', attr: 'SAB', alvo: 'inimigo', poder: 25, ct: 110, carga: 1, custo: { aura: 11 },
-    efeitos: [{ t: 'perfurar', pct: 30 }, { t: 'cond', cond: 'paralisia', turnos: 1, chance: 30 }],
-    anim: { familia: 'raio', camera: 'ombro' },
+    anim: { familia: 'investida', camera: 'aproximacao', kanji: '千鳥' },
   },
   {
     id: 'indra-condutor-vivo', nome: 'Condutor Vivo', setor: 'indra', ramo: 'Descarga', tipo: 'passiva',
@@ -91,7 +79,7 @@ export const INDRA: NoGrafo[] = [
   {
     id: 'indra-vajra', nome: 'Vajra', setor: 'indra', ramo: 'Descarga', tipo: 'ataque',
     desc: 'O céu inteiro desce por um braço só e vira a arma do deus. O que ela toca fica aberto e imóvel; quem a ergueu mal fica em pé.',
-    grau: 5, xp: 120, rel: 'fusao', requer: ['indra-ceu-de-mil-faiscas', 'indra-canto-dos-mil-passaros'],
+    numero: 10, grau: 5, xp: 120, rel: 'fusao', requer: ['indra-ceu-de-mil-faiscas', 'indra-canto-dos-mil-passaros'],
     elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 50, ct: 100, limite: true,
     efeitos: [
       { t: 'perfurar', pct: 50 },
@@ -99,6 +87,150 @@ export const INDRA: NoGrafo[] = [
       { t: 'cond', cond: 'exausto', turnos: 1, em: 'self' },
     ],
     anim: { familia: 'raio', camera: 'aerea', cutin: true, cutscene: true, kanji: '金剛' },
+  },
+  {
+    id: 'indra-dupla-susanoo-mar-eletrico', nome: 'Mar Elétrico (Indra)', setor: 'indra', ramo: 'Descarga', tipo: 'ataque',
+    desc: 'O parceiro alaga o campo; as faíscas caem na água e ela faz o resto. A corrente volta pelos pés de quem a soltou.',
+    grau: 4, xp: 70, rel: 'dupla', requer: ['indra-chuva-de-faiscas'], dupla: { parceiro: 'susanoo-dupla-indra-mar-eletrico' },
+    elemento: 'indra', attr: 'INT', alvo: 'inimigos', poder: 24, ct: 110, custo: { aura: 14, hpPct: 5 },
+    efeitos: [{ t: 'contra', cond: 'molhado', mult: 1.5 }, { t: 'cond', cond: 'paralisia', turnos: 1, chance: 40 }],
+    anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '雷海' },
+  },
+
+
+  // ───────────── Faísca Alheia ─────────────
+  // Linhas trancadas da Faísca: o mesmo estalo com o elemento de outro Vínculo.
+  {
+    id: 'indra-faisca-de-brasa', nome: 'Faísca de Brasa', setor: 'indra', ramo: 'Faísca Alheia', tipo: 'ataque',
+    desc: 'A mesma faísca, agora acesa. Onde o estalo toca, o pano pega fogo; o dedo que a soltou fica com a unha preta de fuligem.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'kagutsuchi', requerLiberacao: 'kagutsuchi', requer: ['indra-faisca'],
+    elemento: 'kagutsuchi', attr: 'INT', alvo: 'inimigo', poder: 13, ct: 70, custo: { aura: 5 },
+    efeitos: [{ t: 'cond', cond: 'queimadura', turnos: 2, chance: 50 }],
+    anim: { familia: 'projetil', camera: 'ombro' },
+  },
+  {
+    id: 'indra-rastilho-de-brasa', nome: 'Rastilho de Brasa', setor: 'indra', ramo: 'Faísca Alheia', tipo: 'ataque',
+    desc: 'A faísca de brasa corre pelo chão como fogo em pavio. Se o alvo já queima, ela acha o fogo e o faz estourar.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['indra-faisca-de-brasa'],
+    elemento: 'kagutsuchi', attr: 'INT', alvo: 'inimigo', poder: 20, ct: 75, custo: { aura: 9 },
+    efeitos: [{ t: 'contra', cond: 'queimadura', mult: 1.4 }, { t: 'cond', cond: 'queimadura', turnos: 2, chance: 70 }],
+    anim: { familia: 'projetil', camera: 'travelling' },
+  },
+  {
+    id: 'indra-faisca-abissal', nome: 'Faísca Abissal', setor: 'indra', ramo: 'Faísca Alheia', tipo: 'ataque',
+    desc: 'A mesma faísca, puxada de dentro de água salgada. Chega fria, encharca o que toca, e a corrente fica esperando na pele molhada.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'susanoo', requerLiberacao: 'susanoo', requer: ['indra-faisca'],
+    elemento: 'susanoo', attr: 'INT', alvo: 'inimigo', poder: 12, ct: 70, custo: { aura: 5 },
+    efeitos: [{ t: 'cond', cond: 'molhado', turnos: 2 }, { t: 'cond', cond: 'paralisia', turnos: 1, chance: 15 }],
+    anim: { familia: 'projetil', camera: 'ombro' },
+  },
+  {
+    id: 'indra-relampago-abissal', nome: 'Relâmpago Abissal', setor: 'indra', ramo: 'Faísca Alheia', tipo: 'ataque',
+    desc: 'A faísca abissal volta pelo caminho molhado que a primeira deixou. Em corpo encharcado ela não salta: afunda.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['indra-faisca-abissal'],
+    elemento: 'susanoo', attr: 'INT', alvo: 'inimigo', poder: 20, ct: 75, custo: { aura: 9 },
+    efeitos: [{ t: 'contra', cond: 'molhado', mult: 1.5 }, { t: 'cond', cond: 'paralisia', turnos: 1, chance: 35 }],
+    anim: { familia: 'raio', camera: 'aerea' },
+  },
+  {
+    id: 'indra-faisca-lunar', nome: 'Faísca Lunar', setor: 'indra', ramo: 'Faísca Alheia', tipo: 'ataque',
+    desc: 'A mesma faísca, sem estalo e sem clarão: uma luz pálida que ninguém ouve chegar. Quem a recebe pode ficar com medo do escuro em volta. Soltá-la custa um pouco de juízo.',
+    grau: 2, xp: 25, rel: 'infusao', infusao: 'tsukuyomi', requerLiberacao: 'tsukuyomi', requer: ['indra-faisca'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 13, ct: 70, custo: { aura: 4, san: 1 },
+    efeitos: [{ t: 'cond', cond: 'medo', turnos: 1, chance: 30 }],
+    anim: { familia: 'projetil', camera: 'ombro' },
+  },
+  {
+    id: 'indra-clarao-da-lua-morta', nome: 'Clarão da Lua Morta', setor: 'indra', ramo: 'Faísca Alheia', tipo: 'ataque',
+    desc: 'A faísca lunar acende de uma vez dentro do olho do alvo. Ele fica um turno no escuro, e o medo pode vir junto. O clarão também fica na cabeça de quem o soltou.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['indra-faisca-lunar'],
+    elemento: 'tsukuyomi', attr: 'INT', alvo: 'inimigo', poder: 20, ct: 75, custo: { aura: 8, san: 2 },
+    efeitos: [{ t: 'cond', cond: 'cego', turnos: 1 }, { t: 'cond', cond: 'medo', turnos: 1, chance: 40 }],
+    anim: { familia: 'raio', camera: 'aproximacao' },
+  },
+
+  // ───────────── Lança ─────────────
+  {
+    id: 'indra-lanca-de-trovao', nome: 'Lança de Trovão', setor: 'indra', ramo: 'Lança', tipo: 'ataque', atual: true,
+    desc: 'O raio ganha haste e ponta e é arremessado. Não existe passo para o lado rápido o bastante.',
+    numero: 4, grau: 2, xp: 30, rel: 'derivada', requer: ['indra-faisca'],
+    elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 9, ct: 75, custo: { aura: 4 },
+    efeitos: [{ t: 'certeiro' }],
+    anim: { familia: 'projetil', camera: 'lateral', kanji: '雷槍' },
+  },
+  {
+    id: 'indra-lanca-do-ceu-partido', nome: 'Lança do Céu Partido', setor: 'indra', ramo: 'Lança', tipo: 'ataque',
+    desc: 'A lança acerta, se parte e procura o próximo corpo. Cada salto leva metade da força e nenhum da pontaria.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['indra-lanca-de-trovao'],
+    elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 20, ct: 85, custo: { aura: 10 },
+    efeitos: [{ t: 'certeiro' }, { t: 'ricochete', n: 2, mult: 0.5 }],
+    anim: { familia: 'projetil', camera: 'travelling' },
+  },
+  {
+    id: 'indra-canhao-de-trovao', nome: 'Canhão de Trovão', setor: 'indra', ramo: 'Lança', tipo: 'ataque',
+    desc: 'A lança é enfiada dentro da esfera de Aura e as duas saem juntas. Um turno inteiro parado, segurando o que quer explodir; solto, é um feixe que só outro feixe segura.',
+    grau: 3, xp: 50, rel: 'infusao', infusao: 'aura', requer: ['indra-lanca-de-trovao', 'aura-canhao-de-aura'],
+    elemento: 'indra', attr: 'SAB', alvo: 'inimigo', poder: 25, ct: 110, carga: 1, choque: true, custo: { aura: 11 },
+    efeitos: [{ t: 'perfurar', pct: 30 }, { t: 'cond', cond: 'paralisia', turnos: 1, chance: 30 }],
+    anim: { familia: 'raio', camera: 'ombro' },
+  },
+
+  {
+    id: 'indra-vasavi-shakti', nome: 'Vasavi Shakti', setor: 'indra', ramo: 'Lança', tipo: 'ataque',
+    desc: 'A lança que o deus só empresta uma vez. Ela para de se partir e gasta tudo num corpo só: não erra e atravessa a guarda. Depois dela, o braço não ergue nada por um turno.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['indra-lanca-do-ceu-partido'],
+    elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 34, ct: 100, custo: { aura: 14 },
+    efeitos: [{ t: 'certeiro' }, { t: 'perfurar', pct: 40 }, { t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }],
+    anim: { familia: 'projetil', camera: 'travelling', cutin: true, kanji: '神槍' },
+  },
+  // Linhas trancadas da Lança de Trovão.
+  {
+    id: 'indra-lanca-de-trovao-de-vendaval', nome: 'Lança de Trovão de Vendaval', setor: 'indra', ramo: 'Lança', tipo: 'ataque',
+    desc: 'A mesma lança, com um vento amarrado na haste. Acerta do mesmo jeito e leva o corpo junto, para o fundo da fila.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'fuhaku', requerLiberacao: 'fuhaku', requer: ['indra-lanca-de-trovao'],
+    elemento: 'fuhaku', attr: 'INT', alvo: 'inimigo', poder: 21, ct: 80, custo: { aura: 9 },
+    efeitos: [{ t: 'certeiro' }, { t: 'empurrar', v: 30 }],
+    anim: { familia: 'projetil', camera: 'lateral' },
+  },
+  {
+    id: 'indra-lanca-do-vento-que-fica', nome: 'Lança do Vento Que Fica', setor: 'indra', ramo: 'Lança', tipo: 'ataque',
+    desc: 'A lança de vendaval não solta o alvo depois de acertar: o vento continua soprando contra ele por dois turnos. Segurar essa haste abre a palma da mão.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['indra-lanca-de-trovao-de-vendaval'],
+    elemento: 'fuhaku', attr: 'INT', alvo: 'inimigo', poder: 30, ct: 90, custo: { aura: 13, hpPct: 5 },
+    efeitos: [{ t: 'certeiro' }, { t: 'empurrar', v: 35 }, { t: 'cond', cond: 'lento', turnos: 2 }],
+    anim: { familia: 'projetil', camera: 'travelling', cutin: true, kanji: '嵐槍' },
+  },
+  {
+    id: 'indra-lanca-de-trovao-solar', nome: 'Lança de Trovão Solar', setor: 'indra', ramo: 'Lança', tipo: 'ataque',
+    desc: 'A mesma lança, branca de tanto sol dentro. Não dá para olhar: quem é atingido pode ficar com a luz presa atrás dos olhos.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'amaterasu', requerLiberacao: 'amaterasu', requer: ['indra-lanca-de-trovao'],
+    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigo', poder: 21, ct: 80, custo: { aura: 9 },
+    efeitos: [{ t: 'certeiro' }, { t: 'cond', cond: 'cego', turnos: 1, chance: 50 }],
+    anim: { familia: 'projetil', camera: 'lateral' },
+  },
+  {
+    id: 'indra-lanca-do-meio-dia', nome: 'Lança do Meio-Dia', setor: 'indra', ramo: 'Lança', tipo: 'ataque',
+    desc: 'A lança solar cai do alto, na hora em que não há sombra para se esconder. Cega por dois turnos e queima as bênçãos do alvo. Um pouco do juízo de quem a ergueu fica na luz.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['indra-lanca-de-trovao-solar'],
+    elemento: 'amaterasu', attr: 'INT', alvo: 'inimigo', poder: 30, ct: 90, custo: { aura: 13, san: 2 },
+    efeitos: [{ t: 'certeiro' }, { t: 'cond', cond: 'cego', turnos: 2 }, { t: 'dissipar' }],
+    anim: { familia: 'projetil', camera: 'aerea', cutin: true, kanji: '正午' },
+  },
+  {
+    id: 'indra-lanca-de-trovao-titanica', nome: 'Lança de Trovão Titânica', setor: 'indra', ramo: 'Lança', tipo: 'ataque',
+    desc: 'A mesma lança, com ponta de pedra e o peso de uma coluna. Não erra e não fura: esmaga a postura de quem recebe.',
+    grau: 3, xp: 45, rel: 'infusao', infusao: 'atlas', requerLiberacao: 'atlas', requer: ['indra-lanca-de-trovao'],
+    elemento: 'atlas', attr: 'INT', alvo: 'inimigo', poder: 21, ct: 85, custo: { aura: 9 },
+    efeitos: [{ t: 'certeiro' }, { t: 'quebra', v: 20 }],
+    anim: { familia: 'projetil', camera: 'lateral' },
+  },
+  {
+    id: 'indra-lanca-do-pilar-caido', nome: 'Lança do Pilar Caído', setor: 'indra', ramo: 'Lança', tipo: 'ataque',
+    desc: 'A lança titânica cresce até virar o pilar de um templo e cai de ponta. Racha a postura e pode deixar o alvo no chão. O ombro que a arremessou sai do lugar.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['indra-lanca-de-trovao-titanica'],
+    elemento: 'atlas', attr: 'INT', alvo: 'inimigo', poder: 30, ct: 100, custo: { aura: 13, hpPct: 5 },
+    efeitos: [{ t: 'certeiro' }, { t: 'quebra', v: 30 }, { t: 'cond', cond: 'derrubado', turnos: 1, chance: 50 }],
+    anim: { familia: 'projetil', camera: 'aerea', cutin: true, kanji: '柱' },
   },
 
   // ───────────── Lâmina ─────────────
@@ -113,9 +245,17 @@ export const INDRA: NoGrafo[] = [
   {
     id: 'indra-lamina-de-indra', nome: 'Lâmina de Indra', setor: 'indra', ramo: 'Lâmina', tipo: 'ataque', atual: true,
     desc: 'A eletricidade para de fugir e vira lâmina estável: estica, encolhe e muda de membro. Onde corta, o músculo esquece de obedecer.',
-    grau: 2, xp: 30, rel: 'derivada', requer: ['indra-faisca'],
+    numero: 2, grau: 2, xp: 30, rel: 'derivada', requer: ['indra-faisca'],
     elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 8, ct: 70, custo: { aura: 4 },
     efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 30 }],
+    anim: { familia: 'corte', camera: 'lateral', kanji: '雷刃' },
+  },
+  {
+    id: 'indra-laminas-gemeas-de-indra', nome: 'Lâminas Gêmeas de Indra', setor: 'indra', ramo: 'Lâmina', tipo: 'ataque',
+    desc: 'A lâmina muda de membro sem sumir do primeiro: uma em cada braço. O segundo corte entra onde o músculo já esqueceu de obedecer.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['indra-lamina-de-indra'],
+    elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 20, golpes: 2, ct: 80, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 35 }],
     anim: { familia: 'corte', camera: 'lateral' },
   },
   {
@@ -131,6 +271,13 @@ export const INDRA: NoGrafo[] = [
     },
   },
   {
+    id: 'indra-saque-de-resposta', nome: 'Saque de Resposta', setor: 'indra', ramo: 'Lâmina', tipo: 'passiva',
+    desc: 'A lâmina guardada debaixo da pele agora sai. Todo aparo perfeito termina num corte que ninguém mandou dar: o braço age antes da vontade, e isso assusta quem o tem.',
+    grau: 4, xp: 65, rel: 'evolucao', requer: ['indra-bainha-de-trovao'],
+    elemento: 'indra',
+    passiva: { gatilho: { em: 'aparoPerfeito', efeitos: [{ t: 'golpe', poder: 14, elemento: 'indra' }] } },
+  },
+  {
     id: 'indra-trovao-pesado', nome: 'Trovão Pesado', setor: 'indra', ramo: 'Lâmina', tipo: 'ataque',
     desc: 'A lâmina é enrolada no punho e o corpo inteiro cai atrás dela. O estrondo vem de dentro do alvo.',
     grau: 3, xp: 40, rel: 'infusao', infusao: 'fis', requer: ['indra-lamina-de-indra', 'marcial-golpe-pesado'],
@@ -141,10 +288,10 @@ export const INDRA: NoGrafo[] = [
   {
     id: 'indra-corte-relampago', nome: 'Corte Relâmpago', setor: 'indra', ramo: 'Lâmina', tipo: 'ataque',
     desc: 'Saque e corte no mesmo instante, a arma puxada pela própria carga. O braço chega antes da decisão de atacar.',
-    grau: 3, xp: 40, rel: 'derivada', requer: ['indra-ketsujutsu'], naForma: 'indra-ketsujutsu',
+    numero: 5, grau: 3, xp: 40, rel: 'derivada', requer: ['indra-ketsujutsu'], naForma: 'indra-ketsujutsu',
     elemento: 'indra', attr: 'DES', alvo: 'inimigo', poder: 21, ct: 60, custo: { aura: 8 },
     efeitos: [{ t: 'acelerar', v: 15, em: 'self' }],
-    anim: { familia: 'corte', camera: 'corte-seco' },
+    anim: { familia: 'corte', camera: 'corte-seco', kanji: '電光' },
   },
   {
     id: 'indra-fio-condutor', nome: 'Fio Condutor', setor: 'indra', ramo: 'Lâmina', tipo: 'passiva',
@@ -156,14 +303,14 @@ export const INDRA: NoGrafo[] = [
   {
     id: 'indra-cem-cortes-de-indra', nome: 'Cem Cortes de Indra', setor: 'indra', ramo: 'Lâmina', tipo: 'ataque',
     desc: 'Cinco cortes que o olho conta como um. A arma aguenta; os tendões de quem a segura, nem sempre.',
-    grau: 4, xp: 75, rel: 'evolucao', requer: ['indra-corte-relampago'], naForma: 'indra-ketsujutsu',
+    numero: 8, grau: 4, xp: 75, rel: 'evolucao', requer: ['indra-corte-relampago'], naForma: 'indra-ketsujutsu',
     elemento: 'indra', attr: 'DES', alvo: 'inimigo', poder: 30, golpes: 5, ct: 90, custo: { aura: 13, hpPct: 5 },
     anim: { familia: 'corte', camera: 'orbita', cutin: true, kanji: '百斬' },
   },
   {
     id: 'indra-raikiri', nome: 'Raikiri', setor: 'indra', ramo: 'Lâmina', tipo: 'ataque',
     desc: 'A espada que corta o raio no meio da queda. Um talho só, pago em sangue; se o alvo já estava travado, não sobra o que aparar.',
-    grau: 5, xp: 120, rel: 'evolucao', requer: ['indra-cem-cortes-de-indra'], naForma: 'indra-ketsujutsu',
+    numero: 9, grau: 5, xp: 120, rel: 'evolucao', requer: ['indra-cem-cortes-de-indra'], naForma: 'indra-ketsujutsu',
     elemento: 'indra', attr: 'DES', alvo: 'inimigo', poder: 46, ct: 100, custo: { aura: 18, hpPct: 10 },
     efeitos: [{ t: 'perfurar', pct: 60 }, { t: 'contra', cond: 'paralisia', mult: 1.5 }],
     anim: { familia: 'corte', camera: 'corte-seco', cutin: true, kanji: '雷切' },
@@ -175,6 +322,15 @@ export const INDRA: NoGrafo[] = [
     elemento: 'indra', attr: 'INT', alvo: 'inimigos', poder: 16, ct: 100, custo: { aura: 10 },
     efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 30 }, { t: 'contra', cond: 'sangramento', mult: 1.4 }],
     anim: { familia: 'area', camera: 'travelling' },
+  },
+  {
+    id: 'indra-tripla-juramento-dos-tres', nome: 'Juramento dos Três', setor: 'indra', ramo: 'Lâmina', tipo: 'ataque',
+    desc: 'Três mãos fechadas sobre a mesma promessa. O raio é o primeiro a chegar: desce sobre todos, trava cada corpo no lugar e segura até o vento e a febre fazerem a parte deles. O sangue do juramento é dos três.',
+    grau: 5, xp: 110, rel: 'tripla', requer: ['indra-cem-cortes-de-indra'],
+    dupla: { parceiro: 'fuhaku-tripla-juramento-dos-tres', parceiro2: 'hiruko-tripla-juramento-dos-tres' },
+    elemento: 'indra', attr: 'INT', alvo: 'inimigos', poder: 36, ct: 120, custo: { aura: 18, hpPct: 8 },
+    efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 50 }],
+    anim: { familia: 'area', camera: 'orbita', cutin: true, kanji: '三誓' },
   },
 
   // ───────────── Passo ─────────────
@@ -201,12 +357,27 @@ export const INDRA: NoGrafo[] = [
     passiva: { gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'selo', turnos: 1, poder: 12 }] } },
   },
   {
+    id: 'indra-rastro-que-morde', nome: 'Rastro Que Morde', setor: 'indra', ramo: 'Passo', tipo: 'passiva',
+    desc: 'O rastro deixado pela esquiva não espera mais pelo selo. Quem atravessa o lugar vazio leva o choque na mesma hora.',
+    grau: 3, xp: 40, rel: 'evolucao', requer: ['indra-rastro-estatico'],
+    elemento: 'indra',
+    passiva: { gatilho: { em: 'esquivaPerfeita', efeitos: [{ t: 'golpe', poder: 12, elemento: 'indra' }] } },
+  },
+  {
     id: 'indra-passo-trovejante', nome: 'Passo Trovejante', setor: 'indra', ramo: 'Passo', tipo: 'suporte', atual: true,
     desc: 'O corpo desliza envolto em Aura elétrica e larga corrente no chão por onde passa. Quem estiver perto pode travar.',
-    grau: 2, xp: 30, rel: 'derivada', requer: ['indra-esquiva-de-indra'],
+    numero: 3, grau: 2, xp: 30, rel: 'derivada', requer: ['indra-esquiva-de-indra'],
     elemento: 'indra', attr: 'AGI', alvo: 'inimigos', ct: 50, custo: { aura: 3 },
     efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 30, em: 'inimigos' }],
-    anim: { familia: 'investida', camera: 'travelling' },
+    anim: { familia: 'investida', camera: 'travelling', kanji: '迅雷' },
+  },
+  {
+    id: 'indra-passo-de-sete-trovoes', nome: 'Passo de Sete Trovões', setor: 'indra', ramo: 'Passo', tipo: 'ataque',
+    desc: 'O mesmo deslize, agora por dentro da fileira inimiga. Sete estrondos marcam onde o corpo passou; cada um é um golpe que ninguém viu.',
+    numero: 7, grau: 3, xp: 45, rel: 'evolucao', requer: ['indra-passo-trovejante'],
+    elemento: 'indra', attr: 'AGI', alvo: 'inimigos', poder: 15, ct: 80, custo: { aura: 9 },
+    efeitos: [{ t: 'cond', cond: 'paralisia', turnos: 1, chance: 30 }],
+    anim: { familia: 'investida', camera: 'travelling', kanji: '七雷' },
   },
   {
     id: 'indra-cintilacao', nome: 'Cintilação', setor: 'indra', ramo: 'Passo', tipo: 'forma', atual: true,
@@ -260,12 +431,28 @@ export const INDRA: NoGrafo[] = [
     anim: { familia: 'raio', camera: 'corte-seco' },
   },
   {
+    id: 'indra-romper-em-cadeia', nome: 'Romper em Cadeia', setor: 'indra', ramo: 'Selos', tipo: 'ataque',
+    desc: 'O mesmo estalo de dedos, ouvido pelo campo inteiro. Todo selo à espera estoura junto; onde não havia selo, só passa o barulho.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['indra-romper-selo'],
+    elemento: 'indra', attr: 'INT', alvo: 'inimigos', poder: 13, ct: 80, custo: { aura: 10 },
+    efeitos: [{ t: 'detonar', oque: 'selo', poder: 10 }],
+    anim: { familia: 'raio', camera: 'aerea' },
+  },
+  {
     id: 'indra-campo-de-selos', nome: 'Campo de Selos', setor: 'indra', ramo: 'Selos', tipo: 'ataque',
-    desc: 'A mão espalmada no chão escreve um selo sob os pés de cada inimigo. Dois turnos depois, o campo inteiro responde.',
-    grau: 3, xp: 45, rel: 'evolucao', requer: ['indra-selo-geminado'],
+    desc: 'A mão espalmada no chão escreve o selo geminado sob os pés de cada inimigo, um traço para cada um. Dois turnos depois, o campo inteiro responde.',
+    grau: 3, xp: 45, rel: 'derivada', requer: ['indra-selo-geminado'],
     elemento: 'indra', attr: 'INT', alvo: 'inimigos', poder: 14, ct: 100, custo: { aura: 10 },
     efeitos: [{ t: 'selo', turnos: 2, poder: 16 }],
     anim: { familia: 'selo', camera: 'aerea' },
+  },
+  {
+    id: 'indra-selo-do-julgamento', nome: 'Selo do Julgamento', setor: 'indra', ramo: 'Selos', tipo: 'ataque',
+    desc: 'Os selos do campo são recolhidos e escritos, um sobre o outro, num corpo só. Três turnos de espera até a sentença; a mão que escreveu tanto fica aberta em sangue.',
+    grau: 4, xp: 70, rel: 'derivada', requer: ['indra-campo-de-selos'],
+    elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 27, ct: 100, custo: { aura: 13, hpPct: 6 },
+    efeitos: [{ t: 'selo', turnos: 3, poder: 36 }],
+    anim: { familia: 'selo', camera: 'aproximacao', cutin: true, kanji: '裁' },
   },
   {
     id: 'indra-selo-da-gota-negra', nome: 'Selo da Gota Negra', setor: 'indra', ramo: 'Selos', tipo: 'ataque',
@@ -284,6 +471,14 @@ export const INDRA: NoGrafo[] = [
     elemento: 'indra', attr: 'INT', alvo: 'self', ct: 100, custo: { aura: 3 },
     forma: { turnos: 3, mods: { agi: 6, def: 4 } },
     anim: { familia: 'forma', camera: 'orbita' },
+  },
+  {
+    id: 'indra-voto-do-raio-unico', nome: 'Voto do Raio Único', setor: 'indra', ramo: 'Manto', tipo: 'voto',
+    desc: 'Um raio cai num lugar só. Jurado isto, toda a carga do manto pertence ao primeiro inimigo tocado, e a mão não se ergue contra outro enquanto ele estiver de pé.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['indra-manto-da-tempestade'],
+    elemento: 'indra', alvo: 'self', ct: 30,
+    voto: { mods: { acerto: 10, crit: 10, atk: 5 }, restricao: { t: 'alvoJurado' } },
+    anim: { familia: 'buff', camera: 'aproximacao', kanji: '誓' },
   },
   {
     id: 'indra-absorver-carga', nome: 'Absorver Carga', setor: 'indra', ramo: 'Manto', tipo: 'suporte', atual: true,
@@ -321,20 +516,23 @@ export const INDRA: NoGrafo[] = [
     anim: { familia: 'forma', camera: 'aproximacao' },
   },
   {
+    id: 'indra-sobrecarga', nome: 'Sobrecarga', setor: 'indra', ramo: 'Manto', tipo: 'forma',
+    desc: 'A ligação com Indra é deixada aberta além do instante. Tudo no corpo fica mais rápido e mais certeiro, a carne queima por dentro a cada turno, e quando a corrente cai os músculos travam.',
+    grau: 4, xp: 70, rel: 'evolucao', requer: ['indra-energizar'],
+    elemento: 'indra', attr: 'INT', alvo: 'self', ct: 100, custo: { aura: 12 },
+    forma: {
+      turnos: 3, mods: { agi: 14, acerto: 12, atk: 6 }, dreno: { rec: 'hp', v: 4 },
+      fim: [{ t: 'cond', cond: 'paralisia', turnos: 1, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'aproximacao', cutin: true, kanji: '過電' },
+  },
+  {
     id: 'indra-dupla-hiruko-nervo-vivo', nome: 'Nervo Vivo (Indra)', setor: 'indra', ramo: 'Manto', tipo: 'suporte',
     desc: 'A mão nas costas do parceiro e a corrente direto na espinha mutada. O corpo dele dispara antes da hora, forte demais para o próprio bem.',
     grau: 3, xp: 45, rel: 'dupla', requer: ['indra-energizar'], dupla: { parceiro: 'hiruko-dupla-indra-nervo-vivo' },
     elemento: 'indra', attr: 'INT', alvo: 'aliado', ct: 60, custo: { aura: 9 },
     efeitos: [{ t: 'acelerar', v: 30 }, { t: 'cond', cond: 'atkUp', turnos: 2 }],
     anim: { familia: 'buff', camera: 'ombro' },
-  },
-  {
-    id: 'indra-dupla-susanoo-mar-eletrico', nome: 'Mar Elétrico (Indra)', setor: 'indra', ramo: 'Descarga', tipo: 'ataque',
-    desc: 'O parceiro alaga o campo; as faíscas caem na água e ela faz o resto. A corrente volta pelos pés de quem a soltou.',
-    grau: 4, xp: 70, rel: 'dupla', requer: ['indra-enxame-de-faiscas'], dupla: { parceiro: 'susanoo-dupla-indra-mar-eletrico' },
-    elemento: 'indra', attr: 'INT', alvo: 'inimigos', poder: 24, ct: 110, custo: { aura: 14, hpPct: 5 },
-    efeitos: [{ t: 'contra', cond: 'molhado', mult: 1.5 }, { t: 'cond', cond: 'paralisia', turnos: 1, chance: 40 }],
-    anim: { familia: 'area', camera: 'aerea', cutin: true, kanji: '雷海' },
   },
   {
     id: 'indra-indraloka', nome: 'Indraloka', setor: 'indra', ramo: 'Manto', tipo: 'dominio', despertar: true,
@@ -348,5 +546,99 @@ export const INDRA: NoGrafo[] = [
       pulso: [{ t: 'selo', turnos: 1, poder: 14 }, { t: 'cond', cond: 'paralisia', turnos: 1, chance: 25, em: 'inimigos' }],
     },
     anim: { familia: 'dominio', camera: 'orbita', cutin: true, cutscene: true, kanji: '帝釈' },
+  },
+  // ───────────── Mil Olhos ─────────────
+  // Transformação em três estágios. Cada estágio substitui o anterior; todos drenam Sanidade e fecham em cegueira.
+  {
+    id: 'indra-cem-olhos', nome: 'Cem Olhos', setor: 'indra', ramo: 'Mil Olhos', tipo: 'forma',
+    desc: 'O manto se abre em marcas pelo corpo, e cada marca é um olho de Indra. Eles veem o golpe antes de ele nascer. Ver tanto gasta o juízo, e quando se fecham levam a vista junto por um turno.',
+    grau: 3, xp: 45, rel: 'evolucao', requer: ['indra-manto-da-tempestade'],
+    elemento: 'indra', attr: 'INT', alvo: 'self', ct: 100, custo: { aura: 8 },
+    forma: {
+      turnos: 3, estagio: 1, mods: { acerto: 8, crit: 6, agi: 6 }, dreno: { rec: 'san', v: 1 },
+      fim: [{ t: 'cond', cond: 'cego', turnos: 1, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'aproximacao', kanji: '百眼' },
+  },
+  {
+    id: 'indra-mil-olhos', nome: 'Mil Olhos', setor: 'indra', ramo: 'Mil Olhos', tipo: 'forma',
+    desc: 'As marcas sobem pelo pescoço e cobrem o rosto e as costas. Nada no campo acontece sem ser visto. O que os olhos mostram não some quando eles fecham, e o corpo sai dali cego e sem fôlego.',
+    grau: 4, xp: 75, rel: 'evolucao', requer: ['indra-cem-olhos'],
+    elemento: 'indra', attr: 'INT', alvo: 'self', ct: 100, custo: { aura: 12 },
+    forma: {
+      turnos: 3, estagio: 2, mods: { acerto: 12, crit: 10, agi: 10 }, dreno: { rec: 'san', v: 2 },
+      fim: [{ t: 'cond', cond: 'cego', turnos: 1, em: 'self' }, { t: 'cond', cond: 'exausto', turnos: 1, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, kanji: '千眼' },
+  },
+  {
+    id: 'indra-sahasraksha', nome: 'Sahasraksha', setor: 'indra', ramo: 'Mil Olhos', tipo: 'forma',
+    desc: 'O de Mil Olhos: o nome que deram ao deus como castigo. O corpo inteiro enxerga e nenhum golpe o surpreende. Quando acaba, sobram dois turnos de escuro e a lembrança de tudo o que foi visto.',
+    grau: 5, xp: 120, rel: 'evolucao', requer: ['indra-mil-olhos'],
+    elemento: 'indra', attr: 'INT', alvo: 'self', ct: 100, custo: { aura: 18 },
+    forma: {
+      turnos: 3, estagio: 3, mods: { acerto: 18, crit: 15, agi: 14, atk: 8 }, dreno: { rec: 'san', v: 3 },
+      fim: [{ t: 'cond', cond: 'cego', turnos: 2, em: 'self' }, { t: 'cond', cond: 'exausto', turnos: 2, em: 'self' }],
+    },
+    anim: { familia: 'forma', camera: 'orbita', cutin: true, cutscene: true, kanji: '帝眼' },
+  },
+  {
+    id: 'indra-ver-o-golpe-nascer', nome: 'Ver o Golpe Nascer', setor: 'indra', ramo: 'Mil Olhos', tipo: 'suporte',
+    desc: 'Com os olhos abertos, o golpe do outro é lido no ombro antes de sair. O corpo já não está lá, e a mira para o próximo ataque já está feita.',
+    grau: 3, xp: 40, rel: 'derivada', requer: ['indra-cem-olhos'], naForma: 'indra-cem-olhos',
+    elemento: 'indra', attr: 'INT', alvo: 'self', ct: 40, custo: { aura: 6 },
+    efeitos: [{ t: 'cond', cond: 'evasao', turnos: 1, em: 'self' }, { t: 'cond', cond: 'foco', turnos: 2, em: 'self' }],
+    anim: { familia: 'buff', camera: 'aproximacao' },
+  },
+  {
+    id: 'indra-olhar-que-sentencia', nome: 'Olhar Que Sentencia', setor: 'indra', ramo: 'Mil Olhos', tipo: 'mental',
+    desc: 'Mil olhos se viram para um corpo só. Ele sente cada um, perde a guarda e pode perder a coragem. Encarar alguém assim também custa juízo a quem encara.',
+    grau: 4, xp: 70, rel: 'derivada', requer: ['indra-mil-olhos'], naForma: 'indra-mil-olhos',
+    elemento: 'indra', attr: 'INT', alvo: 'inimigo', poder: 28, ct: 90, custo: { aura: 12, san: 2 },
+    efeitos: [{ t: 'cond', cond: 'exposto', turnos: 2 }, { t: 'cond', cond: 'medo', turnos: 1, chance: 50 }],
+    anim: { familia: 'ritual', camera: 'aproximacao', cutin: true, kanji: '睨' },
+  },
+];
+
+export const RAMOS_INDRA: RamoInfo[] = [
+  {
+    setor: 'indra', ramo: 'Descarga',
+    tema: 'A Faísca: o raio solto da mão, à distância.',
+    progressao: 'Uma faísca vira duas, depois enxame; solta para cima vira chuva e céu inteiro. O Canto prende o raio na mão para furar a guarda, e os dois caminhos se juntam no Vajra.',
+  },
+  {
+    setor: 'indra', ramo: 'Faísca Alheia',
+    tema: 'A Faísca com o elemento de outro Vínculo: brasa, mar fundo e lua. Só com o Vínculo ou a liberação do mestre.',
+    progressao: 'Cada linha repete o estalo da Faísca trocando o raio por outro elemento e depois o leva um grau adiante: a brasa vira rastilho, a água chama o relâmpago, a luz pálida vira clarão que cega.',
+  },
+  {
+    setor: 'indra', ramo: 'Lança',
+    tema: 'O raio com haste e ponta: o golpe que não erra.',
+    progressao: 'A Lança de Trovão aprende a saltar entre corpos, depois desiste de saltar e gasta tudo num só (Vasavi Shakti); dentro da Aura vira o Canhão que disputa Choque. As linhas de Vendaval, Solar e Titânica trocam o raio pelo vento, pela luz e pela pedra.',
+  },
+  {
+    setor: 'indra', ramo: 'Lâmina',
+    tema: 'Ketsujutsu: o raio costurado no metal e no braço.',
+    progressao: 'A Lâmina de Indra se duplica, se guarda sob a pele e passa a responder sozinha ao aparo. Com a arma condutora vêm o Corte Relâmpago, os Cem Cortes e o Raikiri; a linha fecha no Juramento dos Três.',
+  },
+  {
+    setor: 'indra', ramo: 'Passo',
+    tema: 'A descarga nos calcanhares: sair do golpe e voltar antes dele.',
+    progressao: 'Da esquiva nasce o rastro que marca e depois morde quem errou; o deslize vira Passo Trovejante e Sete Trovões por dentro da fileira; a Cintilação termina no Instante Zero, um turno tomado à força.',
+  },
+  {
+    setor: 'indra', ramo: 'Selos',
+    tema: 'A carga escrita no corpo do outro, que espera para estourar.',
+    progressao: 'Um selo, dois sobrepostos, um campo inteiro deles; depois todos recolhidos num corpo só, no Selo do Julgamento. Em paralelo, o estalo que rompe um selo antes da hora aprende a romper todos.',
+  },
+  {
+    setor: 'indra', ramo: 'Manto',
+    tema: 'O corpo carregado: vestir, guardar e engolir a tempestade.',
+    progressao: 'O Manto protege, depois absorve a carga e a devora; ligado direto a Indra vira Energizar e Sobrecarga. O Voto promete tudo isso a um alvo só, e a linha fecha no Domínio Indraloka.',
+  },
+  {
+    setor: 'indra', ramo: 'Mil Olhos',
+    tema: 'A marca de Indra: olhos que se abrem na pele e cobram em Sanidade.',
+    progressao: 'Cem Olhos, Mil Olhos, Sahasraksha: cada estágio vê mais, drena mais juízo e termina em mais escuro. Dentro da forma, o que se vê vira esquiva e depois sentença.',
   },
 ];
