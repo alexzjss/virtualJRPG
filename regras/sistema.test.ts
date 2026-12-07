@@ -391,7 +391,7 @@ describe('bestiário', () => {
     ['larva-de-hiruko', 'besta', 'lacaio', 'hiruko'], ['carnical', 'besta', 'comum', 'fis'],
     ['acolito', 'humanoide', 'comum', 'oculto'], ['golem-de-selo', 'colosso', 'comum', 'atlas'],
     ['kitsune-sombria', 'besta', 'elite', 'tsukuyomi'], ['satan-renascido', 'colosso', 'chefe', 'oculto'],
-    ['hitodama', 'espectro', 'lacaio', 'aura'], ['kappa-do-brejo', 'besta', 'lacaio', 'susanoo'], ['noppera-bo', 'humanoide', 'lacaio', 'tsukuyomi'],
+    ['hitodama', 'espectro', 'lacaio', 'aura'], ['kappa-do-brejo', 'humanoide', 'lacaio', 'susanoo'], ['noppera-bo', 'humanoide', 'lacaio', 'tsukuyomi'],
     ['oni-menor', 'humanoide', 'comum', 'fis'], ['nure-onna', 'besta', 'comum', 'susanoo'], ['tengu-caido', 'humanoide', 'comum', 'fuhaku'],
     ['jorogumo', 'humanoide', 'comum', 'hiruko'], ['oni-de-clava', 'colosso', 'elite', 'kagutsuchi'], ['onryo', 'espectro', 'elite', 'tsukuyomi'],
     ['tsuchigumo', 'besta', 'elite', 'atlas'], ['gashadokuro', 'colosso', 'chefe', 'oculto'], ['nue', 'besta', 'chefe', 'indra'],

@@ -1579,10 +1579,10 @@ export async function criarCenaBatalha(ctx: Contexto, estadoInicial: EstadoBatal
       return () => {
         const ator = atores.get(id);
         if (!ator) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-        // o arco abre ao lado do ator na tela (espaço de tela: deslocar no mundo atravessava o enquadramento e caía em cima dos alvos)
+        // o arco abre no lado EXTERNO do ator (longe do centro e dos alvos): herói à esquerda → arco mais à esquerda ainda
         const p = tela(ator.rig.ancora('peito', ponto));
         const largura = window.innerWidth;
-        const dx = p.x < largura * 0.55 ? 140 : -190; // para o lado com mais espaço
+        const dx = p.x < largura / 2 ? -170 : 170;
         return { x: p.x + dx, y: p.y - 26 };
       };
     },

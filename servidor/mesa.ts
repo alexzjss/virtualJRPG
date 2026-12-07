@@ -19,9 +19,11 @@ export interface TemposMesa extends TemposBatalha {
   gravarMs: number;
   /** depois de uma batalha, os inimigos do mapa não iniciam outra por este tempo */
   gracaMs: number;
+  /** batalha órfã: tempo com todos os jogadores que controlam heróis fora antes de terminar em 'fuga' */
+  orfaMs: number;
 }
 
-export const TEMPOS_MESA: TemposMesa = { ...TEMPOS_BATALHA, tiqueMs: 100, gravarMs: 400, gracaMs: 4000 };
+export const TEMPOS_MESA: TemposMesa = { ...TEMPOS_BATALHA, tiqueMs: 100, gravarMs: 400, gracaMs: 4000, orfaMs: 60_000 };
 
 export interface OpcoesMesa {
   /** 0 = qualquer porta livre */
@@ -59,6 +61,7 @@ const ALCANCE_INTERAGIR = 3; // m
 const ALCANCE_ENCONTRO = 3.5; // m
 const MAX_GRUPO = 8;
 const LOGIN_VALIDO = /^[a-z0-9_.-]{1,24}$/;
+const FALA_FOGUEIRA = 'As chamas baixas aquecem os ossos. O grupo descansa — os cortes fecham, a respiração volta.';
 const VIZINHOS: [number, number][] = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 
 interface Identidade {
@@ -115,6 +118,7 @@ class MesaViva {
   private posSujo = false;
   private ultimoTique = Date.now();
   private relogios: ReturnType<typeof setInterval>[] = [];
+  private relogioOrfa: ReturnType<typeof setTimeout> | null = null;
 
   constructor(op: OpcoesMesa, dirDados: string) {
     this.motor = op.motor;
@@ -178,6 +182,10 @@ class MesaViva {
   desligar(): void {
     for (const r of this.relogios) clearInterval(r);
     this.relogios = [];
+    if (this.relogioOrfa) {
+      clearTimeout(this.relogioOrfa);
+      this.relogioOrfa = null;
+    }
     this.batalha?.cancelar();
     this.batalha = null;
     this.gravar();
@@ -219,6 +227,7 @@ class MesaViva {
         if (pos) pos.andando = false;
         this.log(`${id.login} (${id.papel}) saiu`);
         this.transmitir({ t: 'sessao', sessao: this.sessao() });
+        this.verificarBatalhaOrfa();
       }
     });
   }
@@ -273,7 +282,8 @@ class MesaViva {
       case 'mestre.encerrar':
         return this.batalhaAtiva().encerrar();
       case 'mestre.assumir':
-        return this.batalhaAtiva().assumir(o.combatente, o.assumir);
+        this.batalhaAtiva().assumir(o.combatente, o.assumir);
+        return this.verificarBatalhaOrfa();
       case 'mestre.zona':
         return this.trocarZona(cadeia(o.zona, 'mestre.zona.zona'));
       case 'mestre.xp':
@@ -282,6 +292,8 @@ class MesaViva {
         return this.mestreDespertar(o);
       case 'mestre.liberar':
         return this.mestreLiberar(o);
+      case 'mestre.descansar':
+        return this.descansarGrupo();
       default:
         throw new ErroMesa(`mensagem desconhecida: ${o.t.slice(0, 40)}`);
     }
@@ -339,6 +351,7 @@ class MesaViva {
     c.ultimoMover = 0;
 
     this.log(`${login} entrou como ${papel}${ficha ? ` (${ficha.id})` : ''}`);
+    this.verificarBatalhaOrfa(); // alguém voltou: cancela a fuga da batalha órfã
     const sessao = this.sessao();
     this.enviar(c, { t: 'bemVindo', login, papel, ficha: ficha?.id, sessao });
     this.transmitir({ t: 'sessao', sessao }, c);
@@ -370,6 +383,33 @@ class MesaViva {
 
   private jogadorOnline(login: string): boolean {
     return this.ids.get(`jogador:${login}`)?.conexao !== undefined;
+  }
+
+  /** Batalha órfã: nenhum jogador (não-mestre) que controla herói está conectado — em `orfaMs` vira 'fuga' sem XP. */
+  private verificarBatalhaOrfa(): void {
+    const b = this.batalha;
+    const controladores = b
+      ? [
+          ...new Set(
+            b.estado.combatentes
+              .filter((c) => c.lado === 'herois' && c.controle === 'jogador')
+              .map((c) => c.dono)
+              .filter((d): d is string => typeof d === 'string' && d.length > 0),
+          ),
+        ]
+      : [];
+    const orfa = !!b && controladores.length > 0 && controladores.every((l) => !this.jogadorOnline(l));
+    if (orfa && !this.relogioOrfa) {
+      this.log(`batalha órfã: ${controladores.join(', ')} fora — 'fuga' em ${this.tempos.orfaMs} ms se ninguém voltar`);
+      this.relogioOrfa = setTimeout(() => {
+        this.relogioOrfa = null;
+        this.batalha?.encerrar('fuga');
+      }, this.tempos.orfaMs);
+    } else if (!orfa && this.relogioOrfa) {
+      this.log('batalha órfã cancelada: um jogador voltou');
+      clearTimeout(this.relogioOrfa);
+      this.relogioOrfa = null;
+    }
   }
   private mestreOnline(): boolean {
     for (const id of this.ids.values()) if (id.papel === 'mestre' && id.conexao) return true;
@@ -528,6 +568,11 @@ class MesaViva {
       this.trocarZona(obj.destino.zona, { x: obj.destino.x, z: obj.destino.z });
       return;
     }
+    if (obj.tipo === 'fogueira') {
+      this.descansarGrupo();
+      this.enviar(c, { t: 'dialogo', objeto: obj.id, texto: obj.texto ?? FALA_FOGUEIRA });
+      return;
+    }
     if (obj.texto) {
       this.enviar(c, { t: 'dialogo', objeto: obj.id, texto: obj.texto });
       return;
@@ -585,10 +630,16 @@ class MesaViva {
     for (const p of this.posicoes.values()) p.andando = false;
     this.log(`batalha: ${herois.map((f) => f.id).join(', ')} × ${grupo.join(', ')}${origem ? ` (mapa: ${origem})` : ''}`);
     batalha.iniciar();
+    this.verificarBatalhaOrfa();
   }
 
   private fimDaBatalha(r: ResultadoBatalha): void {
+    if (this.relogioOrfa) {
+      clearTimeout(this.relogioOrfa);
+      this.relogioOrfa = null;
+    }
     const vitoria = r.resultado === 'vitoria';
+    const derrota = r.resultado === 'derrota';
     for (const c of r.estado.combatentes) {
       if (c.lado !== 'herois') continue;
       const f = this.fichas.find((x) => x.id === c.id);
@@ -599,10 +650,18 @@ class MesaViva {
       } catch {
         /* fica com os máximos do combatente */
       }
-      // caídos voltam com 1 HP
-      f.hp = Math.max(1, Math.min(Math.round(c.hp), max.hpMax));
-      f.aura = Math.max(0, Math.min(Math.round(c.aura), max.auraMax));
-      f.san = Math.max(0, Math.min(Math.round(c.san), max.sanMax));
+      if (derrota) {
+        // o grupo acorda na entrada com metade do fôlego (Sanidade como ficou)
+        f.hp = Math.max(1, Math.ceil(max.hpMax / 2));
+        f.aura = Math.ceil(max.auraMax / 2);
+        f.san = Math.max(0, Math.min(Math.round(c.san), max.sanMax));
+      } else {
+        // vitória (ou fuga): caídos se levantam com um quarto do HP; quem ficou de pé mantém
+        const caiu = !c.vivo || c.hp <= 0;
+        f.hp = vitoria && caiu ? Math.max(1, Math.ceil(max.hpMax / 4)) : Math.max(1, Math.min(Math.round(c.hp), max.hpMax));
+        f.aura = Math.max(0, Math.min(Math.round(c.aura), max.auraMax));
+        f.san = Math.max(0, Math.min(Math.round(c.san), max.sanMax));
+      }
       if (vitoria && r.xp > 0) f.xp += Math.round(r.xp);
     }
     if (vitoria && this.origemBatalha) {
@@ -626,6 +685,18 @@ class MesaViva {
     this.transmitir({ t: 'fichas', fichas: this.fichas });
     // snapshot: inimigos derrotados e posições depois da luta
     this.transmitir({ t: 'sessao', sessao: this.sessao() });
+  }
+
+  /** Descanso completo do grupo (fogueira ou `mestre.descansar`): HP/Aura/Sanidade no máximo. */
+  private descansarGrupo(): void {
+    for (const f of this.fichas) {
+      const d = this.motor.derivar(f);
+      f.hp = d.hpMax;
+      f.aura = d.auraMax;
+      f.san = d.sanMax;
+    }
+    this.gravar();
+    this.transmitir({ t: 'fichas', fichas: this.fichas });
   }
 
   private mestreBatalha(o: Record<string, unknown>): void {

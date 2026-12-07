@@ -151,6 +151,7 @@ export function zonaTeste(id: string): ZonaDef | undefined {
         { id: 'placa', tipo: 'placa', x: 3, z: 2, texto: 'Bem-vindo.' },
         { id: 'portal', tipo: 'portal', x: 4, z: 3, destino: { zona: 'gerar:masmorra:7', x: 5, z: 3 } },
         { id: 'pedra', tipo: 'pedra', x: 2, z: 3 },
+        { id: 'fogueira', tipo: 'fogueira', x: 4, z: 2 },
       ],
       inimigos: [{ id: 'lobo-mapa', def: 'lobo', x: 8.5, z: 2.5 }],
     };

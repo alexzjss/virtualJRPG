@@ -312,11 +312,12 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
     });
   };
 
-  const interagiveis = zona.objetos.filter((o) => o.tipo === 'placa' || o.tipo === 'npc' || o.tipo === 'bau' || o.tipo === 'portal');
+  const interagiveis = zona.objetos.filter((o) => o.tipo === 'placa' || o.tipo === 'npc' || o.tipo === 'bau' || o.tipo === 'portal' || o.tipo === 'fogueira');
   const dicaDe = (o: ObjetoZona): string => {
     if (o.tipo === 'placa') return 'E · Ler a placa';
     if (o.tipo === 'npc') return `E · Falar com ${npcs.find((n) => n.o === o)?.nome ?? 'alguém'}`;
     if (o.tipo === 'bau') return objetos.bauAberto(o.id) ? 'E · Olhar o baú' : 'E · Abrir o baú';
+    if (o.tipo === 'fogueira') return 'E · Descansar na fogueira';
     return `E · Atravessar para ${o.destino ? nomeZona(o.destino.zona) : '?'}`;
   };
   const interagir = (o: ObjetoZona) => {
@@ -739,7 +740,22 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
       kit.u.uPxMetro.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / Math.max(1, a);
     },
     sincronizar(posicoes, lista) {
-      for (const p of posicoes) if (p.id !== meuId) alvosRemotos.set(p.id, p);
+      for (const p of posicoes) {
+        if (p.id === meuId) {
+          // a mesa pode mover a ficha sem mover (derrota → entrada, recusa de passo):
+          // longe demais da posição local = teleporte, não eco do próprio andar
+          if (eu && Math.hypot(p.x - eu.x, p.z - eu.z) > 2.5) {
+            eu.x = p.x;
+            eu.z = p.z;
+            eu.y = altura(p.x, p.z);
+            vel.x = 0;
+            vel.z = 0;
+            trilha.length = 0;
+          }
+          continue;
+        }
+        alvosRemotos.set(p.id, p);
+      }
       for (const i of lista) {
         const ini = inimigos.find((v) => v.def.id === i.id);
         if (ini) ini.alvoRede = { x: i.x, z: i.z };
@@ -751,6 +767,9 @@ export async function criarCenaMundo(ctx: Contexto, d: DadosMundo): Promise<Cena
         vel.x = 0;
         vel.z = 0;
         eu?.animar('parado');
+        ctx.ui.mundo(null); // o HUD de exploração sai debaixo do HUD de batalha
+      } else {
+        hudFeito = false; // reenvia o HUD no próximo tique
       }
     },
     async trocarEstilo() {

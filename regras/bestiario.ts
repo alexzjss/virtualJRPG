@@ -219,7 +219,7 @@ function invocacao(id: string, nome: string, elemento: Elemento, at: Record<Atri
   };
 }
 const LISTA_INVOCACOES: DefInimigo[] = [
-  invocacao('kappa-de-poca', 'Kappa de Poça', 'susanoo', attrs(40, 35, 40, 45, 30, 40, 20, 40), 40, 12, ['inimigo-bico-de-kappa', 'inimigo-agua-do-prato'], 6, 'besta', '#4f9a6a', 0.7),
+  invocacao('kappa-de-poca', 'Kappa de Poça', 'susanoo', attrs(40, 35, 40, 45, 30, 40, 20, 40), 40, 12, ['inimigo-bico-de-kappa', 'inimigo-agua-do-prato'], 6, 'humanoide', '#4f9a6a', 0.7),
   invocacao('serpente-do-mar', 'Serpente-do-Mar', 'susanoo', attrs(50, 45, 45, 50, 30, 35, 20, 40), 65, 14, ['inimigo-bote-da-serpente', 'inimigo-laco-de-escamas'], 8, 'besta', '#2f7f9a', 1.4),
   invocacao('umibozu', 'Umibōzu', 'susanoo', attrs(60, 55, 30, 30, 50, 45, 30, 35), 95, 20, ['inimigo-mao-do-umibozu', 'inimigo-rosto-sem-rosto'], 10, 'colosso', '#1b2b3a', 1.9),
   invocacao('tripulacao-afogada', 'Tripulação Afogada', 'oculto', attrs(45, 45, 50, 40, 45, 40, 30, 35), 85, 20, ['inimigo-arpoes-afogados', 'inimigo-canto-do-naufragio'], 8, 'espectro', '#6f8f9a', 1.1),

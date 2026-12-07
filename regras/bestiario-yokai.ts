@@ -302,7 +302,7 @@ export const YOKAI: DefInimigo[] = [
     fraquezas: ['indra', 'frio'], resistencias: ['susanoo'],
     nos: ['inimigo-puxao-para-o-fundo', 'inimigo-arrancar-o-folego'],
     arma: { nome: 'bico', cat: 'perfuracao', poder: 6 },
-    visual: { nome: 'Kappa do Brejo', cor: '#5c7d68', forma: 'besta', escala: 0.8, arma: 'garras', pele: '#5c7d68', tracos: ['presas'] }, xp: 2,
+    visual: { nome: 'Kappa do Brejo', cor: '#5c7d68', forma: 'humanoide', escala: 0.8, arma: 'garras', pele: '#5c7d68', roupa: '#2e4438', cabelo: '#1a241c', tracos: ['presas'] }, xp: 2,
     desc: 'Dizem que são as crianças que o rio levou. Ainda carrega água no alto da cabeça, para não esquecer de onde veio.',
     falas: { queda: 'A água... derramou.' },
   },

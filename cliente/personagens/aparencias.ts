@@ -61,6 +61,10 @@ export interface Aparencia {
   casco?: boolean;
   /** pele que brilha no escuro (fogo-fátuo) */
   aceso?: boolean;
+  /** coluna curvada para a frente (kappa, oni faminto) */
+  corcunda?: boolean;
+  /** chifres ainda curtos (oni menor) */
+  chifreCurto?: boolean;
 }
 export type Traco = NonNullable<VisualPersonagem['tracos']>[number];
 
@@ -186,9 +190,36 @@ export function aparenciaDe(v: VisualPersonagem): Aparencia {
   if (/nure/.test(chave)) { ap.serpente = true; ap.traje = 'kimono'; ap.mangas = 'larga'; ap.rosto = 'monstro'; if (!v.roupa) ap.roupa = '#22363a'; ap.cinto = '#a3122a'; }
   if (/gashadokuro/.test(chave) || (v.forma === 'colosso' && tem('ossos'))) ap.esqueleto = true;
   if (/shuten/.test(chave)) { ap.volumoso = true; ap.cabaca = true; ap.abasL = 0.66; ap.mangas = 'larga'; ap.cinto = '#c8a45a'; }
-  if (/oni/.test(chave) && tem('cabelo-longo') === false && tem('chifres')) ap.volumoso = v.forma === 'colosso';
+  if (/oni/.test(chave) && tem('cabelo-longo') === false && tem('chifres')) {
+    ap.volumoso = true;
+    if (v.forma === 'humanoide') {
+      // oni de corpo humano: peito à mostra, tanga de pele de tigre, como os colossos
+      ap.traje = 'nu';
+      ap.tanga = true;
+      ap.abas = '#c8a45a';
+      ap.abasL = 0.34;
+      ap.mangas = 'curta';
+      ap.calcado = ap.pele;
+      ap.cinto = '#3a2a22';
+      ap.corcunda = true;
+      ap.chifreCurto = true;
+    }
+  }
   if (/onryo/.test(chave)) { ap.cabeloNoRosto = true; ap.mangas = 'larga'; ap.cinto = ap.roupa; }
   if (/^nue$/.test(chave)) ap.nue = true;
-  if (/kappa/.test(chave)) { ap.casco = true; ap.estiloCabelo = 'liso'; }
+  if (/kappa/.test(chave)) {
+    // homem-tartaruga curvado: casco, prato e bico; corpo à mostra com um trapo na cintura
+    ap.casco = true;
+    ap.corcunda = true;
+    ap.rosto = 'monstro';
+    ap.estiloCabelo = 'liso';
+    ap.traje = 'nu';
+    ap.tanga = true;
+    ap.abas = '#3d5240';
+    ap.abasL = 0.34;
+    ap.mangas = 'curta';
+    ap.calcado = ap.pele;
+    ap.cinto = '#22301f';
+  }
   return ap;
 }

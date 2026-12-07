@@ -221,6 +221,8 @@ function aoSessao(s: Sessao): void {
 }
 
 function aoBatalhaMsg(estado: EstadoBatalha | null, fila: string[], eventos: EventoBatalha[]): void {
+  // uma batalha nova não espera o plato de resultado: fecha na hora
+  if (estado) void ui.resultado(null);
   if (estado) {
     if (batalha) {
       batalha.estado = estado;
@@ -260,6 +262,14 @@ function aoInteragirLocal(objetoId: string): void {
     if (!z) return;
     sessaoLocal = sessaoDe(z);
     void criarMundo(sessaoLocal).catch((e) => console.error('mundo', e));
+  } else if (o?.tipo === 'fogueira') {
+    for (const f of fichasLocal) {
+      const d = motor.derivar(f);
+      f.hp = d.hpMax;
+      f.aura = d.auraMax;
+      f.san = d.sanMax;
+    }
+    void ui.dialogo('As chamas baixas aquecem os ossos. O grupo descansa — os cortes fecham, a respiração volta.');
   }
 }
 
@@ -341,11 +351,20 @@ async function batalhaLocal(inimigoId: string, vantagem: boolean): Promise<void>
     for (const f of fichasLocal) {
       const k = estado.combatentes.find((c) => c.id === f.id);
       if (!k) continue;
-      f.hp = k.hp;
-      f.aura = k.aura;
-      f.san = k.san;
+      const d = motor.derivar(f);
+      if (fim === 'derrota') {
+        f.hp = Math.max(1, Math.ceil(d.hpMax / 2));
+        f.aura = Math.ceil(d.auraMax / 2);
+        f.san = k.san;
+      } else {
+        f.hp = fim === 'vitoria' && !k.vivo ? Math.max(1, Math.ceil(d.hpMax / 4)) : Math.max(1, k.hp);
+        f.aura = k.aura;
+        f.san = k.san;
+      }
       if (fim === 'vitoria') f.xp += xp;
     }
+    // derrota: o grupo acorda na entrada da zona
+    if (fim === 'derrota') sessaoLocal = sessaoDe(zona);
     batalha = null;
     if (fim !== 'fuga') {
       ctx.musica(fim === 'vitoria' ? 'vitoria' : 'derrota');
@@ -355,6 +374,7 @@ async function batalhaLocal(inimigoId: string, vantagem: boolean): Promise<void>
     atual = mundo;
     mundo?.pausar(false);
     cena.descartar();
+    if (fim === 'derrota') await criarMundo(sessaoLocal!); // reconstrói na entrada da zona
     await ui.resultado({ vitoria: fim === 'vitoria', xp });
     musicaDoMundo(sessaoLocal?.zona);
   } catch (e) {
@@ -669,12 +689,14 @@ if (OFFLINE) {
   telaLogin();
 }
 
-// gancho de depuração/e2e no console: posição do personagem, sessão e batalha correntes
-(window as unknown as { __vj: Record<string, unknown> }).__vj = {
-  pos: () => mundo?.posicao() ?? null,
-  sessao: () => rede?.sessao() ?? sessaoLocal,
-  estado: () => batalha?.estado ?? null,
-  meus: () => meusIds(),
-  enviar: (m: unknown) => rede?.enviar(m as never),
-  seq: () => ultimoTelSeq,
-};
+// gancho de depuração/e2e no console (?debug=1): posição do personagem, sessão e batalha correntes
+if (new URLSearchParams(location.search).has('debug')) {
+  (window as unknown as { __vj: Record<string, unknown> }).__vj = {
+    pos: () => mundo?.posicao() ?? null,
+    sessao: () => rede?.sessao() ?? sessaoLocal,
+    estado: () => batalha?.estado ?? null,
+    meus: () => meusIds(),
+    enviar: (m: unknown) => rede?.enviar(m as never),
+    seq: () => ultimoTelSeq,
+  };
+}

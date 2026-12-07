@@ -493,7 +493,8 @@ export function criarLeque(raiz: HTMLElement, teclado: Teclado): Leque {
       } catch {
         ancora = { x: raiz.clientWidth * 0.3, y: raiz.clientHeight * 0.5 };
       }
-      esq = ancora.x > raiz.clientWidth * 0.6;
+      // abre para o lado externo: âncora na metade esquerda → leque vaza para a esquerda (longe dos alvos)
+      esq = ancora.x < raiz.clientWidth / 2;
       classe(cont, 'esq', esq);
       cont.classList.remove('escondido');
       const ator = d.estado.combatentes.find((c) => c.id === d.ator);

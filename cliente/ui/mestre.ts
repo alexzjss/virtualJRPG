@@ -102,6 +102,13 @@ export function criarPainelMestre(raiz: HTMLElement): PainelMestre {
     return { el: linha, nome, info, despertar, chaveDesp: '', liberar, bLiberar, liberados, chaveLib: '', jaLiberados };
   }
 
+  // ----- grupo -----
+  const sGrupo = secao('Grupo');
+  const bDescansar = botao('Descansar o grupo');
+  bDescansar.title = 'Descanso completo: HP, Aura e Sanidade no máximo';
+  bDescansar.onclick = () => enviar({ t: 'mestre.descansar' });
+  sGrupo.lista.append(bDescansar);
+
   // ----- zona -----
   const sZona = secao('Zona');
   const zonaAtual = el('small', 'vj-ms-nota');

@@ -62,11 +62,12 @@ export async function montarHumanoide(v: VisualPersonagem, ap: Aparencia, of: Of
   };
 
   // ----- esqueleto de juntas -----
+  const corc = ap.corcunda ? 1 : 0; // coluna curvada: tronco e pescoço saem para a frente
   J.quadril = osso('quadril', corpo, 0, m.quadrilY, 0);
   J.coluna = osso('coluna', J.quadril, 0, C, 0);
-  J.peito = osso('peito', J.coluna, 0, m.peito, 0);
-  J.pescoco = osso('pescoco', J.peito, 0, N, 0);
-  J.cabeca = osso('cabeca', J.pescoco, 0, 0.075, 0);
+  J.peito = osso('peito', J.coluna, 0, m.peito * (1 - 0.08 * corc), 0.05 * corc);
+  J.pescoco = osso('pescoco', J.peito, 0, N * (1 - 0.15 * corc), 0.08 * corc);
+  J.cabeca = osso('cabeca', J.pescoco, 0, 0.075, 0.04 * corc);
 
   // ----- tronco: uma peça só do pescoço à cintura, afilada (ombro largo → cintura), com a roupa pintada -----
   const rPesc = rB * (colosso ? 1.3 : 0.95);
@@ -253,13 +254,13 @@ export async function montarHumanoide(v: VisualPersonagem, ap: Aparencia, of: Of
     }
   }
   if (ap.chifres) {
-    // chifres curvos de osso
-    const kh = (colosso ? 1.7 : ap.volumoso ? 1.6 : 1.1) * kc;
+    // chifres curvos de osso (curtos no oni menor, acima da linha do cabelo)
+    const kh = (ap.chifreCurto ? 0.7 : colosso ? 1.7 : ap.volumoso ? 1.6 : 1.1) * kc;
     const gc = geoTubo([[0, 0, 0], [0.012 * kh, 0.07 * kh, 0.012 * kh], [0.03 * kh, 0.14 * kh, 0.006 * kh], [0.035 * kh, 0.23 * kh, -0.03 * kh]], [0.034 * kh, 0.028 * kh, 0.018 * kh, 0.003], 8, 10);
     for (const s of [-1, 1]) {
-      const ch = of.peca(gc, osseo, J.cabeca, [s * r * 0.55, centro[1] + r * 0.78, r * 0.3], 0.009);
+      const ch = of.peca(gc, osseo, J.cabeca, [s * r * (ap.chifreCurto ? 0.68 : 0.55), centro[1] + r * (ap.chifreCurto ? 1.08 : 0.78), r * (ap.chifreCurto ? 0.3 : 0.3)], 0.009);
       ch.scale.x = s;
-      ch.rotation.set(-0.2, 0, -s * 0.3);
+      ch.rotation.set(ap.chifreCurto ? -0.25 : -0.2, 0, -s * (ap.chifreCurto ? 0.16 : 0.3));
     }
   }
   if (espectro && !tem('cabelo-longo')) {
@@ -509,9 +510,12 @@ export async function montarHumanoide(v: VisualPersonagem, ap: Aparencia, of: Of
     });
   }
   if (ap.casco) {
-    of.peca(new THREE.SphereGeometry(w * 1.25, 14, 10).scale(1, 1.25, 0.6), of.mat('#2f4a3a'), J.peito, [0, 0.02, -d * 1.2], esp);
-    of.peca(new THREE.CylinderGeometry(r * 0.62, r * 0.7, 0.02, 14), of.mat('#cfe6dc', '#22302c'), J.cabeca, [0, centro[1] + r * 1.02, 0], 0.007);
-    of.peca(new THREE.ConeGeometry(r * 0.3, r * 0.5, 6).rotateX(Math.PI / 2), of.mat('#c8a45a'), J.cabeca, [0, centro[1] - r * 0.4, r * 1.05], 0.006);
+    // casco largo que passa dos ombros (lê na silhueta de frente), prato com água e bico
+    of.peca(new THREE.SphereGeometry(w * 1.5, 14, 10).scale(1, 1.35, 0.6), of.mat('#2f4a3a'), J.peito, [0, 0.02, -d * 1.1], esp);
+    of.peca(new THREE.SphereGeometry(w * 1.52, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.16), of.mat('#1d332a'), J.peito, [0, 0.05, -d * 1.1], esp);
+    of.peca(new THREE.CylinderGeometry(r * 0.68, r * 0.78, 0.024, 14), of.mat('#cfe6dc', '#22302c'), J.cabeca, [0, centro[1] + r * 1.02, 0], 0.007);
+    of.peca(new THREE.CylinderGeometry(r * 0.5, r * 0.58, 0.014, 14), of.mat('#5a7d8a', '#5a7d8a'), J.cabeca, [0, centro[1] + r * 1.03, 0], 0);
+    of.peca(new THREE.ConeGeometry(r * 0.3, r * 0.62, 6).rotateX(Math.PI / 2), of.mat('#c8a45a'), J.cabeca, [0, centro[1] - r * 0.34, r * 1.05], 0.006);
   }
   if (ap.cabaca) {
     // cabaça de sake presa ao obi

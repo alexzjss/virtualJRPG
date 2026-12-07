@@ -294,7 +294,15 @@
 
 /* grupo: cartões finos embaixo à esquerda */
 .vj-grupo { position: absolute; left: 30px; bottom: 26px; display: flex; align-items: flex-end; gap: 30px; }
+.vj-grupo.compacto { gap: 18px; }
+.vj-grupo.compacto .vj-cartao { width: 186px; }
+.vj-grupo.compacto .vj-cartao .vj-retrato { width: 40px; height: 74px; }
 .vj-cartao { position: relative; width: 236px; display: flex; align-items: flex-end; gap: 12px; padding-top: 8px; opacity: 0.78; text-shadow: 0 1px 3px #000, 0 0 10px #000a; transition: opacity 0.16s, transform 0.16s var(--vj-suave); }
+.vj-cartao.invocacao { width: 168px; opacity: 0.72; }
+.vj-cartao.invocacao .vj-retrato { width: 34px; height: 58px; }
+.vj-cartao.invocacao .vj-inicial { font-size: 20px; }
+.vj-cartao.invocacao .vj-c-nome { font-size: 12px; }
+.vj-cartao.invocacao .vj-c-linha.limite, .vj-cartao.invocacao .vj-c-linha.fina { display: none; }
 .vj-cartao::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, #c8a45a00, #c8a45a66 20%, #c8a45a00); }
 .vj-cartao .vj-retrato { width: 50px; height: 92px; --borda: color-mix(in srgb, var(--cor) 70%, #0b0d12); }
 .vj-cartao .vj-inicial { font-size: 28px; }

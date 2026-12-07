@@ -37,3 +37,4 @@ as skills `arte-anime` (obrigatória) e `atmosfera-dark-shounen`, e a específic
 - Vários agentes trabalham ao mesmo tempo: edite só as pastas da sua tarefa; não use git add/commit/checkout/stash; não instale dependências sem pedir.
 - Verificação visual: captura de tela em 1600×900 (Edge headless por CDP) salva em `docs/capturas/`, console sem erros.
 - `public/characters/*.png` são arte do usuário fora do git: não apagar.
+- `data/` é a campanha real: testes de servidor e e2e rodam SEMPRE com `VJ_DADOS` apontando para um diretório temporário (ex.: `data-dev/e2e-dados`), nunca contra `data/`.

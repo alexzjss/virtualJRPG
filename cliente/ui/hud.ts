@@ -115,6 +115,7 @@ function criarCartaoHeroi(c: Combatente): Cartao {
     el: raiz,
     atualizar(x, e, meuId) {
       texto(nome, x.nome);
+      classe(raiz, 'invocacao', typeof x.x?.invocador === 'string');
       classe(raiz, 'eu', x.id === meuId);
       classe(raiz, 'vez', x.id === e.daVez);
       classe(raiz, 'caido', !x.vivo);
@@ -363,6 +364,7 @@ export function criarHudBatalha(raiz: HTMLElement): HudBatalha {
         batalhaId = e.id;
       }
       texto(rodadaN, `${e.rodada}`);
+      classe(grupo, 'compacto', e.combatentes.filter((c) => c.lado === 'herois').length > 3);
 
       const vivos = new Set<string>();
       for (const c of e.combatentes) {

@@ -259,9 +259,9 @@ export class Batalha {
     if (this.fase === 'aguardando' && this.estado.daVez === c.id) this.proximaVez();
   }
 
-  /** Termina sem XP (mestre). */
-  encerrar(): void {
-    if (!this.terminou) this.concluir('encerrada', 0);
+  /** Termina sem XP (mestre: 'encerrada'; batalha órfã: 'fuga'). */
+  encerrar(resultado: 'encerrada' | 'fuga' = 'encerrada'): void {
+    if (!this.terminou) this.concluir(resultado, 0);
   }
 
   /** Para os relógios sem avisar ninguém (desligamento do servidor). */

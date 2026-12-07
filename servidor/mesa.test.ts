@@ -17,9 +17,9 @@ let dir: string;
 let mesa: Mesa;
 let clientes: Cliente[];
 
-async function subir(tempos: Partial<TemposMesa> = {}): Promise<Mesa> {
+async function subir(tempos: Partial<TemposMesa> = {}, fichasIniciais: () => ReturnType<typeof fichasTeste> = fichasTeste): Promise<Mesa> {
   mesa = await criarMesa({
-    porta: 0, raiz: dir, dirDados: dir, motor: motorFalso, rng: () => 0.5, fichasIniciais: fichasTeste,
+    porta: 0, raiz: dir, dirDados: dir, motor: motorFalso, rng: () => 0.5, fichasIniciais,
     zonaPorId: zonaTeste, chaveMestre: CHAVE, tempos: { ...TEMPOS, ...tempos }, quieto: true,
   });
   return mesa;
@@ -420,6 +420,143 @@ describe('grafo e mestre', () => {
     expect((await m.receber('erro')).msg).toMatch(/zona desconhecida/);
     m.enviar({ t: 'mestre.zona', zona: 'gerar:masmorra:7' });
     expect((await k.receber('sessao', (s) => s.sessao.zona.id === 'masmorra-7')).sessao.posicoes.length).toBe(3);
+  });
+});
+
+describe('recuperação', () => {
+  it('vitória levanta herói caído com 25% do HP; quem ficou de pé mantém o que tinha', async () => {
+    await subir({}, () => fichasTeste().map((f) => (f.id === 'shinkai' ? { ...f, hp: 10 } : f)));
+    const k = await jogador('kurashi');
+    const f = await jogador('flex');
+    await k.receber('sessao'); // entrada de flex
+    k.enviar({ t: 'mover', x: 6, z: 2.5, dir: 0, andando: true });
+    await k.receber('pos');
+    k.enviar({ t: 'encontro', inimigo: 'lobo-mapa', vantagem: true });
+    const b = await k.receber('batalha');
+    expect(b.estado?.combatentes.map((c) => c.id)).toEqual(['shinkai', 'mikhail', 'lobo-0']);
+
+    // shinkai (10 HP) defende; mikhail derruba shinkai com um golpe
+    k.enviar({ t: 'comando', comando: { ator: 'shinkai', tipo: 'defender' } });
+    await k.receber('eventos', (m) => m.seq === 1);
+    f.enviar({ t: 'comando', comando: { ator: 'mikhail', tipo: 'atacar', alvos: ['shinkai'] } });
+    await f.receber('telegrafo', (m) => m.tel.seq === 2);
+    const ev2 = await f.receber('eventos', (m) => m.seq === 2); // prazo vence sem respostas
+    expect(ev2.eventos).toContainEqual(expect.objectContaining({ t: 'queda', id: 'shinkai' }));
+    // lobo bate em mikhail (−10)
+    await f.receber('telegrafo', (m) => m.tel.seq === 3);
+    await f.receber('eventos', (m) => m.seq === 3);
+    // mikhail acaba com o lobo em dois perfeitos (15+15 > 20)
+    f.enviar({ t: 'comando', comando: { ator: 'mikhail', tipo: 'atacar', alvos: ['lobo-0'] } });
+    await f.receber('telegrafo', (m) => m.tel.seq === 4);
+    f.enviar({ t: 'timing', resposta: { seq: 4, combatente: 'mikhail', ataque: ['perfeito'] } });
+    await f.receber('eventos', (m) => m.seq === 4);
+    await f.receber('telegrafo', (m) => m.tel.seq === 5); // lobo revida (−10)
+    await f.receber('eventos', (m) => m.seq === 5);
+    f.enviar({ t: 'comando', comando: { ator: 'mikhail', tipo: 'atacar', alvos: ['lobo-0'] } });
+    await f.receber('telegrafo', (m) => m.tel.seq === 6);
+    f.enviar({ t: 'timing', resposta: { seq: 6, combatente: 'mikhail', ataque: ['perfeito'] } });
+    const ev6 = await f.receber('eventos', (m) => m.seq === 6);
+    expect(ev6.eventos.at(-1)).toEqual({ t: 'fim', resultado: 'vitoria', xp: 20 });
+    await f.receber('batalha', (x) => x.estado === null);
+    const fichas = (await f.receber('fichas')).fichas;
+    expect(fichas.find((x) => x.id === 'shinkai')).toMatchObject({ hp: 25, xp: 70 }); // caído: 25% do máximo
+    expect(fichas.find((x) => x.id === 'mikhail')).toMatchObject({ hp: 80, xp: 70 }); // de pé: o que sobrou
+  });
+
+  it('derrota devolve o grupo à entrada com metade do HP e da Aura (Sanidade como ficou)', async () => {
+    await subir({}, () => fichasTeste().map((f) => (f.id === 'shinkai' || f.id === 'mikhail' ? { ...f, hp: 10 } : f)));
+    const k = await jogador('kurashi');
+    const f = await jogador('flex');
+    await k.receber('sessao');
+    k.enviar({ t: 'mover', x: 6, z: 2.5, dir: 0, andando: true });
+    await k.receber('pos');
+    k.enviar({ t: 'encontro', inimigo: 'lobo-mapa', vantagem: true });
+    await k.receber('batalha');
+    // os dois só defendem; o lobo derruba shinkai e depois mikhail
+    k.enviar({ t: 'comando', comando: { ator: 'shinkai', tipo: 'defender' } });
+    await k.receber('eventos', (m) => m.seq === 1);
+    f.enviar({ t: 'comando', comando: { ator: 'mikhail', tipo: 'defender' } });
+    await f.receber('eventos', (m) => m.seq === 2);
+    const ev3 = await f.receber('eventos', (m) => m.seq === 3); // lobo derruba shinkai
+    expect(ev3.eventos).toContainEqual(expect.objectContaining({ t: 'queda', id: 'shinkai' }));
+    f.enviar({ t: 'comando', comando: { ator: 'mikhail', tipo: 'defender' } });
+    await f.receber('eventos', (m) => m.seq === 4);
+    const fim = await f.receber('eventos', (m) => m.eventos.some((e) => e.t === 'fim'), 6000); // lobo derruba mikhail
+    expect(fim.eventos.at(-1)).toEqual({ t: 'fim', resultado: 'derrota', xp: 0 });
+    await f.receber('batalha', (x) => x.estado === null);
+    const fichas = (await f.receber('fichas')).fichas;
+    expect(fichas.find((x) => x.id === 'shinkai')).toMatchObject({ hp: 50, aura: 10, san: 20, xp: 50 });
+    expect(fichas.find((x) => x.id === 'mikhail')).toMatchObject({ hp: 50, aura: 10, san: 20, xp: 50 });
+    const s = await f.receber('sessao', (x) => x.sessao.batalha === null);
+    // de volta à entrada da zona e o lobo do mapa continua de pé
+    expect(s.sessao.posicoes.find((p) => p.id === 'shinkai')).toMatchObject({ x: 2, z: 2 });
+    expect(s.sessao.inimigos[0].derrotado).toBeUndefined();
+  });
+
+  it('fogueira descansa o grupo inteiro', async () => {
+    await subir({}, () => fichasTeste().map((f) => (f.id === 'shinkai' ? { ...f, hp: 30, aura: 5, san: 3 } : f)));
+    const k = await jogador('kurashi');
+    const f = await jogador('flex');
+    await k.receber('sessao');
+    k.enviar({ t: 'interagir', objeto: 'fogueira' });
+    const d = await k.receber('dialogo');
+    expect(d.objeto).toBe('fogueira');
+    expect(d.texto.length).toBeGreaterThan(10);
+    for (const c of [k, f]) {
+      const fichas = (await c.receber('fichas')).fichas;
+      for (const x of fichas) expect(x).toMatchObject({ hp: 100, aura: 20, san: 20 });
+    }
+  });
+
+  it('mestre.descansar cura todas as fichas', async () => {
+    await subir({}, () => fichasTeste().map((f) => (f.id === 'shinkai' ? { ...f, hp: 30, aura: 5, san: 3 } : f)));
+    const k = await jogador('kurashi');
+    const m = await mestre();
+    await k.receber('sessao'); // entrada do mestre
+    k.enviar({ t: 'mestre.descansar' });
+    expect((await k.receber('erro')).msg).toMatch(/só o mestre/);
+    m.enviar({ t: 'mestre.descansar' });
+    const fichas = (await m.receber('fichas')).fichas;
+    for (const x of fichas) expect(x).toMatchObject({ hp: 100, aura: 20, san: 20 });
+  });
+});
+
+describe('batalha órfã', () => {
+  it('todos os donos de herói fora por orfaMs → termina em fuga sem XP', async () => {
+    await subir({ orfaMs: 80 });
+    const m = await mestre();
+    const k = await jogador('kurashi');
+    const f = await jogador('flex');
+    await abrirBatalha(k);
+    await m.receber('batalha', (x) => x.estado !== null);
+    // um controlador ainda dentro: a batalha segue
+    await f.fechar();
+    await m.naoRecebe('batalha', 200);
+    // o último saiu: a batalha vira fuga
+    await k.fechar();
+    expect((await m.receber('batalha', (x) => x.estado === null, 2000)).estado).toBeNull();
+    const fichas = (await m.receber('fichas')).fichas;
+    expect(fichas.find((x) => x.id === 'shinkai')?.xp).toBe(50);
+    expect(fichas.find((x) => x.id === 'mikhail')?.xp).toBe(50);
+    // mesa liberada para outra batalha
+    m.enviar({ t: 'mestre.batalha', inimigos: ['lobo'] });
+    expect((await m.receber('batalha', (x) => x.estado !== null, 2000)).estado).not.toBeNull();
+  });
+
+  it('reconexão dentro do prazo cancela a fuga e a batalha continua', async () => {
+    await subir({ orfaMs: 400, prazoBaseMs: 2000 });
+    const k = await jogador('kurashi');
+    const f = await jogador('flex');
+    await abrirBatalha(k);
+    k.enviar(ATACAR);
+    await k.receber('telegrafo');
+    await k.fechar();
+    await f.fechar();
+    const k2 = await cliente();
+    const bv = await k2.entrar('kurashi');
+    expect(bv.sessao.batalha).not.toBeNull();
+    await k2.receber('telegrafo'); // pendente reenviado
+    await k2.naoRecebe('batalha', 700); // passou o orfaMs e a batalha segue viva
   });
 });
 

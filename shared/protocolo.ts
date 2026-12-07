@@ -29,7 +29,8 @@ export type MsgCliente =
   | { t: 'mestre.zona'; zona: string }                          // id fixo ou 'gerar:masmorra:<semente>'
   | { t: 'mestre.xp'; ficha: string; v: number }
   | { t: 'mestre.despertar'; ficha: string; vinculo: string }
-  | { t: 'mestre.liberar'; ficha: string; elemento: string; liberar: boolean }; // libera/tranca as linhas de infusão de um Vínculo alheio
+  | { t: 'mestre.liberar'; ficha: string; elemento: string; liberar: boolean } // libera/tranca as linhas de infusão de um Vínculo alheio
+  | { t: 'mestre.descansar' };                                    // descanso completo do grupo (HP/Aura/Sanidade no máximo)
 
 // servidor → cliente
 export type MsgServidor =
